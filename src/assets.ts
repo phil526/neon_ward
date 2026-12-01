@@ -1,0 +1,146 @@
+// Sprite atlases cut from the ChatGPT sheets (tools/cut.py) and the painted backgrounds / opening frames.
+// Every png/jpg is turned into an inline WebP data URL by build.mjs.
+import renMoveP from '../assets/sprites/ren_move.png'; import renMoveJ from '../assets/sprites/ren_move.json';
+import renAtkP from '../assets/sprites/ren_atk.png'; import renAtkJ from '../assets/sprites/ren_atk.json';
+import renHgP from '../assets/sprites/ren_hg.png'; import renHgJ from '../assets/sprites/ren_hg.json';
+import punkP from '../assets/sprites/punk.png'; import punkJ from '../assets/sprites/punk.json';
+import bruteP from '../assets/sprites/brute.png'; import bruteJ from '../assets/sprites/brute.json';
+import knifeP from '../assets/sprites/knife.png'; import knifeJ from '../assets/sprites/knife.json';
+import copP from '../assets/sprites/cop.png'; import copJ from '../assets/sprites/cop.json';
+import bossP from '../assets/sprites/boss.png'; import bossJ from '../assets/sprites/boss.json';
+import propsP from '../assets/sprites/props.png'; import propsJ from '../assets/sprites/props.json';
+import renWalkP from '../assets/sprites/ren_walk.png'; import renWalkJ from '../assets/sprites/ren_walk.json';
+import renRunP from '../assets/sprites/ren_run.png'; import renRunJ from '../assets/sprites/ren_run.json';
+import renLightP from '../assets/sprites/ren_light.png'; import renLightJ from '../assets/sprites/ren_light.json';
+import renMixP from '../assets/sprites/ren_mix.png'; import renMixJ from '../assets/sprites/ren_mix.json';
+import renFinP from '../assets/sprites/ren_fin.png'; import renFinJ from '../assets/sprites/ren_fin.json';
+import bruteXP from '../assets/sprites/brute_x.png'; import bruteXJ from '../assets/sprites/brute_x.json';
+import bruteFinP from '../assets/sprites/brute_fin.png'; import bruteFinJ from '../assets/sprites/brute_fin.json';
+import zombAP from '../assets/sprites/zomb_a.png'; import zombAJ from '../assets/sprites/zomb_a.json';
+import zombBP from '../assets/sprites/zomb_b.png'; import zombBJ from '../assets/sprites/zomb_b.json';
+import renHeavyP from '../assets/sprites/ren_heavy.png'; import renHeavyJ from '../assets/sprites/ren_heavy.json';
+import renIdleP from '../assets/sprites/ren_idle.png'; import renIdleJ from '../assets/sprites/ren_idle.json';
+import renGunP from '../assets/sprites/ren_gun.png'; import renGunJ from '../assets/sprites/ren_gun.json';
+import punkWP from '../assets/sprites/punk_w.png'; import punkWJ from '../assets/sprites/punk_w.json';
+import copWP from '../assets/sprites/cop_w.png'; import copWJ from '../assets/sprites/cop_w.json';
+import knifeWP from '../assets/sprites/knife_w.png'; import knifeWJ from '../assets/sprites/knife_w.json';
+import bruteWP from '../assets/sprites/brute_w.png'; import bruteWJ from '../assets/sprites/brute_w.json';
+import BG from './bgs';
+
+export type Frame = [number, number, number, number, number, number]; // x, y, w, h, anchor x, anchor y (feet)
+import kyoWalkP from '../assets/sprites/kyo_walk.png'; import kyoWalkJ from '../assets/sprites/kyo_walk.json';
+import kyoIdleP from '../assets/sprites/kyo_idle.png'; import kyoIdleJ from '../assets/sprites/kyo_idle.json';
+import kyoRunP from '../assets/sprites/kyo_run.png'; import kyoRunJ from '../assets/sprites/kyo_run.json';
+import kyoLightP from '../assets/sprites/kyo_light.png'; import kyoLightJ from '../assets/sprites/kyo_light.json';
+import kyoHeavyP from '../assets/sprites/kyo_heavy.png'; import kyoHeavyJ from '../assets/sprites/kyo_heavy.json';
+import kyoMixP from '../assets/sprites/kyo_mix.png'; import kyoMixJ from '../assets/sprites/kyo_mix.json';
+import kyoFinP from '../assets/sprites/kyo_fin.png'; import kyoFinJ from '../assets/sprites/kyo_fin.json';
+import kyoGunP from '../assets/sprites/kyo_gun.png'; import kyoGunJ from '../assets/sprites/kyo_gun.json';
+import kyoHgP from '../assets/sprites/kyo_hg.png'; import kyoHgJ from '../assets/sprites/kyo_hg.json';
+import salaryP from '../assets/sprites/salary.png'; import salaryJ from '../assets/sprites/salary.json';
+import salaryWP from '../assets/sprites/salary_w.png'; import salaryWJ from '../assets/sprites/salary_w.json';
+import spitterP from '../assets/sprites/spitter.png'; import spitterJ from '../assets/sprites/spitter.json';
+import spitterWP from '../assets/sprites/spitter_w.png'; import spitterWJ from '../assets/sprites/spitter_w.json';
+import boss2P from '../assets/sprites/boss2.png'; import boss2J from '../assets/sprites/boss2.json';
+import boss3P from '../assets/sprites/boss3.png'; import boss3J from '../assets/sprites/boss3.json';
+import matronP from '../assets/sprites/matron.png'; import matronJ from '../assets/sprites/matron.json';
+import kyoFxP from '../assets/sprites/kyo_fx.png'; import kyoFxJ from '../assets/sprites/kyo_fx.json';
+import baronP from '../assets/sprites/baron.png'; import baronJ from '../assets/sprites/baron.json';
+import abbotP from '../assets/sprites/abbot.png'; import abbotJ from '../assets/sprites/abbot.json';
+import kagamiP from '../assets/sprites/kagami.png'; import kagamiJ from '../assets/sprites/kagami.json';
+import foxP from '../assets/sprites/fox.png'; import foxJ from '../assets/sprites/fox.json';
+export interface Atlas { img: HTMLImageElement; frames: Frame[]; faceRight: boolean }
+
+const img = (src: string) => { const i = new Image(); i.src = src; return i; };
+const atlas = (p: string, j: { frames: number[][] }, faceRight: boolean): Atlas => ({ img: img(p), frames: j.frames as Frame[], faceRight });
+
+export const A = {
+  fox: atlas(foxP, foxJ, false),
+  kagami: atlas(kagamiP, kagamiJ, false),
+  abbot: atlas(abbotP, abbotJ, false),
+  baron: atlas(baronP, baronJ, false),
+  kyoFx: atlas(kyoFxP, kyoFxJ, true),
+  matron: atlas(matronP, matronJ, false),
+  boss3: atlas(boss3P, boss3J, false),
+  boss2: atlas(boss2P, boss2J, false),
+  renMove: atlas(renMoveP, renMoveJ, true),
+  renAtk: atlas(renAtkP, renAtkJ, true),
+  renHg: atlas(renHgP, renHgJ, true),
+  punk: atlas(punkP, punkJ, false),
+  brute: atlas(bruteP, bruteJ, false),
+  knife: atlas(knifeP, knifeJ, false),
+  cop: atlas(copP, copJ, false),
+  boss: atlas(bossP, bossJ, false),
+  props: atlas(propsP, propsJ, true),
+  renWalk: atlas(renWalkP, renWalkJ, true),
+  renRun: atlas(renRunP, renRunJ, true),
+  renLight: atlas(renLightP, renLightJ, true),
+  renHeavy: atlas(renHeavyP, renHeavyJ, true),
+  renMix: atlas(renMixP, renMixJ, true),
+  renFin: atlas(renFinP, renFinJ, true),
+  bruteX: atlas(bruteXP, bruteXJ, false),
+  bruteFin: atlas(bruteFinP, bruteFinJ, false),
+  zombA: atlas(zombAP, zombAJ, false),
+  zombB: atlas(zombBP, zombBJ, false),
+  renIdle: atlas(renIdleP, renIdleJ, true),
+  renGun: atlas(renGunP, renGunJ, true),
+  punkW: atlas(punkWP, punkWJ, false),
+  copW: atlas(copWP, copWJ, false),
+  knifeW: atlas(knifeWP, knifeWJ, false),
+  bruteW: atlas(bruteWP, bruteWJ, false),
+  salary: atlas(salaryP, salaryJ, false), salaryW: atlas(salaryWP, salaryWJ, false), spitter: atlas(spitterP, spitterJ, false), spitterW: atlas(spitterWP, spitterWJ, false),
+  kyoWalk: atlas(kyoWalkP, kyoWalkJ, true),
+  kyoIdle: atlas(kyoIdleP, kyoIdleJ, true),
+  kyoRun: atlas(kyoRunP, kyoRunJ, true),
+  kyoLight: atlas(kyoLightP, kyoLightJ, true),
+  kyoHeavy: atlas(kyoHeavyP, kyoHeavyJ, true),
+  kyoMix: atlas(kyoMixP, kyoMixJ, true),
+  kyoFin: atlas(kyoFinP, kyoFinJ, true),
+  kyoGun: atlas(kyoGunP, kyoGunJ, true),
+  kyoHg: atlas(kyoHgP, kyoHgJ, true),
+};
+export const IMG: Record<string, HTMLImageElement> = {};
+for (const [k, v] of Object.entries(BG as Record<string, string>)) IMG[k] = img(v);
+
+export function ready(): Promise<void> {
+  const all = [...Object.values(A).map((a) => a.img), ...Object.values(IMG)];
+  return Promise.all(all.map((i) => (i.complete && i.naturalWidth ? Promise.resolve() : new Promise<void>((r) => { i.onload = () => r(); i.onerror = () => r(); })))).then(() => undefined);
+}
+
+// Draw one frame with its feet at (x, y). flip = mirror horizontally. sc = extra scale.
+export function drawFrame(c: CanvasRenderingContext2D, a: Atlas, i: number, x: number, y: number, faceRight: boolean, sc = 1, rot = 0) {
+  const f = a.frames[i]; if (!f) return;
+  const flip = faceRight !== a.faceRight;
+  c.save(); c.translate(x, y);
+  if (rot) { c.translate(0, -f[5] * sc * 0.5); c.rotate(flip ? -rot : rot); c.translate(0, f[5] * sc * 0.5); }
+  if (flip) c.scale(-1, 1);
+  c.drawImage(a.img, f[0], f[1], f[2], f[3], -f[4] * sc, -f[5] * sc, f[2] * sc, f[3] * sc);
+  c.restore();
+}
+
+// where a strike lands on a frame: the furthest-forward opaque pixel (the fist or the foot), relative to the feet anchor,
+// with forward always +x. mode 'top' = the highest point in front of the body, 'low' = furthest forward near the floor.
+const tipCache = new Map<string, [number, number] | null>();
+let tipCv: HTMLCanvasElement | null = null;
+export function tipOf(a: Atlas, i: number, mode: 'fwd' | 'top' | 'low' | 'punch' = 'fwd'): [number, number] | null {
+  const f = a.frames[i]; if (!f || !a.img.complete || !a.img.naturalWidth) return null;
+  const key = a.img.src.length + ':' + a.img.src.slice(-40) + ':' + i + ':' + mode; if (tipCache.has(key)) return tipCache.get(key)!;
+  try {
+    if (!tipCv) tipCv = document.createElement('canvas');
+    tipCv.width = f[2]; tipCv.height = f[3]; const c = tipCv.getContext('2d', { willReadFrequently: true } as any) as CanvasRenderingContext2D;
+    c.clearRect(0, 0, f[2], f[3]); c.drawImage(a.img, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]);
+    const d = c.getImageData(0, 0, f[2], f[3]).data, w = f[2], h = f[3], fw = a.faceRight ? 1 : -1;
+    let best = -1e9, bx = 0, by = 0;
+    for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) {
+      if (d[(y * w + x) * 4 + 3] < 140) continue;
+      const fx = (x - f[4]) * fw, fy = y - f[5];
+      let sc: number;
+      if (mode === 'top') { if (fx < 6) continue; sc = -fy + fx * 0.25; }
+      else if (mode === 'punch') { if (fy > -80) continue; sc = fx; }
+      else if (mode === 'low') { if (fy < -h * 0.4) continue; sc = fx; }
+      else { if (fy > -40) continue; sc = fx; }   // ignore the trailing foot on the floor
+      if (sc > best) { best = sc; bx = fx; by = fy; }
+    }
+    const r: [number, number] | null = best > -1e9 ? [bx, by] : null; tipCache.set(key, r); return r;
+  } catch { tipCache.set(key, null); return null; }
+}
