@@ -16,7 +16,7 @@ export const PAD_DEFAULT: Record<Action, number> = { attack: 2, jump: 0, special
 
 export interface Score { name: string; score: number; rank: string; hero: string }
 const DEF = {
-  diff: 1, hero: 'ren' as 'ren' | 'kyoko', music: 0.7, sfx: 0.8, voice: 1, shake: true, hints: true, hintsSeen: false,
+  diff: 1, hero: 'ren' as 'ren' | 'kyoko', ult: { ren: 0, kyoko: 0 } as Record<'ren' | 'kyoko', number>, music: 0.7, sfx: 0.8, voice: 1, shake: true, hints: true, hintsSeen: false,
   kb: JSON.parse(JSON.stringify(KB_DEFAULT)) as typeof KB_DEFAULT, pad: { ...PAD_DEFAULT } as Record<Action, number>,
 };
 export type Settings = typeof DEF;
@@ -25,7 +25,7 @@ const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } ca
 
 export const S: Settings = (() => {
   const s = JSON.parse(JSON.stringify(DEF)) as Settings;
-  try { const j = JSON.parse(read('nw_settings') || '{}'); Object.assign(s, j); s.kb = { kbA: { ...DEF.kb.kbA, ...(j.kb?.kbA || {}) }, kbB: { ...DEF.kb.kbB, ...(j.kb?.kbB || {}) } }; s.pad = { ...DEF.pad, ...(j.pad || {}) }; } catch { /* corrupt: defaults */ }
+  try { const j = JSON.parse(read('nw_settings') || '{}'); Object.assign(s, j); s.kb = { kbA: { ...DEF.kb.kbA, ...(j.kb?.kbA || {}) }, kbB: { ...DEF.kb.kbB, ...(j.kb?.kbB || {}) } }; s.pad = { ...DEF.pad, ...(j.pad || {}) }; s.ult = { ...DEF.ult, ...(j.ult || {}) }; } catch { /* corrupt: defaults */ }
   return s;
 })();
 export function saveSettings() { write('nw_settings', JSON.stringify(S)); }
