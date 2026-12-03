@@ -126,6 +126,12 @@ export function sfx(name: string) {
     case 'whistle': tone(t, 0.9, 2200, 2600, 0.22, 'square'); tone(t, 0.9, 2900, 3300, 0.12, 'square'); tone(t + 0.05, 0.9, 1400, 900, 0.3, 'sawtooth', crunch); noise(t, 0.8, 4000, 4, 0.3, 'bandpass', 2000); break;
     case 'brake': noise(t, 1.4, 3500, 8, 0.5, 'bandpass', 2200); tone(t, 1.4, 1850, 1500, 0.15, 'sawtooth'); tone(t, 1.4, 2470, 2100, 0.1, 'square'); noise(t, 1.2, 300, 0.8, 0.5, 'lowpass', 100); break;
     case 'glass': for (let i = 0; i < 10; i++) tone(t + i * 0.025, 0.12, 2800 + Math.random() * 3000, 2000, 0.12, 'triangle'); noise(t, 0.5, 6000, 1, 0.5, 'highpass'); break;
+    case 'jackpot': [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(t + i * 0.07, 0.16, f, f, 0.16, 'square')); tone(t + 0.45, 0.5, 2093, 2093, 0.12, 'triangle'); break;
+    case 'balls': for (let i = 0; i < 14; i++) tone(t + i * 0.035 + Math.random() * 0.02, 0.05, 3000 + Math.random() * 2500, 2600, 0.07, 'triangle'); noise(t, 0.6, 5000, 0.8, 0.3, 'highpass'); break;
+    case 'rumble': tone(t, 1.4, 38, 30, 0.6, 'sawtooth'); noise(t, 1.4, 160, 0.8, 0.7, 'lowpass'); break;
+    case 'crumble': noise(t, 0.9, 700, 0.5, 0.9, 'lowpass', 80); for (let i = 0; i < 6; i++) noise(t + i * 0.09, 0.08, 1400 + i * 200, 1.5, 0.35); tone(t, 0.7, 70, 28, 0.7); break;
+    case 'alarm': tone(t, 0.32, 620, 920, 0.18, 'sawtooth'); tone(t + 0.32, 0.32, 920, 620, 0.18, 'sawtooth'); break;
+    case 'mg': noise(t, 0.05, 1800 * r, 0.8, 0.55, 'bandpass', 500); tone(t, 0.04, 120, 50, 0.5); break;
     case 'popup': tone(t, 0.12, 300, 500, 0.15, 'square'); break;
     case 'menuMove': case 'menuOk': { const b = chime[name]; if (b) { const s = ac.createBufferSource(); s.buffer = b; s.connect(sfxBus); s.start(); } break; }
   }
