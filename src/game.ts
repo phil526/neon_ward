@@ -19,7 +19,7 @@ const rgba = (c: Rgb, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const hex = (c: Rgb) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
 // each boss's sheet (same 8-frame layout as the Conductor's), falling back to his when it is missing
 const bossSheet = (): Atlas => { const k = ({ matron: 'matron', baron: 'baron', abbot: 'abbot', kagami: 'kagami', fox: 'fox' } as Record<string, string>)[bossSkin]; const a = k ? (A as unknown as Record<string, Atlas>)[k] : null; return a && a.frames.length >= 8 ? a : A.boss.frames.length ? A.boss : A.brute; };
-import { Pad } from './input';
+import { Pad, blankPad } from './input';
 import { sfx, voice } from './audio';
 import { FLY, HOVER, flyAI, flyFall, updateShots, drawShots, neckAtk, wantsNeck, type Shot } from './foes';
 const hv = () => (HERO.id === 'kyoko' ? 'kyo' : 'ren');
@@ -47,6 +47,7 @@ const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 type Key = [() => Atlas, number, number];
 interface Move { anim: Key[]; fb: [() => Atlas, number]; start: number; act: number; rec: number; dmg: number; kb: number; lift: number; reach: number; lunge: number; heavy?: boolean; aoe?: number; spirit?: number; name: string; up?: number; bounce?: boolean; arc?: 'mid' | 'up' | 'down' | 'low' | 'thrust' | 'ring'; leg?: boolean; crumple?: boolean }
 export const MUZ_GUN: { rifle: [number, number]; pistol: [number, number] } = { rifle: [88, -173], pistol: [77, -178] };
+const KF = () => (A.kyoFx.frames.length >= 8 ? A.kyoFx : A.renHeavy);
 const RL = () => A.renLight, RH = () => A.renHeavy, P4 = () => A.renH4a, K4 = () => A.renH4b, RA = () => A.renAtk, RX = () => A.renMix, RF = () => A.renFin;
 const M: Record<string, Move> = {
   // light string: jab, jab, cross, hook, knee, roundhouse (6 hits)
@@ -92,10 +93,17 @@ const M: Record<string, Move> = {
   pile: { anim: [[RX, 7, 0.12], [RH, 7, 9]], fb: [RA, 5], start: 9, act: 0, rec: 0, dmg: 0, kb: 0, lift: 0, reach: -100, lunge: 0, name: 'pile' },
   // forward + spirit: a bolt of demon energy thrown from the palm
   blast: { anim: [[RH, 0, 0.1], [RH, 1, 9]], fb: [RA, 1], start: 0.1, act: 0.02, rec: 0.24, dmg: 0, kb: 0, lift: 0, reach: 0, lunge: 30, heavy: true, spirit: 17, name: 'blast' },
+  // v21 combo moves: directional enders (down = leg sweep, back = reversal throw), the air string after a launcher, Kyoko's charm toss and tanto draw
+  dsweep: { anim: [[RX, 0, 9]], fb: [RA, 4], start: 0.06, act: 0.09, rec: 0.2, dmg: 12, kb: 140, lift: 380, reach: 134, lunge: 90, heavy: true, name: 'dsweep', leg: true, arc: 'low' },
+  backthrow: { anim: [[RX, 2, 0.08], [RX, 5, 9]], fb: [RA, 5], start: 0.08, act: 0.08, rec: 0.26, dmg: 14, kb: -780, lift: 560, reach: 104, lunge: 40, heavy: true, name: 'backthrow' },
+  air1: { anim: [[RL, 1, 9]], fb: [RA, 0], start: 0.03, act: 0.08, rec: 0.07, dmg: 6, kb: 40, lift: 320, reach: 108, lunge: 0, name: 'air1', arc: 'thrust', up: 210 },
+  air2: { anim: [[RL, 2, 9]], fb: [RA, 1], start: 0.03, act: 0.08, rec: 0.07, dmg: 7, kb: 40, lift: 340, reach: 112, lunge: 0, name: 'air2', arc: 'thrust', up: 210 },
+  charm: { anim: [[KF, 0, 0.06], [KF, 3, 9]], fb: [RA, 1], start: 0.08, act: 0.1, rec: 0.24, dmg: 14, kb: 700, lift: 300, reach: 210, lunge: 30, heavy: true, name: 'charm' },
+  tanto: { anim: [[KF, 0, 0.09], [KF, 1, 0.34], [KF, 7, 9]], fb: [RA, 2], start: 0.09, act: 0.12, rec: 0.26, dmg: 19, kb: 760, lift: 320, reach: 140, lunge: 620, heavy: true, name: 'tanto' },
   slam: { anim: [[RA, 7, 9]], fb: [RA, 7], start: 0.12, act: 0.08, rec: 0.3, dmg: 22, kb: 280, lift: 620, reach: 0, lunge: 0, heavy: true, aoe: 190, spirit: 34, name: 'slam' },
 };
 // Kyoko has no separate flying-kick / slam sheet: her dive kick and landing crouch stand in
-const REN_FLY = M.fly.anim, REN_SLAM = M.slam.anim, REN_BLAST = M.blast.anim; const KF = () => (A.kyoFx.frames.length >= 8 ? A.kyoFx : A.renHeavy);
+const REN_FLY = M.fly.anim, REN_SLAM = M.slam.anim, REN_BLAST = M.blast.anim;
 export const MUZ_REN = { rifle: [88, -173] as [number, number], pistol: [77, -178] as [number, number] };
 export const MUZ_KYO = { rifle: [87, -156] as [number, number], pistol: [86, -168] as [number, number] };
 // The heavy enders play the 4-frame sheets P4/K4; picking Kyoko swaps in her own kyoH4a/kyoH4b (hero.ts).
@@ -130,7 +138,22 @@ const ROUTES: Record<string, string> = {
   LLLH: 'hspin', LLLHL: 'backfist', LLLHLH: 'shoulder', LLLLH: 'haxe', LLLLLH: 'hammer',
   HL: 'backfist', HLL: 'palm', HLH: 'shoulder', HLLH: 'hspin', HLLL: 'knee', HLLLH: 'hammer', HHL: 'fknee', HHLH: 'hammer',
 };
-const ENDERS = new Set(['round', 'slam', 'hammer', 'shoulder', 'whirl', 'haxe', 'counter', 'dragon']);
+const ENDERS = new Set(['round', 'slam', 'hammer', 'shoulder', 'whirl', 'haxe', 'counter', 'dragon', 'dsweep', 'backthrow', 'charm', 'tanto']);
+// Kyoko's own strings (v21): palm and kick chains, a paper-charm toss ender and a tanto-draw finisher
+const KROUTES: Record<string, string> = { ...ROUTES,
+  LLL: 'palm', LLLL: 'knee', LLLLL: 'round', LLLLLL: 'tanto',
+  LH: 'body', LHL: 'palm', LHLH: 'hspin', LHLHL: 'fknee', LHLHLH: 'tanto',
+  LLH: 'charm', LLHL: 'backfist', LLHLH: 'whirl',
+  LLLH: 'hspin', LLLLH: 'haxe', LLLLLH: 'charm',
+  HL: 'palm', HLL: 'knee', HLLH: 'charm', HHH: 'haxe', HHL: 'fknee', HHLH: 'tanto',
+};
+const KROUTE_TAG: Record<string, string> = { LLLLLL: 'TANTO DRAW', LHLHLH: 'SEVERING LINE', LLH: 'OFUDA TOSS', HLLH: 'OFUDA TOSS', LLLLLH: 'CHARM STORM', HHLH: 'IAIDO', LLHLH: 'CRANE CYCLONE' };
+// held heavy (half a second) powers these up: more damage, and they crush an elite's guard
+const CHARGE = new Set(['hstraight', 'hspin', 'haxe', 'round', 'hammer', 'shoulder', 'whirl', 'dsweep', 'backthrow', 'sweep', 'charm', 'tanto']);
+const CHARGE_T = 0.45, BUF = 0.2;
+type EdgeKey = 'attackP' | 'tauntP' | 'jumpP' | 'dashP' | 'specialP' | 'ultP';
+const EDGE_KEYS: EdgeKey[] = ['attackP', 'tauntP', 'jumpP', 'dashP', 'specialP', 'ultP'];
+export const STYLE_RANKS = ['D', 'C', 'B', 'A', 'S'], STYLE_AT = [0, 90, 200, 340, 500];
 const ROUTE_TAG: Record<string, string> = { LHLHLH: 'HAMMER OF HELL', LLHHHH: 'DEMON CYCLONE', LLHLH: 'CYCLONE KICK', LLLHLH: 'FREIGHT TRAIN', HHLH: 'GRAVE DIGGER', HLLLH: 'COFFIN NAIL', LLLLLH: 'COFFIN NAIL' };
 // heavy after n light hits: 0 straight, 1-2 launcher, 3-4 spinning back kick, 5 axe kick (ground bounce)
 const HEAVY_AT = ['hstraight', 'upper', 'upper', 'hspin', 'hspin', 'haxe', 'haxe'];
@@ -189,7 +212,7 @@ interface Sup { t: number; kind: number; a: number; go: boolean; ended: boolean;
 export class Enemy {
   x = 0; z = 50; y = 0; vx = 0; vy = 0; vz = 0; face = -1; hp: number; max: number; st: EState = 'enter'; t = 0; d: EDef;
   hitT = 0; burnT = 0; cool = rnd(0.4, 1.4); hits = 0; armorHits = 0; gone = false; slot = rnd(-1, 1); spin = 0; rot = 0;
-  bounced = false; gb = false; gbKick = 0; clawHp = 150; clawOff = 0; hitFront = true; xf = 0; gp = 3; dizzy = 0; blockT = 0; hurtF = 0; finT = 0; finCd = 0; pat = 'swipe'; swipe = 0; sprint = false; lastHitBy = ''; gun: boolean; ammo = 0; atkHit = false; flash = 0; jugg = 0; mode = 0; tx = 0; otg = 0; scooped = false; tauntT = 0; phase = 0; dgCd = 0; lvCd = 6; guardian = false; away = false; missed = false; diveX = 0; diveZ = 0; drawA: Atlas | null = null; drawI = 0; drawSc = 1;
+  bounced = false; gb = false; gbKick = 0; clawHp = 150; clawOff = 0; hitFront = true; xf = 0; gp = 3; dizzy = 0; blockT = 0; hurtF = 0; finT = 0; finCd = 0; pat = 'swipe'; swipe = 0; sprint = false; lastHitBy = ''; gun: boolean; ammo = 0; atkHit = false; flash = 0; jugg = 0; mode = 0; tx = 0; otg = 0; scooped = false; tauntT = 0; phase = 0; dgCd = 0; lvCd = 6; guardian = false; away = false; missed = false; diveX = 0; diveZ = 0; drawA: Atlas | null = null; drawI = 0; drawSc = 1; wallN = 0;
   // how this one comes at you: rushers sprint straight in, circlers orbit for a few seconds then commit,
   // stalkers hang back while others attack but lose patience and come in anyway; gunmen walk in shooting
   temper: 'rush' | 'circle' | 'stalk' | 'gun' = 'stalk'; circleT = 0; ang = rnd(0, 6.28); spinDir = Math.random() < 0.5 ? -1 : 1; waitT = 0; patience = rnd(1.6, 3.2);
@@ -219,6 +242,7 @@ export class Hero {
   move: Move | null = null; chain = 0; queued = ''; hitSet = new Set<Enemy | Prop>(); inv = 0; walkT = 0;
   gun: { kind: 'rifle' | 'pistol'; ammo: number } | null = null; fireT = 0; shotT = 0; lastTapX = 0; tapT = 0; airAtk = false; flash = 0; chainT = 0; lights = 0; skidT = 0; landT = 0; seq = ''; bumpT = 0; mash = 0; recoil = 0; grabBy: Enemy | null = null;
   hold: Enemy | null = null; holdN = 0; kneeT = 0; airDash = false; adT = 0; wallK = false; pile: Enemy | null = null; parryAt = -9; lAt = -9; hAt = -9;
+  bufA = -9; bufH = -9; launchT = 0; chase = false; airN = 0; charge = 0; charged = false; dcN = 0; dc = 0; qD = -9; qS = -9; qSx = 0;
 }
 
 // the Conductor's entrance, in seconds: lights die and he walks in, four stills, the ticket, the split-screen card
@@ -242,6 +266,8 @@ export class Game {
   sets: SetState = newSets(); slow = 0; lightsT = 0; flyHint = false; wflash = 0; camKick = 0; impact = 0; midIntro = 0; midBoss: Enemy | null = null; sup: Sup | null = null; supFx = 0; pin = 0; pinT = 0; parries = 0;
   // v20 effects: afterimage ghosts (world x), the wet-floor reflection pass, the last-enemy KO beat, the old-tape film look
   ghosts: { a: Atlas; i: number; x: number; y: number; f: boolean; t: number }[] = []; ghostLast = 0; reflecting = false; koT = 0; koE: Enemy | null = null; filmK = 0;
+  pe: Partial<Record<EdgeKey, boolean>> = {};
+  style = 0; styleRank = 0; styleRecent: string[] = [];
   lc = document.createElement('canvas'); lx: CanvasRenderingContext2D; tc = document.createElement('canvas'); tx: CanvasRenderingContext2D;
   constructor() {
     this.lc.width = W; this.lc.height = H; this.lx = this.lc.getContext('2d')!;
@@ -274,6 +300,8 @@ export class Game {
 
   // ---------- update ----------
   update(dt: number, pad: Pad) {
+    // presses made during hit-stop or slow frames are kept for the next frame Ren can act on (they used to be dropped)
+    if (this.fin || this.sup || this.bossIntro > 0 || this.midIntro > 0 || this.drag) this.pe = {}; else for (const k of EDGE_KEYS) if (pad[k]) this.pe[k] = true;
     if (this.fadeDir) {
       this.fade = clamp(this.fade + this.fadeDir * dt * 3, 0, 1);
       if (this.fade >= 1 && this.fadeDir > 0) { this.load(this.nextRoom); this.fadeDir = -1; }
@@ -296,6 +324,7 @@ export class Game {
     if (this.sup) { this.updateSuper(dt); this.updateParts(dt); for (const l of this.lights) l.t += dt; this.lights = this.lights.filter((l) => l.t < l.life); return; }
     if (this.freeze > 0) { this.freeze -= dt; this.updateParts(dt * 0.25); return; }
     if (!this.over && !this.cleared) this.clock += dt;
+    if (this.style > 0) { this.style = Math.max(0, this.style - dt * (14 + this.style * 0.05)); let r = 0; for (let i = 0; i < STYLE_AT.length; i++) if (this.style >= STYLE_AT[i]) r = i; this.styleRank = Math.min(this.styleRank, r); }
     this.shake = Math.max(0, this.shake - dt * 30);
     const rs = (this.room.shake || 0) * (S.shake ? 1 : 0);
     this.shakeX = (Math.random() - 0.5) * this.shake + Math.sin(this.time * 9) * rs * 0.6; this.shakeY = (Math.random() - 0.5) * this.shake + Math.sin(this.time * 13.7) * rs;
@@ -305,7 +334,7 @@ export class Game {
     if (this.drag) { this.updateDrag(dt); this.updateParts(dt); for (const l of this.lights) l.t += dt; this.lights = this.lights.filter((l) => l.t < l.life); for (const t of this.tags) t.t -= dt; this.tags = this.tags.filter((t) => t.t > 0); return; }
     this.dragFade = Math.max(0, this.dragFade - dt * 1.6);
     if (this.fin) { this.updateFinisher(dt, pad); this.updateParts(dt); for (const l of this.lights) l.t += dt; this.lights = this.lights.filter((l) => l.t < l.life); for (const t of this.tags) t.t -= dt; this.tags = this.tags.filter((t) => t.t > 0); return; }
-    this.updateHero(dt, pad);
+    { const pp: Pad = { ...blankPad(), ...pad }; for (const k of EDGE_KEYS) if (this.pe[k]) pp[k] = true; this.pe = {}; this.updateHero(dt, pp); }
     this.edgeCheck(dt);
     this.updateWaves(dt);
     updateSets(this, dt);
@@ -375,6 +404,10 @@ export class Game {
     if (manGun(this, dt, p)) return;
     h.kneeT -= dt;
     if (p.attackP) h.lAt = this.time; if (p.tauntP) { h.hAt = this.time; h.parryAt = this.time; }
+    h.launchT -= dt; h.dc -= dt;
+    // press buffer: a hit pressed while still recovering (stagger, skid, getting up, an ender's follow-through, just before landing) comes out as soon as Ren can move
+    { const mv = h.move; const bufOk = h.st === 'hurt' || h.st === 'skid' || h.st === 'getup' || h.st === 'pick' || (h.st === 'atk' && !!mv && (ENDERS.has(mv.name) || !!mv.spirit) && h.t > mv.start) || (h.st === 'jump' && h.airAtk && h.y < 70 && h.vy > 0);
+      if (bufOk) { if (p.attackP) h.bufA = this.time; if (p.tauntP) h.bufH = this.time; } }
     // the ULTIMATE button (or light + heavy together) on a full spirit bar: the OVA super, big damage to everything on screen
     if (p.ultP && h.st !== 'grabbed' && !this.fin) {
       if (h.spirit >= 100 && h.st !== 'knock' && h.st !== 'down') { if (h.gun) { this.items.push({ kind: h.gun.kind, x: h.x, z: h.z, y: 60, vy: -420, vx: -h.face * 80, spin: 0, t: 0, gone: false }); h.gun = null; } this.startSuper(); return; }
@@ -414,13 +447,15 @@ export class Game {
       // roof: duck under beams
       if (r.roof && p.y > 0.6 && h.st !== 'run') { this.setH('duck'); }
       // actions
-      if (p.jumpP) { this.setH('jump'); h.vy = -640; h.vx = mx * (h.st === 'run' ? 360 : 240); h.airAtk = false; sfx('jump'); }
+      const bA = !p.attackP && this.time - h.bufA < BUF && !h.gun, bH = !p.tauntP && this.time - h.bufH < BUF && !h.gun; if (bA) h.bufA = -9; if (bH) h.bufH = -9;
+      if (p.jumpP && h.launchT > 0) this.chaseJump();
+      else if (p.jumpP) { this.setH('jump'); h.vy = -640; h.vx = mx * (h.st === 'run' ? 360 : 240); h.airAtk = false; sfx('jump'); }
       else if (p.specialP && Math.abs(p.x) > 0.5 && h.spirit >= 17) { h.face = p.x > 0 ? 1 : -1; this.startMove('blast'); }
       else if (p.specialP && h.spirit >= 34) this.startMove('slam');
-      else if (p.attackP || (p.attack && h.gun?.kind === 'rifle')) {
+      else if (p.attackP || bA || (p.attack && h.gun?.kind === 'rifle')) {
         if (h.gun) this.fire(); else if (h.st === 'run') { h.seq = ''; this.startMove('slide'); } else this.startMove(this.route(p.y < -0.6 ? 'H' : 'L', p), true);
       }
-      else if (p.tauntP) { if (!this.tryFinisher() && !h.gun) this.startMove(this.route('H', p), true); }
+      else if (p.tauntP || bH) { if (!this.tryFinisher() && !h.gun) this.startMove(this.route('H', p), true); }
       // pick up what you walk over
       else for (const it of this.items) if (!it.gone && it.y === 0 && Math.abs(it.x - h.x) < 34 && Math.abs(it.z - h.z) < 16 && it.t > 0.4) { this.pickup(it); break; }
     }
@@ -429,27 +464,56 @@ export class Game {
         // air dash: a short flat burst (dash button), once per jump
         if (h.adT > 0) { h.adT -= dt; h.vy = Math.min(h.vy, 30); if (Math.random() < 0.6) this.parts.push({ x: h.x - h.face * 30, y: this.fy(h.z) - h.y - rnd(40, 160), vx: -h.face * 200, vy: 0, t: 0, life: 0.25, kind: 'puff', col: '#a060ff', s: rnd(3, 6), r: 0, vr: 0 }); }
         else h.vy += GRAV * (h.pile ? 1.8 : 1) * dt;
+        // air string: each air hit holds Ren up for a moment so the next one connects
+        if (h.chase && h.airAtk && h.move && h.move !== M.dive && h.t < h.move.start + h.move.act + 0.08) h.vy = Math.min(h.vy, 40);
         h.y -= h.vy * dt; h.x += h.vx * dt; h.z += -p.y * 90 * dt;
         if (h.airAtk && h.move === M.crashdive && h.vy > -200) h.vy = Math.max(h.vy, 900);
         if (p.dashP && !h.airDash && !h.pile && !(h.airAtk && h.move === M.crashdive)) { h.airDash = true; h.adT = 0.2; if (Math.abs(p.x) > 0.3) h.face = p.x > 0 ? 1 : -1; h.vx = h.face * 640; h.vy = Math.min(h.vy, 0); sfx('whoosh'); this.addTag('AIR DASH', 0); }
         // kick off the carriage wall (or the screen edge) to stay up
         const atWall = h.x <= xmin + 22 ? 1 : h.x >= xmax - 22 ? -1 : 0;
         if (p.jumpP && atWall && !h.wallK && h.y > 30 && !h.pile) { h.wallK = true; h.vy = -660; h.vx = atWall * 380; h.face = atWall; h.airAtk = false; h.airDash = false; h.adT = 0; this.dust(h.x - atWall * 20, h.z, 4); sfx('jump'); this.addTag('WALL KICK', 20); this.stars(h.x - atWall * 30, this.fy(h.z) - h.y - 80, 2); }
-        if ((p.attackP || p.tauntP) && !h.airAtk && !h.pile) {
+        const amv = h.move, aDone = h.airAtk && !!amv && (amv === M.air1 || amv === M.air2) && h.t >= amv.start + amv.act + 0.02;
+        if ((p.attackP || p.tauntP) && h.chase && !h.pile && (!h.airAtk || aDone)) {
+          // after a launcher: jump, light, light, heavy = spike them into the floor (they bounce for one more hit)
+          h.bufA = h.bufH = -9; h.hitSet.clear(); h.t = 0; h.airAtk = true;
+          if (p.tauntP || h.airN >= 2) { this.move(M.dive); h.vy = Math.max(h.vy, 380); h.vx = h.face * 120; this.addTag('SPIKE', 40); sfx('swingH'); }
+          else { this.move(h.airN === 0 ? M.air1 : M.air2); h.airN++; h.vx = h.face * 40; sfx('swing'); voice(hv(), 'atk', 0.35); }
+        }
+        else if ((p.attackP || p.tauntP) && !h.airAtk && !h.pile) { h.bufA = h.bufH = -9;
           // an airborne enemy within reach gets grabbed and piledriven into the floor
           const tgt = p.attackP ? this.enemies.find((e) => e.alive && e.st === 'air' && e.type !== 'boss' && Math.abs(e.z - h.z) < 26 && (e.x - h.x) * h.face > -20 && (e.x - h.x) * h.face < 100 && Math.abs(e.y - h.y) < 100) : undefined;
           if (tgt) { h.pile = tgt; h.airAtk = true; this.move(M.pile); h.t = 0; tgt.st = 'held'; tgt.t = 0; tgt.vx = 0; tgt.vy = 0; h.vy = -260; h.vx = h.face * 40; h.adT = 0; sfx('swingH'); this.addTag('AIR GRAB', 20); }
           else { h.airAtk = true; this.move(p.tauntP ? M.dive : M.fly); h.hitSet.clear(); if (p.tauntP) { h.vy = Math.max(h.vy, 300); h.vx = h.face * 260; } h.t = 0; }
         }
         if (h.pile) { const e = h.pile; e.x = h.x + h.face * 26; e.y = h.y + 30; e.z = h.z; e.face = -h.face; if (!e.alive && e.st !== 'held') h.pile = null; }
-        else if (h.airAtk) this.activeHits(h.move!);
-        if (h.y <= 0 && h.vy > 0) { const crash = h.airAtk && h.move === M.crashdive; const pl = h.pile; h.y = 0; h.vy = 0; this.setH('idle'); h.landT = 0.1; h.airDash = false; h.wallK = false; h.adT = 0; this.dust(h.x, h.z, 4); sfx('land'); if (crash) { this.eruption(); h.chainT = 0.45; } if (pl) this.piledrive(pl); }
+        else if (h.airAtk && !((h.move === M.air1 || h.move === M.air2) && (h.t < h.move.start || h.t >= h.move.start + h.move.act))) this.activeHits(h.move!);
+        if (h.y <= 0 && h.vy > 0) { const crash = h.airAtk && h.move === M.crashdive; const pl = h.pile; h.y = 0; h.vy = 0; this.setH('idle'); h.landT = 0.1; if (h.chase) { h.seq = ''; h.chainT = 0.3; } h.chase = false; h.airN = 0; h.airDash = false; h.wallK = false; h.adT = 0; this.dust(h.x, h.z, 4); sfx('land'); if (crash) { this.eruption(); h.chainT = 0.45; } if (pl) this.piledrive(pl); }
         break;
       }
       case 'atk': {
         const m = h.move!;
-        if (p.attackP && h.t > m.start * 0.5) h.queued = p.y < -0.6 ? 'upper' : 'next';
-        if (p.tauntP && h.t > m.start * 0.5) h.queued = 'heavy';
+        // the next press is remembered from the first frame of the move (more forgiving than waiting for the half-way point)
+        if (p.attackP && h.t > 0) h.queued = p.y < -0.6 ? 'upper' : 'next';
+        if (p.tauntP && h.t > 0) h.queued = 'heavy';
+        // launcher connected: jump to chase them up for an air string
+        if (p.jumpP && h.launchT > 0 && (m.name === 'upper' || m.name === 'dragon') && h.t >= m.start) { this.chaseJump(); break; }
+        // dash cancel: cut the recovery short, slide in, keep the string and the hit count going
+        if (p.dashP) h.qD = this.time; if (p.specialP) { h.qS = this.time; h.qSx = p.x; }
+        if (this.time - h.qD < 0.3 && h.t >= m.start && h.dcN < 2 && !m.spirit && m.name !== 'crash' && m.name !== 'slide') {
+          h.qD = -9; h.dcN++; const dir = Math.abs(p.x) > 0.3 ? Math.sign(p.x) : h.face; h.face = dir; const sq = h.seq; this.setH('skid'); h.seq = sq; h.vx = dir * 720; h.dc = 0.26; h.chainT = 0.6; h.queued = '';
+          if (this.combo) this.comboT = Math.max(this.comboT, 1.6); sfx('whoosh'); this.addTag('DASH CANCEL', 40); this.dust(h.x, h.z, 3); break;
+        }
+        // spirit cancel: special in the middle of a string fires the spirit move for a little less spirit (forward = bolt, else slam)
+        if (this.time - h.qS < 0.3 && h.t >= m.start && !m.spirit && m.name !== 'crash') {
+          h.qS = -9; const sx = Math.abs(p.x) > 0.5 ? p.x : h.qSx; const fwd = Math.abs(sx) > 0.5, n2 = fwd ? 'blast' : 'slam', cost = fwd ? 12 : 26;
+          if (h.spirit >= cost) { if (fwd) h.face = sx > 0 ? 1 : -1; const sq = h.seq; this.startMove(n2, true, cost); h.seq = sq; h.chainT = 0.5; this.addTag('SPIRIT CANCEL', 60); this.light(h.x, this.fy(h.z) - 120, 200, HERO.id === 'kyoko' ? [255, 50, 90] : [190, 70, 255], 0.8, 0.25); break; }
+        }
+        // hold heavy through the wind-up to charge an ender
+        if (CHARGE.has(m.name) && h.t < m.start && h.t + dt >= m.start && p.taunt && h.charge < CHARGE_T && this.time - h.hAt < 1.5) {
+          h.charge += dt; h.t -= dt;
+          if (Math.random() < 0.7) { const a0 = rnd(0, 6.28), rr = rnd(50, 90); this.parts.push({ x: h.x + Math.cos(a0) * rr, y: this.fy(h.z) - 120 + Math.sin(a0) * rr, vx: -Math.cos(a0) * rr * 4, vy: -Math.sin(a0) * rr * 4, t: 0, life: 0.22, kind: 'puff', col: HERO.id === 'kyoko' ? '#ff4070' : '#c060ff', s: rnd(3, 5), r: 0, vr: 0 }); }
+          if (h.charge >= CHARGE_T && !h.charged) { h.charged = true; sfx('burst'); this.addTag('CHARGED!', 0); this.light(h.x, this.fy(h.z) - 120, 220, HERO.id === 'kyoko' ? [255, 60, 90] : [200, 80, 255], 1, 0.3); }
+        }
         if (h.t < m.start + m.act) h.x += h.face * m.lunge * dt * (m.name === 'slide' ? 1 : 0.9);
         if (m.name === 'slide' && h.t > m.start && h.t < m.start + m.act && Math.random() < 0.5) this.dust(h.x + h.face * 40, h.z, 1);
         if (h.t >= m.start && h.t < m.start + m.act) this.activeHits(m);
@@ -458,6 +522,8 @@ export class Game {
         const ender = ENDERS.has(m.name);
         if (m.name === 'crash' && h.t >= m.start) { this.setH('jump'); h.vy = -820; h.vx = h.face * 110; h.airAtk = true; h.move = M.crashdive; h.hitSet.clear(); h.y = 2; sfx('jump'); break; }
         if (m.name === 'whirl' && h.t >= m.start && h.t < m.start + m.act) this.whirlHits();
+        if (m.name === 'charm' && h.t >= m.start && h.t - dt < m.start) { sfx('seal'); for (let q = 0; q < 5; q++) this.parts.push({ x: h.x + h.face * 50, y: this.fy(h.z) - rnd(110, 150), vx: h.face * rnd(700, 950), vy: rnd(-90, 90), t: 0, life: 0.26, kind: 'puff', col: q % 2 ? '#f4e6c8' : '#ff3050', s: rnd(5, 8), r: 0, vr: 0 }); this.light(h.x + h.face * 120, this.fy(h.z) - 130, 220, [255, 50, 80], 0.9, 0.25); }
+        if (m.name === 'tanto' && h.t >= m.start && h.t - dt < m.start) { sfx('blade'); this.light(h.x + h.face * 60, this.fy(h.z) - 120, 240, [255, 40, 70], 1, 0.25); }
         if (m.name === 'dragon') {
           // up with the fist, wrapped in demon fire (crimson for Kyoko), then back down
           const k = clamp((h.t - m.start) / (m.act + m.rec), 0, 1); h.y = h.t < m.start ? 0 : 175 * Math.sin(Math.PI * k);
@@ -467,7 +533,7 @@ export class Game {
         if (h.t >= m.start + m.act && h.queued && !ender) {
           const q = h.queued; h.queued = '';
           if (!(q === 'heavy' && this.tryFinisher())) this.startMove(this.route(q === 'heavy' || q === 'upper' ? 'H' : 'L', p), true);
-        } else if (h.t >= m.start + m.act + m.rec) { h.chainT = ender ? 0 : m.name === 'slide' ? 0.45 : 0.34; if (!h.chainT) { h.chain = 0; h.seq = ''; } h.queued = ''; this.setH('idle'); }
+        } else if (h.t >= m.start + m.act + m.rec) { h.chainT = ender ? 0 : m.name === 'slide' ? 0.6 : 0.5; if (!h.chainT) { h.chain = 0; h.seq = ''; } h.queued = ''; this.setH('idle'); }
         break;
       }
       case 'shoot': {
@@ -501,7 +567,9 @@ export class Game {
         if (!h.grabBy || h.grabBy.st !== 'hold') { h.grabBy = null; this.setH('idle'); }
         break;
       }
-      case 'skid': h.vx *= 0.86; h.x += h.vx * dt; if (h.t > 0.16) this.setH('idle'); break;
+      case 'skid': h.vx *= 0.86; h.x += h.vx * dt;
+        if (h.dc > 0 && !h.gun && (p.attackP || p.tauntP)) { h.dc = 0; h.bufA = h.bufH = -9; this.startMove(this.route(p.tauntP || p.y < -0.6 ? 'H' : 'L', p), true); break; }
+        if (h.t > 0.16) this.setH('idle'); break;
       case 'duck': if (!(p.y > 0.6)) this.setH('idle'); break;
       case 'pick': if (h.t > 0.22) this.setH('idle'); break;
       case 'hurt': if (h.t > 0.32) this.setH('idle'); break;
@@ -522,9 +590,10 @@ export class Game {
     const h = this.hero;
     // nobody standing in front but someone on the floor: stomp them, or scoop them back up (once)
     const dn = this.downTarget(); if (dn) { h.seq = ''; return kind === 'L' || dn.scooped ? 'stomp' : 'scoop'; }
-    const going = h.chainT > 0 || h.st === 'atk';
+    const going = h.chainT > 0 || h.st === 'atk' || h.dc > 0; if (!going) h.dcN = 0;
+    const kyo = HERO.id === 'kyoko', R = kyo ? KROUTES : ROUTES;
     let sq = going ? h.seq + kind : kind; if (sq.length > 7) sq = kind;
-    let n = ROUTES[sq]; if (!n) { sq = kind; n = ROUTES[sq]; }
+    let n = R[sq]; if (!n) { sq = kind; n = R[sq]; }
     if (kind === 'H' && p.y < -0.6) n = 'upper';
     else if (kind === 'H' && n === 'hstraight') {
       const air = this.enemies.some((e) => e.alive && e.st === 'air' && Math.abs(e.z - h.z) < 22 && (e.x - h.x) * h.face > -20 && (e.x - h.x) * h.face < 140 && e.y > 30);
@@ -532,16 +601,39 @@ export class Game {
     }
     // the rising uppercut: three lights, then forward + heavy (Philip 3 Dec picked the short version; was five lights)
     if (kind === 'H' && (sq === 'LLLH' || sq === 'LLLLLH') && p.x * h.face > 0.5) { n = 'dragon'; h.seq = sq; this.addTag(HERO.id === 'kyoko' ? 'CRIMSON ASCENT' : 'RISING DEMON', 200); return n; }
-    h.seq = sq; const tag = ROUTE_TAG[sq]; if (tag) this.addTag(tag, 120);
+    // three enders for any string: down + heavy sweeps, back + heavy throws them behind, forward + heavy launches
+    if (kind === 'H' && going && sq.length >= 2) {
+      const fwd = p.x * h.face > 0.5, back = p.x * h.face < -0.5, down = p.y > 0.6 && !this.room.roof;
+      if (down) { h.seq = sq; this.addTag('LEG SWEEP', 40); return 'dsweep'; }
+      if (back) { h.seq = sq; this.addTag('REVERSAL THROW', 60); return 'backthrow'; }
+      if (fwd) { h.seq = sq; return 'upper'; }
+    }
+    h.seq = sq; const tag = (kyo ? KROUTE_TAG[sq] : undefined) ?? ROUTE_TAG[sq]; if (tag) this.addTag(tag, 120);
     return n;
   }
-  startMove(n: string, chained = false) {
-    const h = this.hero; const m = M[n]; if (!chained) h.chain = n === 'jab' ? 0 : h.chain;
+  startMove(n: string, chained = false, cost?: number) {
+    const h = this.hero; const m = M[n]; if (!chained) h.chain = n === 'jab' ? 0 : h.chain; h.charge = 0; h.charged = false;
     if (CHAIN.includes(n)) h.lights = n === 'jab' && !chained ? 1 : h.lights + 1;
-    if (m.spirit) { if (h.spirit < m.spirit) return; h.spirit -= m.spirit; }
+    if (m.spirit) { const sc = cost ?? m.spirit; if (h.spirit < sc) return; h.spirit -= sc; }
     this.move(m); this.setH('atk'); h.hitSet.clear(); h.queued = '';
     sfx(m.heavy ? 'swingH' : 'swing');
     if (m.name === 'dragon') voice(hv(), 'rise'); else if (ENDERS.has(m.name) || m.name === 'blast') voice(hv(), 'big', 0.8); else voice(hv(), 'atk', 0.35);
+  }
+  // jump after a launcher to follow them up
+  chaseJump() {
+    const h = this.hero; this.setH('jump'); h.vy = -900; h.vx = h.face * 90; h.y = Math.max(h.y, 2); h.airAtk = false; h.chase = true; h.airN = 0; h.airDash = false; h.adT = 0; h.launchT = 0; h.bufA = h.bufH = -9;
+    sfx('jump'); this.addTag('AIR COMBO', 20); this.dust(h.x, h.z, 4);
+  }
+  // style rank: varied hits raise it, the same move over and over barely moves it, getting hit knocks it down
+  styleHit(by: string, airborne: boolean) {
+    const rec = this.styleRecent, rep = rec.filter((x) => x === by).length;
+    let g = rep === 0 ? 26 : rep === 1 ? 12 : rep === 2 ? 4 : -10; if (ENDERS.has(by)) g += 14; if (airborne) g += 6; if (this.hero.charged) g += 10;
+    this.style = clamp(this.style + g, 0, 700); rec.push(by); if (rec.length > 6) rec.shift(); this.rankUpd();
+  }
+  rankUpd() {
+    let r = 0; for (let i = 0; i < STYLE_AT.length; i++) if (this.style >= STYLE_AT[i]) r = i;
+    if (r > this.styleRank) { this.addTag('STYLE ' + STYLE_RANKS[r] + (r === 4 ? ' - SAVAGE' : ''), 50 * r); if (r >= 3) sfx('burst'); }
+    this.styleRank = r;
   }
   move(m: Move) { this.hero.move = m; }
   activeHits(m: Move) {
@@ -1050,7 +1142,7 @@ export class Game {
     if (e.type !== 'boss') voice('th', 'hurt', heavy ? 0.45 : 0.22, thRate(e));
     // elites (the big brutes) block: light hits bounce off the guard, a heavy or a worn-down guard breaks it
     const meleeHit = by in M || by === 'bump';
-    if (e.d.elite && meleeHit && e.dizzy <= 0 && (e.st === 'idle' || e.st === 'walk' || e.st === 'guard') && Math.sign(h.x - e.x || 1) === e.face) {
+    if (e.d.elite && meleeHit && !(h.charged && h.move?.name === by) && e.dizzy <= 0 && (e.st === 'idle' || e.st === 'walk' || e.st === 'guard') && Math.sign(h.x - e.x || 1) === e.face) {
       const breaks = heavy || e.gp <= 1;
       if (breaks && e.st === 'guard' || e.gp <= 1) { this.guardBreak(e); return; }
       if (!heavy && (e.st === 'guard' || Math.random() < [0.35, 0.55, 0.7][S.diff ?? 1] + (e.type === 'major' ? 0.2 : 0))) {
@@ -1074,11 +1166,15 @@ export class Game {
       }
     }
     if (this.godPower) dmg *= e.type === 'boss' ? 4 : 20;
+    const ch = melee && h.charged && h.move?.name === by;
+    if (ch) { dmg *= 1.5; kb *= 1.15; if (e.d.elite && e.type !== 'boss') { e.gp = 0; e.dizzy = Math.max(e.dizzy, 1.6); this.addTag('GUARD CRUSH', 80); } this.sparks(e.x, this.fy(e.z) - 150, 8, HERO.id === 'kyoko' ? '#ff4070' : '#d060ff'); }
     const wasUp = e.hp > 0; e.hp -= dmg; e.hitT = 0.12; e.flash = 0.06; e.lastHitBy = by; e.hits++;
     if (e.hp > 0) this.offerFinish(e);
     this.target = e; this.targetT = 2.5;
     this.addCombo(1);
-    h.spirit = Math.min(100, h.spirit + (by === 'gun' ? 0.6 : 2.6));
+    if (by !== 'bowl') this.styleHit(by, airborne);
+    h.spirit = Math.min(100, h.spirit + (by === 'gun' ? 0.6 : 2.6) * (1 + 0.15 * this.styleRank));
+    if ((by === 'upper' || by === 'dragon') && e.type !== 'boss' && !MIDS.has(e.type) && e.hp > 0) h.launchT = 0.55;
     const ix = e.x - Math.sign(kb || h.face) * 18, iy = this.fy(e.z) - e.y - 110 * (e.type === 'boss' ? 1.4 : 1);
     if (by !== 'gun') { this.stars(ix, iy, heavy ? 7 : 4); this.freeze = heavy ? 0.085 + Math.min(this.combo, 15) * 0.004 : 0.045; this.shake = Math.max(this.shake, heavy ? 9 : 4); sfx(heavy ? 'hitH' : 'hit'); }
     // a combo ender lands hard: a longer freeze, the camera kicks with the blow and a two-frame red/black impact frame
@@ -1118,6 +1214,8 @@ export class Game {
       if (heavy || e.armorHits++ > 6) { e.armorHits = 0; if (e.st !== 'leap' && e.st !== 'land') { e.st = 'hurt'; e.t = 0; e.vx = kb * 0.15; } }
       return;
     }
+    // pinned on the wall: more hits keep them there (four at most), an ender peels them off
+    if (e.st === 'wall' && e.hp > 0 && !ENDERS.has(by) && by !== 'gun' && e.wallN < 4) { e.wallN++; e.t = Math.min(e.t, 0.2); e.y = Math.max(e.y, 20); this.addTag(e.wallN > 1 ? 'WALL COMBO x' + e.wallN : 'WALL COMBO', 30 * e.wallN); return; }
     if (e.d.elite && !airborne && e.hp > 0 && !ENDERS.has(by) && by !== 'boom' && by !== 'erupt' && by !== 'whirl' && by !== 'scoop' && by !== 'pile' && by !== 'super' && by !== 'bowl' && e.st !== 'held' && !(e.dizzy > 0 && lift >= 500)) {
       e.st = 'hurt'; e.t = heavy ? -0.12 : 0; e.vx = kb * 0.35; e.hurtF = (e.hurtF + 1) % 3; return;
     }
@@ -1306,7 +1404,7 @@ export class Game {
   startDying(e: Enemy) {
     if (e.st === 'dying') return;
     e.st = 'dying'; e.t = 0; e.y = 0; e.burnT = 0.5; this.kills++;
-    this.score += e.d.score * Math.max(1, Math.floor(this.combo / 10));
+    this.score += Math.round(e.d.score * Math.max(1, Math.floor(this.combo / 10)) * (1 + 0.25 * this.styleRank));
     if (e.lastHitBy === 'gun' && this.combo >= 5) this.addTag('GUN COMBO', 50);
     sfx('burn');
   }
@@ -1350,7 +1448,7 @@ export class Game {
     if (h.inv > 0 || h.st === 'knock' || h.st === 'down' || h.st === 'getup' || h.st === 'dead' || h.st === 'cine') return;
     if (this.god) dmg = 0;
     if (h.hold) this.letGo();
-    h.hp -= dmg * [0.6, 1, 1.35][S.diff ?? 1]; this.damageTaken += dmg; h.flash = 0.15; this.combo = 0; this.shake = Math.max(this.shake, 7); sfx('hurt'); voice(hv(), 'hurt', 0.75);
+    h.hp -= dmg * [0.6, 1, 1.35][S.diff ?? 1]; this.damageTaken += dmg; h.flash = 0.15; this.combo = 0; this.style *= 0.45; this.styleRank = Math.min(this.styleRank, STYLE_AT.filter((v) => this.style >= v).length - 1); this.shake = Math.max(this.shake, 7); sfx('hurt'); voice(hv(), 'hurt', 0.75);
     this.stars(h.x, this.fy(h.z) - h.y - 120, 3);
     if (h.gun && heavy) { this.items.push({ kind: h.gun.kind, x: h.x, z: h.z, y: 60, vy: -420, vx: -dir * 80, spin: 0, t: 0, gone: false }); h.gun = null; }
     if (heavy || h.hp <= 0) { this.setH('knock'); h.vy = -480; h.vx = dir * 260; h.y = 1; }
@@ -1553,7 +1651,7 @@ export class Game {
         if (this.gapX && e.type !== 'boss' && e.x < this.gapX + 30 && e.vx < -150) { this.offTrain(e); break; }
         // smashed against the edge of the fight (carriage wall / screen edge)
         if ((e.x < wallL && e.vx < -220) || (e.x > wallR && e.vx > 220)) {
-          e.x = clamp(e.x, wallL, wallR); e.st = 'wall'; e.t = 0; e.hp -= 6; this.addCombo(1); this.addTag('WALL SLAM', 10);
+          const hard = Math.abs(e.vx) > 600; e.x = clamp(e.x, wallL, wallR); e.st = 'wall'; e.t = hard ? -0.3 : 0; e.wallN = 0; e.hp -= hard ? 10 : 6; this.addCombo(1); this.addTag(hard ? 'WALL SPLAT' : 'WALL SLAM', hard ? 60 : 10); if (hard) { this.panelAt(e.x, this.fy(e.z) - e.y - 100, 'hit'); this.impact = Math.max(this.impact, 0.06); this.styleHit('wall', true); }
           this.parts.push({ x: e.x + Math.sign(e.vx) * 30, y: this.fy(e.z) - e.y - 90, vx: 0, vy: 0, t: 0, life: 6, kind: 'crack', col: '#000', s: 50, r: Math.random() * 6, vr: 0 });
           this.stars(e.x + Math.sign(e.vx) * 20, this.fy(e.z) - e.y - 90, 6); this.debris(e.x, this.fy(e.z) - e.y - 90, 8, '#9aa'); this.freeze = 0.07; this.shake = 12; sfx('wall'); if (!this.room.train) this.jolt(e.x + Math.sign(e.vx) * 30, this.fy(e.z) - e.y - 90);
           e.vx = -Math.sign(e.vx) * 140; break;
@@ -1582,7 +1680,7 @@ export class Game {
         if (e.t > 0.7) { const close = Math.abs(dx) < d.reach && Math.abs(dz) < 16; if (close && Math.random() < 0.6) { e.st = 'wind'; e.t = 0; e.atkHit = false; e.mode = 0; sfx('growl'); } else { e.st = 'idle'; e.t = 0; e.cool = 0.3; } e.gp = Math.min(3, e.gp + 1); }
         break;
       }
-      case 'wall': { if (e.t > 0.28) { e.st = 'air'; e.t = 0; e.vy = 50; e.rot = 0; e.spin = 0; e.bounced = true; } break; }
+      case 'wall': { if (e.t > 0) e.y = Math.max(0, e.y - 50 * dt); if (e.t > 0.28) { e.st = 'air'; e.t = 0; e.vy = 50; e.rot = 0; e.spin = 0; e.bounced = true; } break; }
       case 'down': { if (e.vx) { e.x += e.vx * dt; e.vx *= Math.pow(0.015, dt); if (Math.random() < 0.5) this.dust(e.x, e.z, 1); if (Math.abs(e.vx) < 40) { e.vx = 0; if (e.hp <= 0) { this.startDying(e); break; } } }
         if (e.t > 0.8) { if (e.hp <= 0) this.startDying(e); else { e.st = 'idle'; e.t = 0; e.cool = 0.6; e.otg = 0; e.scooped = false; } } break; }
       case 'held': { if (this.hero.hold !== e && this.hero.pile !== e) { e.st = 'hurt'; e.t = 0; e.vx = 0; } break; }
@@ -2255,7 +2353,7 @@ export class Game {
     if (h.st === 'atk' && h.t < (h.move?.start || 0)) sc = 0.97;
     // afterimages: red ghosts left behind on the sprint, the air dash, the rising uppercut and the spin kicks
     { const mvn = h.move?.name ?? '', striking = (h.st === 'atk' || h.st === 'jump' && h.airAtk) && GHOST_MOVES.has(mvn) && h.t < (h.move?.start ?? 0) + (h.move?.act ?? 0) + 0.1;
-      const on = h.st === 'run' || h.adT > 0 || striking;
+      const on = h.st === 'run' || h.adT > 0 || h.dc > 0 || striking;
       if (!this.reflecting) {
         if (on && this.time - this.ghostLast > (striking || h.adT > 0 ? 0.03 : 0.06)) { this.ghostLast = this.time; this.ghosts.push({ a, i, x: h.x, y: this.fy(h.z) - h.y - bob, f, t: this.time }); if (this.ghosts.length > 9) this.ghosts.shift(); }
         this.ghosts = this.ghosts.filter((g) => this.time - g.t < GHOST_LIFE && this.time >= g.t);
@@ -2265,7 +2363,8 @@ export class Game {
     // hand-drawn smear: for the first frames of a strike the limb is painted stretched back along its path
     { const mv = h.move; if (mv?.arc && mv.arc !== 'ring' && (h.st === 'atk' || h.st === 'jump' && h.airAtk) && h.t >= mv.start - 0.01 && h.t < mv.start + Math.min(mv.act, mv.heavy ? 0.1 : 0.07)) this.drawSmear(c, a, i, x, y - bob, h.face, mv, sc); }
     const lit = this.litBy(h.x, this.fy(h.z) - 100);
-    const tint = h.flash > 0 ? '#ffd6cc' : lit?.[0]; const tA = h.flash > 0 ? 0.34 * Math.min(1, h.flash / 0.1) : lit?.[1];
+    const chg = h.st === 'atk' && h.charge > 0 && h.t <= (h.move?.start ?? 0) + 0.02;
+    const tint = h.flash > 0 ? '#ffd6cc' : chg ? (HERO.id === 'kyoko' ? '#ff3060' : '#b040ff') : lit?.[0]; const tA = h.flash > 0 ? 0.34 * Math.min(1, h.flash / 0.1) : chg ? (h.charged ? 0.45 + 0.15 * Math.sin(this.time * 40) : 0.15 + 0.3 * h.charge / CHARGE_T) : lit?.[1];
     this.sprite(c, a, i, x, y - bob, f, { tint, tintA: tA, rot, sc, alpha: h.inv > 0 && h.st !== 'getup' ? 0.72 + 0.18 * Math.sin(this.time * 14) : undefined });
     // slash trail on every strike: red for light, blue for heavy, purple when spirit-charged
     const mv = h.move; if (mv?.arc && (h.st === 'atk' || h.st === 'jump' && h.airAtk) && h.t >= mv.start - 0.02 && h.t < mv.start + mv.act + 0.12) {
