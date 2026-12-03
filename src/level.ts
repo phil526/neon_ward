@@ -1,5 +1,5 @@
 // Stage 1: LAST TRAIN TO KUROZAKI. Rooms run left to right only; every exit is ahead of the player.
-export type EType = 'punk' | 'brute' | 'knife' | 'cop' | 'boss' | 'salary' | 'spitter' | 'inspector';
+export type EType = 'punk' | 'brute' | 'knife' | 'cop' | 'boss' | 'salary' | 'spitter' | 'inspector' | 'crow' | 'lantern' | 'drone' | 'hostess';
 export interface Spawn { type: EType; side: 'L' | 'R' | 'T'; z?: number; delay?: number; name?: string; gun?: boolean }
 export interface Wave { at: number; spawns: Spawn[] }
 export interface PropDef { kind: 'crate' | 'boxes' | 'drum'; x: number; z: number; item?: 'rifle' | 'pistol' | 'bento' | 'coffee' }
@@ -201,8 +201,8 @@ export const ROOMS: Room[] = [
     lamps: [...both([19, 170, 265, 364, 463, 646, 748, 911, 989], 82, 150, [255, 120, 110], 0.1), ...both([75, 728], 290, 170, [255, 140, 50], 0.4), ...both([350, 590], 210, 200, [255, 60, 200]), ...both([1035], 220, 200, [80, 220, 255])],
     waves: [
       { at: 150, spawns: [{ type: 'punk', side: 'R', name: 'CHINPIRA' }, { type: 'punk', side: 'R', delay: 0.5, name: 'CHINPIRA' }, { type: 'knife', side: 'L', delay: 1.2, name: 'TANTO BOY' }, { type: 'salary', side: 'R', delay: 1.8, name: 'SHOPKEEPER' }, { type: 'salary', side: 'R', delay: 2.1, name: 'SHOPKEEPER' }] },
-      { at: 850, spawns: [{ type: 'brute', side: 'R', name: 'SUMO BOUNCER' }, { type: 'cop', side: 'R', delay: 0.6, name: 'HITMAN', gun: true }, { type: 'punk', side: 'L', delay: 1.2, name: 'CHINPIRA' }, { type: 'spitter', side: 'R', delay: 2.2, name: 'BLOATER' }] },
-      { at: 1500, spawns: [{ type: 'knife', side: 'R', name: 'TANTO BOY' }, { type: 'knife', side: 'L', delay: 0.4, name: 'TANTO BOY' }, { type: 'cop', side: 'R', delay: 1, name: 'HITMAN', gun: true }, { type: 'punk', side: 'R', delay: 1.6, name: 'CHINPIRA' }, { type: 'brute', side: 'L', delay: 2.4, name: 'SUMO BOUNCER' }] },
+      { at: 850, spawns: [{ type: 'hostess', side: 'R', delay: 1.8, name: 'LONG-NECK HOSTESS' }, { type: 'brute', side: 'R', name: 'SUMO BOUNCER' }, { type: 'cop', side: 'R', delay: 0.6, name: 'HITMAN', gun: true }, { type: 'punk', side: 'L', delay: 1.2, name: 'CHINPIRA' }, { type: 'spitter', side: 'R', delay: 2.2, name: 'BLOATER' }] },
+      { at: 1500, spawns: [{ type: 'hostess', side: 'L', delay: 2.5, name: 'LONG-NECK HOSTESS' }, { type: 'lantern', side: 'R', delay: 1.5, name: 'LANTERN GHOST' }, { type: 'knife', side: 'R', name: 'TANTO BOY' }, { type: 'knife', side: 'L', delay: 0.4, name: 'TANTO BOY' }, { type: 'cop', side: 'R', delay: 1, name: 'HITMAN', gun: true }, { type: 'punk', side: 'R', delay: 1.6, name: 'CHINPIRA' }, { type: 'brute', side: 'L', delay: 2.4, name: 'SUMO BOUNCER' }] },
     ],
     props: [{ kind: 'boxes', x: 500, z: 70, item: 'coffee' }, { kind: 'crate', x: 1050, z: 35, item: 'rifle' }, { kind: 'drum', x: 1400, z: 75 }, { kind: 'boxes', x: 1900, z: 50, item: 'bento' }],
     exit: { kind: 'door', label: 'INTO THE PACHINKO HALL' },
@@ -212,9 +212,9 @@ export const ROOMS: Room[] = [
     width: 2166, floorTop: 374, floorBot: 532, dark: 0.36, tint: [16, 6, 20], mirror: 'odd', demon: 1700,
     lamps: [...both([113, 546, 976], 54, 240, [255, 210, 140], 0.15), ...both([150, 950], 237, 170, [255, 70, 200]), ...both([327, 773], 317, 160, [255, 140, 50], 0.4), red(1300, 250, 220)],
     waves: [
-      { at: 200, spawns: [{ type: 'salary', side: 'R', name: 'GAMBLER' }, { type: 'salary', side: 'L', delay: 0.3, name: 'GAMBLER' }, { type: 'salary', side: 'R', delay: 0.6, name: 'GAMBLER' }, { type: 'punk', side: 'R', delay: 1.2, name: 'CHINPIRA' }, { type: 'cop', side: 'R', delay: 1.8, name: 'HITMAN', gun: true }] },
-      { at: 900, spawns: [{ type: 'brute', side: 'R', name: 'SUMO BOUNCER' }, { type: 'knife', side: 'L', delay: 0.6, name: 'TANTO BOY' }, { type: 'spitter', side: 'R', delay: 1.4, name: 'BLOATER' }, { type: 'punk', side: 'R', delay: 2, name: 'CHINPIRA' }] },
-      { at: 1550, spawns: [{ type: 'cop', side: 'R', name: 'HITMAN', gun: true }, { type: 'cop', side: 'L', delay: 0.5, name: 'HITMAN', gun: true }, { type: 'knife', side: 'R', delay: 1, name: 'TANTO BOY' }, { type: 'brute', side: 'R', delay: 1.8, name: 'SUMO BOUNCER' }, { type: 'spitter', side: 'L', delay: 2.6, name: 'BLOATER' }] },
+      { at: 200, spawns: [{ type: 'lantern', side: 'R', delay: 1.6, name: 'LANTERN GHOST' }, { type: 'salary', side: 'R', name: 'GAMBLER' }, { type: 'salary', side: 'L', delay: 0.3, name: 'GAMBLER' }, { type: 'salary', side: 'R', delay: 0.6, name: 'GAMBLER' }, { type: 'punk', side: 'R', delay: 1.2, name: 'CHINPIRA' }, { type: 'cop', side: 'R', delay: 1.8, name: 'HITMAN', gun: true }] },
+      { at: 900, spawns: [{ type: 'hostess', side: 'L', delay: 2.0, name: 'LONG-NECK HOSTESS' }, { type: 'brute', side: 'R', name: 'SUMO BOUNCER' }, { type: 'knife', side: 'L', delay: 0.6, name: 'TANTO BOY' }, { type: 'spitter', side: 'R', delay: 1.4, name: 'BLOATER' }, { type: 'punk', side: 'R', delay: 2, name: 'CHINPIRA' }] },
+      { at: 1550, spawns: [{ type: 'lantern', side: 'L', delay: 2.0, name: 'LANTERN GHOST' }, { type: 'hostess', side: 'R', delay: 3.0, name: 'LONG-NECK HOSTESS' }, { type: 'cop', side: 'R', name: 'HITMAN', gun: true }, { type: 'cop', side: 'L', delay: 0.5, name: 'HITMAN', gun: true }, { type: 'knife', side: 'R', delay: 1, name: 'TANTO BOY' }, { type: 'brute', side: 'R', delay: 1.8, name: 'SUMO BOUNCER' }, { type: 'spitter', side: 'L', delay: 2.6, name: 'BLOATER' }] },
     ],
     props: [{ kind: 'crate', x: 600, z: 40, item: 'pistol' }, { kind: 'boxes', x: 1150, z: 70, item: 'bento' }, { kind: 'crate', x: 1650, z: 35, item: 'rifle' }],
     exit: { kind: 'stairs', label: 'UP TO THE VELVET SERPENT' },
@@ -233,9 +233,9 @@ export const ROOMS: Room[] = [
     width: 2166, floorTop: 388, floorBot: 532, dark: 0.36, tint: [8, 6, 20], mirror: 'odd', demon: 1600,
     lamps: [...both([145, 1008], 80, 240, [255, 190, 110], 0.1), ...both([10, 990], 282, 150, [255, 60, 40]), red(1083, 160, 340), ...both([540], 140, 300, [255, 40, 40])],
     waves: [
-      { at: 150, spawns: [{ type: 'punk', side: 'R', name: 'DRIFTER' }, { type: 'punk', side: 'R', delay: 0.4, name: 'DRIFTER' }, { type: 'brute', side: 'L', delay: 1.2, name: 'GOLEM' }, { type: 'cop', side: 'R', delay: 1.8, name: 'HIGHWAY COP', gun: true }] },
-      { at: 850, spawns: [{ type: 'knife', side: 'R', name: 'HOLLOW' }, { type: 'knife', side: 'L', delay: 0.5, name: 'WISP' }, { type: 'spitter', side: 'R', delay: 1.2, name: 'BLOATER' }, { type: 'salary', side: 'R', delay: 1.8, name: 'COMMUTER' }, { type: 'salary', side: 'R', delay: 2.0, name: 'COMMUTER' }, { type: 'salary', side: 'L', delay: 2.3, name: 'COMMUTER' }] },
-      { at: 1500, spawns: [{ type: 'brute', side: 'R', name: 'BULWARK' }, { type: 'brute', side: 'L', delay: 1, name: 'GOLEM' }, { type: 'cop', side: 'R', delay: 1.5, name: 'HIGHWAY COP', gun: true }, { type: 'punk', side: 'R', delay: 2.2, name: 'DRIFTER' }] },
+      { at: 150, spawns: [{ type: 'drone', side: 'R', delay: 2.0, name: 'FLESH DRONE' }, { type: 'punk', side: 'R', name: 'DRIFTER' }, { type: 'punk', side: 'R', delay: 0.4, name: 'DRIFTER' }, { type: 'brute', side: 'L', delay: 1.2, name: 'GOLEM' }, { type: 'cop', side: 'R', delay: 1.8, name: 'HIGHWAY COP', gun: true }] },
+      { at: 850, spawns: [{ type: 'crow', side: 'R', delay: 1.5, name: 'PAPER CROW' }, { type: 'crow', side: 'L', delay: 2.5, name: 'PAPER CROW' }, { type: 'knife', side: 'R', name: 'HOLLOW' }, { type: 'knife', side: 'L', delay: 0.5, name: 'WISP' }, { type: 'spitter', side: 'R', delay: 1.2, name: 'BLOATER' }, { type: 'salary', side: 'R', delay: 1.8, name: 'COMMUTER' }, { type: 'salary', side: 'R', delay: 2.0, name: 'COMMUTER' }, { type: 'salary', side: 'L', delay: 2.3, name: 'COMMUTER' }] },
+      { at: 1500, spawns: [{ type: 'drone', side: 'L', delay: 2.2, name: 'FLESH DRONE' }, { type: 'brute', side: 'R', name: 'BULWARK' }, { type: 'brute', side: 'L', delay: 1, name: 'GOLEM' }, { type: 'cop', side: 'R', delay: 1.5, name: 'HIGHWAY COP', gun: true }, { type: 'punk', side: 'R', delay: 2.2, name: 'DRIFTER' }] },
     ],
     props: [{ kind: 'drum', x: 550, z: 70 }, { kind: 'crate', x: 1000, z: 40, item: 'rifle' }, { kind: 'boxes', x: 1500, z: 70, item: 'coffee' }, { kind: 'crate', x: 1950, z: 35, item: 'pistol' }],
     exit: { kind: 'stairs', label: 'DOWN INTO THE TERMINAL' },
@@ -245,9 +245,9 @@ export const ROOMS: Room[] = [
     width: 2166, floorTop: 384, floorBot: 532, dark: 0.45, tint: [4, 10, 16], mirror: 'odd', demon: 0,
     lamps: [...both([339, 860, 988], 126, 200, [120, 255, 190], 0.4), ...both([626], 78, 220, [255, 50, 50], 0.3), ...both([21, 760], 166, 240, [255, 40, 40])],
     waves: [
-      { at: 200, spawns: [{ type: 'salary', side: 'R', name: 'DROWNED' }, { type: 'salary', side: 'L', delay: 0.3, name: 'DROWNED' }, { type: 'salary', side: 'R', delay: 0.6, name: 'DROWNED' }, { type: 'knife', side: 'R', delay: 1.2, name: 'WISP' }, { type: 'spitter', side: 'R', delay: 2, name: 'BLOATER' }] },
-      { at: 900, spawns: [{ type: 'brute', side: 'R', name: 'GOLEM' }, { type: 'punk', side: 'L', delay: 0.6, name: 'THRALL' }, { type: 'cop', side: 'R', delay: 1.2, name: 'WARDEN', gun: true }, { type: 'knife', side: 'R', delay: 2, name: 'HOLLOW' }] },
-      { at: 1550, spawns: [{ type: 'spitter', side: 'R', name: 'BLOATER' }, { type: 'spitter', side: 'L', delay: 1, name: 'BLOATER' }, { type: 'brute', side: 'R', delay: 0.6, name: 'BULWARK' }, { type: 'knife', side: 'L', delay: 1.6, name: 'WISP' }, { type: 'punk', side: 'R', delay: 2.2, name: 'THRALL' }] },
+      { at: 200, spawns: [{ type: 'lantern', side: 'L', delay: 1.6, name: 'LANTERN GHOST' }, { type: 'salary', side: 'R', name: 'DROWNED' }, { type: 'salary', side: 'L', delay: 0.3, name: 'DROWNED' }, { type: 'salary', side: 'R', delay: 0.6, name: 'DROWNED' }, { type: 'knife', side: 'R', delay: 1.2, name: 'WISP' }, { type: 'spitter', side: 'R', delay: 2, name: 'BLOATER' }] },
+      { at: 900, spawns: [{ type: 'hostess', side: 'R', delay: 1.8, name: 'LONG-NECK HOSTESS' }, { type: 'brute', side: 'R', name: 'GOLEM' }, { type: 'punk', side: 'L', delay: 0.6, name: 'THRALL' }, { type: 'cop', side: 'R', delay: 1.2, name: 'WARDEN', gun: true }, { type: 'knife', side: 'R', delay: 2, name: 'HOLLOW' }] },
+      { at: 1550, spawns: [{ type: 'crow', side: 'R', delay: 1.4, name: 'PAPER CROW' }, { type: 'lantern', side: 'L', delay: 2.6, name: 'LANTERN GHOST' }, { type: 'spitter', side: 'R', name: 'BLOATER' }, { type: 'spitter', side: 'L', delay: 1, name: 'BLOATER' }, { type: 'brute', side: 'R', delay: 0.6, name: 'BULWARK' }, { type: 'knife', side: 'L', delay: 1.6, name: 'WISP' }, { type: 'punk', side: 'R', delay: 2.2, name: 'THRALL' }] },
     ],
     props: [{ kind: 'boxes', x: 600, z: 70, item: 'bento' }, { kind: 'crate', x: 1200, z: 40, item: 'rifle' }, { kind: 'drum', x: 1800, z: 70 }],
     exit: { kind: 'door', label: 'THE RIFT CHAMBER' },
@@ -266,9 +266,9 @@ export const ROOMS: Room[] = [
     width: 2166, floorTop: 388, floorBot: 532, dark: 0.36, tint: [8, 10, 14], mirror: 'odd',
     lamps: [...both([142, 990], 36, 300, [230, 240, 255], 0.05), ...both([455, 655], 270, 120, [255, 200, 120], 0.15), ...both([110, 300, 590, 835], 172, 50, [255, 40, 40], 0.35)],
     waves: [
-      { at: 150, spawns: [{ type: 'cop', side: 'R', name: 'TROOPER', gun: true }, { type: 'cop', side: 'R', delay: 0.5, name: 'TROOPER' }, { type: 'punk', side: 'L', delay: 1.2, name: 'INFECTED' }] },
-      { at: 850, spawns: [{ type: 'brute', side: 'R', name: 'HAZMAT HULK' }, { type: 'punk', side: 'R', delay: 0.6, name: 'INFECTED' }, { type: 'punk', side: 'L', delay: 1, name: 'INFECTED' }, { type: 'spitter', side: 'R', delay: 1.8, name: 'BLOATER' }, { type: 'cop', side: 'R', delay: 2.4, name: 'TROOPER', gun: true }] },
-      { at: 1500, spawns: [{ type: 'cop', side: 'R', name: 'TROOPER', gun: true }, { type: 'cop', side: 'L', delay: 0.4, name: 'TROOPER', gun: true }, { type: 'knife', side: 'R', delay: 1, name: 'MEDIC' }, { type: 'brute', side: 'R', delay: 1.8, name: 'HAZMAT HULK' }] },
+      { at: 150, spawns: [{ type: 'drone', side: 'R', delay: 1.8, name: 'FLESH DRONE' }, { type: 'cop', side: 'R', name: 'TROOPER', gun: true }, { type: 'cop', side: 'R', delay: 0.5, name: 'TROOPER' }, { type: 'punk', side: 'L', delay: 1.2, name: 'INFECTED' }] },
+      { at: 850, spawns: [{ type: 'drone', side: 'L', delay: 2.2, name: 'FLESH DRONE' }, { type: 'brute', side: 'R', name: 'HAZMAT HULK' }, { type: 'punk', side: 'R', delay: 0.6, name: 'INFECTED' }, { type: 'punk', side: 'L', delay: 1, name: 'INFECTED' }, { type: 'spitter', side: 'R', delay: 1.8, name: 'BLOATER' }, { type: 'cop', side: 'R', delay: 2.4, name: 'TROOPER', gun: true }] },
+      { at: 1500, spawns: [{ type: 'drone', side: 'R', delay: 1.2, name: 'FLESH DRONE' }, { type: 'drone', side: 'L', delay: 2.6, name: 'FLESH DRONE' }, { type: 'cop', side: 'R', name: 'TROOPER', gun: true }, { type: 'cop', side: 'L', delay: 0.4, name: 'TROOPER', gun: true }, { type: 'knife', side: 'R', delay: 1, name: 'MEDIC' }, { type: 'brute', side: 'R', delay: 1.8, name: 'HAZMAT HULK' }] },
     ],
     props: [{ kind: 'drum', x: 550, z: 70 }, { kind: 'crate', x: 1050, z: 40, item: 'rifle' }, { kind: 'boxes', x: 1500, z: 70, item: 'coffee' }, { kind: 'crate', x: 1950, z: 35, item: 'pistol' }],
     exit: { kind: 'hatch', label: 'DOWN INTO THE BUNKER' },
@@ -278,9 +278,9 @@ export const ROOMS: Room[] = [
     width: 2166, floorTop: 386, floorBot: 532, dark: 0.46, tint: [4, 8, 8], demon: 1500,
     lamps: [...both([364, 570, 760, 1013], 120, 190, [120, 255, 140], 0.25), ...both([178], 79, 220, [255, 40, 30], 0.5), ...both([315, 938], 250, 70, [255, 40, 30], 0.3)],
     waves: [
-      { at: 200, spawns: [{ type: 'knife', side: 'R', name: 'MEDIC' }, { type: 'salary', side: 'R', delay: 0.4, name: 'TECHNICIAN' }, { type: 'salary', side: 'L', delay: 0.7, name: 'TECHNICIAN' }, { type: 'cop', side: 'R', delay: 1.3, name: 'TROOPER', gun: true }] },
-      { at: 900, spawns: [{ type: 'spitter', side: 'R', name: 'BLOATER' }, { type: 'brute', side: 'L', delay: 0.6, name: 'HAZMAT HULK' }, { type: 'punk', side: 'R', delay: 1.2, name: 'INFECTED' }, { type: 'knife', side: 'R', delay: 2, name: 'MEDIC' }] },
-      { at: 1550, spawns: [{ type: 'brute', side: 'R', name: 'SPECIMEN' }, { type: 'brute', side: 'L', delay: 1.2, name: 'SPECIMEN' }, { type: 'cop', side: 'R', delay: 0.6, name: 'TROOPER', gun: true }, { type: 'spitter', side: 'R', delay: 2, name: 'BLOATER' }] },
+      { at: 200, spawns: [{ type: 'drone', side: 'R', delay: 2.0, name: 'FLESH DRONE' }, { type: 'knife', side: 'R', name: 'MEDIC' }, { type: 'salary', side: 'R', delay: 0.4, name: 'TECHNICIAN' }, { type: 'salary', side: 'L', delay: 0.7, name: 'TECHNICIAN' }, { type: 'cop', side: 'R', delay: 1.3, name: 'TROOPER', gun: true }] },
+      { at: 900, spawns: [{ type: 'hostess', side: 'L', delay: 2.0, name: 'LONG-NECK HOSTESS' }, { type: 'spitter', side: 'R', name: 'BLOATER' }, { type: 'brute', side: 'L', delay: 0.6, name: 'HAZMAT HULK' }, { type: 'punk', side: 'R', delay: 1.2, name: 'INFECTED' }, { type: 'knife', side: 'R', delay: 2, name: 'MEDIC' }] },
+      { at: 1550, spawns: [{ type: 'drone', side: 'R', delay: 2.0, name: 'FLESH DRONE' }, { type: 'brute', side: 'R', name: 'SPECIMEN' }, { type: 'brute', side: 'L', delay: 1.2, name: 'SPECIMEN' }, { type: 'cop', side: 'R', delay: 0.6, name: 'TROOPER', gun: true }, { type: 'spitter', side: 'R', delay: 2, name: 'BLOATER' }] },
     ],
     props: [{ kind: 'boxes', x: 600, z: 70, item: 'bento' }, { kind: 'crate', x: 1200, z: 40, item: 'rifle' }, { kind: 'drum', x: 1750, z: 70 }],
     exit: { kind: 'door', label: 'THE GATE LAB' },
@@ -299,9 +299,9 @@ export const ROOMS: Room[] = [
     width: 2166, floorTop: 388, floorBot: 532, dark: 0.34, tint: [16, 6, 6], mirror: 'odd',
     lamps: [...both([83, 370, 687, 911], 257, 110, [255, 190, 90], 0.25), ...both([127, 515, 744, 1045], 200, 170, [255, 120, 40], 0.5), ...both([317, 519, 90], 85, 70, [90, 170, 255], 0.4), ...both([804], 44, 160, [190, 210, 255], 0)],
     waves: [
-      { at: 150, spawns: [{ type: 'punk', side: 'R', name: 'PILGRIM' }, { type: 'punk', side: 'L', delay: 0.4, name: 'PILGRIM' }, { type: 'knife', side: 'R', delay: 1, name: 'FOX MAIDEN' }, { type: 'salary', side: 'R', delay: 1.6, name: 'WORSHIPPER' }, { type: 'salary', side: 'R', delay: 1.9, name: 'WORSHIPPER' }] },
-      { at: 850, spawns: [{ type: 'brute', side: 'R', name: 'STONE GUARDIAN' }, { type: 'knife', side: 'L', delay: 0.6, name: 'FOX MAIDEN' }, { type: 'spitter', side: 'R', delay: 1.4, name: 'BLOATER' }, { type: 'cop', side: 'R', delay: 2, name: 'TROOPER', gun: true }] },
-      { at: 1500, spawns: [{ type: 'knife', side: 'R', name: 'FOX MAIDEN' }, { type: 'knife', side: 'L', delay: 0.3, name: 'FOX MAIDEN' }, { type: 'knife', side: 'R', delay: 0.8, name: 'FOX MAIDEN' }, { type: 'brute', side: 'R', delay: 1.6, name: 'STONE GUARDIAN' }, { type: 'punk', side: 'L', delay: 2.2, name: 'PILGRIM' }] },
+      { at: 150, spawns: [{ type: 'crow', side: 'R', delay: 1.6, name: 'PAPER CROW' }, { type: 'punk', side: 'R', name: 'PILGRIM' }, { type: 'punk', side: 'L', delay: 0.4, name: 'PILGRIM' }, { type: 'knife', side: 'R', delay: 1, name: 'FOX MAIDEN' }, { type: 'salary', side: 'R', delay: 1.6, name: 'WORSHIPPER' }, { type: 'salary', side: 'R', delay: 1.9, name: 'WORSHIPPER' }] },
+      { at: 850, spawns: [{ type: 'lantern', side: 'L', delay: 1.8, name: 'LANTERN GHOST' }, { type: 'crow', side: 'R', delay: 2.6, name: 'PAPER CROW' }, { type: 'brute', side: 'R', name: 'STONE GUARDIAN' }, { type: 'knife', side: 'L', delay: 0.6, name: 'FOX MAIDEN' }, { type: 'spitter', side: 'R', delay: 1.4, name: 'BLOATER' }, { type: 'cop', side: 'R', delay: 2, name: 'TROOPER', gun: true }] },
+      { at: 1500, spawns: [{ type: 'lantern', side: 'R', delay: 2.2, name: 'LANTERN GHOST' }, { type: 'knife', side: 'R', name: 'FOX MAIDEN' }, { type: 'knife', side: 'L', delay: 0.3, name: 'FOX MAIDEN' }, { type: 'knife', side: 'R', delay: 0.8, name: 'FOX MAIDEN' }, { type: 'brute', side: 'R', delay: 1.6, name: 'STONE GUARDIAN' }, { type: 'punk', side: 'L', delay: 2.2, name: 'PILGRIM' }] },
     ],
     props: [{ kind: 'boxes', x: 500, z: 70, item: 'coffee' }, { kind: 'crate', x: 1050, z: 35, item: 'rifle' }, { kind: 'drum', x: 1450, z: 75 }, { kind: 'boxes', x: 1900, z: 50, item: 'bento' }],
     exit: { kind: 'stairs', label: 'UP TO THE SHRINE HALL' },
@@ -311,9 +311,9 @@ export const ROOMS: Room[] = [
     width: 2166, floorTop: 384, floorBot: 532, dark: 0.4, tint: [14, 6, 6], mirror: 'odd', demon: 1500,
     lamps: [...both([269, 816], 115, 150, [255, 200, 120], 0.2), ...both([75, 930], 145, 110, [255, 190, 110], 0.2), ...both([36, 420, 697, 1049], 290, 110, [255, 170, 70], 0.3), ...both([103, 634, 974, 135], 60, 60, [90, 170, 255], 0.5)], wet: true, steam: [560, 1606],
     waves: [
-      { at: 200, spawns: [{ type: 'knife', side: 'R', name: 'FOX MAIDEN' }, { type: 'salary', side: 'R', delay: 0.4, name: 'WORSHIPPER' }, { type: 'salary', side: 'L', delay: 0.6, name: 'WORSHIPPER' }, { type: 'salary', side: 'R', delay: 0.9, name: 'WORSHIPPER' }, { type: 'punk', side: 'R', delay: 1.6, name: 'SHRINE KEEPER' }] },
-      { at: 900, spawns: [{ type: 'brute', side: 'R', name: 'STONE GUARDIAN' }, { type: 'brute', side: 'L', delay: 1, name: 'STONE GUARDIAN' }, { type: 'spitter', side: 'R', delay: 1.6, name: 'BLOATER' }, { type: 'knife', side: 'R', delay: 2.2, name: 'FOX MAIDEN' }] },
-      { at: 1550, spawns: [{ type: 'knife', side: 'R', name: 'FOX MAIDEN' }, { type: 'knife', side: 'L', delay: 0.4, name: 'FOX MAIDEN' }, { type: 'cop', side: 'R', delay: 1, name: 'TROOPER', gun: true }, { type: 'punk', side: 'R', delay: 1.6, name: 'SHRINE KEEPER' }, { type: 'spitter', side: 'L', delay: 2.4, name: 'BLOATER' }] },
+      { at: 200, spawns: [{ type: 'lantern', side: 'R', delay: 1.6, name: 'LANTERN GHOST' }, { type: 'knife', side: 'R', name: 'FOX MAIDEN' }, { type: 'salary', side: 'R', delay: 0.4, name: 'WORSHIPPER' }, { type: 'salary', side: 'L', delay: 0.6, name: 'WORSHIPPER' }, { type: 'salary', side: 'R', delay: 0.9, name: 'WORSHIPPER' }, { type: 'punk', side: 'R', delay: 1.6, name: 'SHRINE KEEPER' }] },
+      { at: 900, spawns: [{ type: 'crow', side: 'L', delay: 2.0, name: 'PAPER CROW' }, { type: 'hostess', side: 'R', delay: 2.8, name: 'LONG-NECK HOSTESS' }, { type: 'brute', side: 'R', name: 'STONE GUARDIAN' }, { type: 'brute', side: 'L', delay: 1, name: 'STONE GUARDIAN' }, { type: 'spitter', side: 'R', delay: 1.6, name: 'BLOATER' }, { type: 'knife', side: 'R', delay: 2.2, name: 'FOX MAIDEN' }] },
+      { at: 1550, spawns: [{ type: 'crow', side: 'R', delay: 1.4, name: 'PAPER CROW' }, { type: 'lantern', side: 'L', delay: 2.4, name: 'LANTERN GHOST' }, { type: 'knife', side: 'R', name: 'FOX MAIDEN' }, { type: 'knife', side: 'L', delay: 0.4, name: 'FOX MAIDEN' }, { type: 'cop', side: 'R', delay: 1, name: 'TROOPER', gun: true }, { type: 'punk', side: 'R', delay: 1.6, name: 'SHRINE KEEPER' }, { type: 'spitter', side: 'L', delay: 2.4, name: 'BLOATER' }] },
     ],
     props: [{ kind: 'crate', x: 600, z: 40, item: 'pistol' }, { kind: 'boxes', x: 1150, z: 70, item: 'bento' }, { kind: 'crate', x: 1700, z: 35, item: 'rifle' }],
     exit: { kind: 'door', label: 'THE SEALING STONE' },

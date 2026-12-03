@@ -1,0 +1,150 @@
+// The four new enemies for stages 2 and 3.
+// Three of them fly: the PAPER CROW (flings burning prayer charms, swoops), the LANTERN GHOST (spits fireballs, lunges to bite)
+// and the FLESH DRONE (fires bursts of red bolts, rams). They hover above jab height, so they are knocked down with jump attacks,
+// launchers, axe kicks and guns, then fight on the ground until they take off again.
+// The LONG-NECK HOSTESS walks like the rest but bites from far away with her neck.
+import type { Game, Enemy } from './game';
+import { sfx } from './audio';
+
+const W = 960;
+const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+
+export const FLY = new Set<string>(['crow', 'lantern', 'drone']);
+export const HOVER: Record<string, number> = { crow: 215, lantern: 195, drone: 225 };
+// how long each one winds up before it fires
+const WIND: Record<string, number> = { crow: 0.55, lantern: 0.65, drone: 0.45 };
+
+export type Shot = { kind: 'charm' | 'fire' | 'bolt'; x: number; z: number; y: number; vx: number; vy: number; vz: number; t: number; r: number; gone?: boolean };
+
+const attackers = (g: Game, e: Enemy) => g.enemies.filter((o) => o !== e && o.alive && (o.st === 'wind' || o.st === 'atk' || o.st === 'aim' || o.st === 'hold')).length;
+
+// fire from e towards the hero's chest (or feet for the fireball)
+function aimShot(g: Game, e: Enemy, kind: Shot['kind'], speed: number, spreadY = 0, spreadZ = 0) {
+  const h = g.hero, sx = e.x + e.face * (kind === 'bolt' ? 46 : 40), sy = e.y + (kind === 'bolt' ? -20 : 0);
+  const tx = h.x, ty = h.y + (kind === 'fire' ? 30 : 95), tz = h.z;
+  const dx = tx - sx, dy = ty - sy, dz = tz - e.z, d = Math.hypot(dx, dy) || 1;
+  g.shots.push({ kind, x: sx, z: e.z, y: sy, vx: (dx / d) * speed, vy: (dy / d) * speed + spreadY, vz: (dz / (d / speed)) * 0.9 + spreadZ, t: 0, r: rnd(0, 6) });
+}
+
+function fire(g: Game, e: Enemy, n: number) {
+  const fy = g.fy(e.z) - e.y;
+  if (e.type === 'crow') { for (const s of [-1, 0, 1]) aimShot(g, e, 'charm', 430, s * 70, s * 18); sfx('swing'); sfx('burn'); g.light(e.x + e.face * 40, fy, 200, [255, 150, 60], 1, 0.15); }
+  else if (e.type === 'lantern') { aimShot(g, e, 'fire', 360); sfx('burn'); sfx('whoosh'); g.light(e.x + e.face * 40, fy, 260, [255, 130, 40], 1.4, 0.2); }
+  else { aimShot(g, e, 'bolt', 780); sfx('pistolE'); g.light(e.x + e.face * 46, fy - 20, 200, [255, 40, 50], 1.2, 0.08); void n; }
+}
+
+export function flyAI(g: Game, e: Enemy, dt: number) {
+  const h = g.hero, dx = h.x - e.x, k = e.type, hover = HOVER[k] ?? 240;
+  e.face = dx > 0 ? 1 : -1; e.vx = 0; e.vy = 0;
+  if (e.st === 'enter') { e.st = 'walk'; e.t = 0; }
+  if (e.st === 'idle' || e.st === 'walk') {
+    e.st = 'walk'; e.cool -= dt;
+    const side = e.x < h.x ? -1 : 1;
+    const idx = Math.max(0, g.enemies.filter((o) => FLY.has(o.type) && o.alive).indexOf(e));
+    const wantX = h.x + side * ((k === 'lantern' ? 140 : 170) + (idx % 3) * 80) + Math.sin(g.time * 0.8 + e.slot * 3) * 40;
+    const wantZ = clamp(h.z + Math.sin(g.time * 0.6 + e.slot * 2) * 26, 2, 98);
+    const wantY = hover + (idx % 2) * 34 + Math.sin(g.time * 2.2 + e.slot) * 14;
+    const sp = e.d.speed * (1 + 0.3 * g.fero);
+    // they drift back slowly when Ren comes at them, so a jump kick can catch them
+    const away = Math.sign(wantX - e.x) === -Math.sign(dx || 1), spx = away ? sp * 0.45 : sp;
+    e.x += clamp(wantX - e.x, -spx * dt, spx * dt); e.z += clamp(wantZ - e.z, -sp * 0.5 * dt, sp * 0.5 * dt); e.y += clamp(wantY - e.y, -240 * dt, 240 * dt);
+    if (e.dizzy > 0) return;
+    if (e.cool <= 0 && attackers(g, e) < 3 && h.st !== 'dead' && e.y > hover - 70 && Math.abs(dx) < 640 && e.x > g.cam - 20 && e.x < g.cam + W + 20) {
+      const r = Math.random();
+      if ((k === 'crow' && r < 0.4 || k !== 'crow' && r < 0.28) && Math.abs(dx) < 440) { e.st = 'atk'; e.pat = 'swoop'; e.t = 0; e.atkHit = false; e.tx = h.x; e.diveZ = h.z; sfx(k === 'drone' ? 'warn' : 'growl'); }
+      else { e.st = 'aim'; e.t = 0; e.mode = 0; sfx(k === 'drone' ? 'glint' : 'growl'); }
+      e.cool = rnd(2.2, 3.4) * (1 - 0.3 * g.fero);
+    }
+    return;
+  }
+  if (e.st === 'aim') {
+    e.y += clamp(hover - e.y, -200 * dt, 200 * dt);
+    const w = WIND[k] * (1 - 0.25 * g.fero);
+    // the drone fires three bolts, the others one volley
+    const shots = k === 'drone' ? 3 : 1;
+    while (e.mode < shots && e.t > w + e.mode * 0.14) { fire(g, e, e.mode); e.mode++; }
+    if (e.t > w + shots * 0.14 + 0.25) { e.st = 'walk'; e.t = 0; }
+    return;
+  }
+  if (e.st === 'atk') {
+    // swoop: dive at where Ren stood, rake past at chest height, climb away
+    const t = e.t, tx = e.tx + e.face * 60;
+    if (t < 0.5) { e.x += clamp(tx - e.x, -720 * dt, 720 * dt); e.z += clamp(e.diveZ - e.z, -160 * dt, 160 * dt); e.y += clamp(55 - e.y, -620 * dt, 620 * dt); }
+    else { e.x += e.face * 260 * dt; e.y += 300 * dt; }
+    if (!e.atkHit && e.y < 120 && Math.abs(h.x - e.x) < 64 && Math.abs(h.z - e.z) < 22 && h.y < 90) { e.atkHit = true; g.hurtHero(k === 'drone' ? 13 : 11, e.face, k === 'drone'); sfx('hitH'); }
+    if (t > 1.15 || e.y >= hover && t > 0.6) { e.st = 'walk'; e.t = 0; }
+  }
+}
+
+// a flyer killed in the air drops to the floor
+export function flyFall(e: Enemy, dt: number) { if (e.y > 0) { e.vy += 1600 * dt; e.y = Math.max(0, e.y - e.vy * dt); } }
+
+export function updateShots(g: Game, dt: number) {
+  const h = g.hero, m = h.move;
+  const swat = h.st === 'atk' && m && h.t >= m.start - 0.02 && h.t <= m.start + m.act + 0.06;
+  for (const s of g.shots) {
+    s.t += dt; s.x += s.vx * dt; s.z = clamp(s.z + s.vz * dt, 0, 100); s.y += s.vy * dt; s.r += dt * 12;
+    if (s.kind === 'fire') { s.vy -= 260 * dt; if (Math.random() < 0.8) g.parts.push({ x: s.x + rnd(-6, 6), y: g.fy(s.z) - s.y + rnd(-6, 6), vx: -s.vx * 0.1 + rnd(-30, 30), vy: rnd(-90, -30), t: 0, life: rnd(0.25, 0.45), kind: 'puff', col: Math.random() < 0.5 ? '#ff9030' : '#ffd060', s: rnd(5, 10), r: 0, vr: 0 }); }
+    if (s.kind === 'charm' && Math.random() < 0.5) g.parts.push({ x: s.x, y: g.fy(s.z) - s.y, vx: rnd(-20, 20), vy: rnd(-60, -10), t: 0, life: 0.3, kind: 'puff', col: '#ff8030', s: rnd(2, 4), r: 0, vr: 0 });
+    const near = Math.abs(s.x - h.x) < 36 && Math.abs(s.z - h.z) < 20 && s.y > h.y + 6 && s.y < h.y + 185;
+    // Ren can knock them out of the air with a well-timed hit
+    if (swat && Math.abs(s.z - h.z) < 26 && (s.x - h.x) * h.face > -10 && (s.x - h.x) * h.face < 130 && s.y < h.y + 200) {
+      s.gone = true; g.sparks(s.x, g.fy(s.z) - s.y, 8, s.kind === 'bolt' ? '#ff4050' : '#ffb040'); sfx('clank'); g.addTag('SWATTED', 30); continue;
+    }
+    if (near && h.inv <= 0 && h.st !== 'dead') {
+      s.gone = true; g.hurtHero(s.kind === 'fire' ? 12 : s.kind === 'charm' ? 7 : 6, Math.sign(s.vx || 1), s.kind === 'fire');
+      g.sparks(s.x, g.fy(s.z) - s.y, 6, s.kind === 'bolt' ? '#ff4050' : '#ff9030'); if (s.kind === 'fire') burst(g, s);
+      continue;
+    }
+    if (s.y <= 0) { s.gone = true; if (s.kind === 'fire') burst(g, s); else g.sparks(s.x, g.fy(s.z) - 4, 4, s.kind === 'bolt' ? '#ff4050' : '#ff9030'); }
+    if (s.t > 3 || s.x < g.cam - 200 || s.x > g.cam + W + 200) s.gone = true;
+  }
+  g.shots = g.shots.filter((s) => !s.gone);
+}
+
+// the fireball splashes: anyone close to it on the floor gets burned
+function burst(g: Game, s: Shot) {
+  const h = g.hero, y = g.fy(s.z) - Math.max(0, s.y);
+  sfx('burn'); g.light(s.x, y, 260, [255, 120, 30], 1.4, 0.35); g.shake = Math.max(g.shake, 5);
+  for (let i = 0; i < 16; i++) g.parts.push({ x: s.x + rnd(-10, 10), y: y - rnd(0, 10), vx: rnd(-220, 220), vy: rnd(-300, -60), t: 0, life: rnd(0.4, 0.8), kind: 'puff', col: i % 2 ? '#ff8020' : '#ffd060', s: rnd(6, 12), r: 0, vr: 0 });
+  if (s.y < 40 && Math.abs(h.x - s.x) < 70 && Math.abs(h.z - s.z) < 22 && h.y < 40 && h.inv <= 0) g.hurtHero(9, Math.sign(h.x - s.x || 1), false);
+}
+
+export function drawShots(g: Game, c: CanvasRenderingContext2D, cam: number) {
+  for (const s of g.shots) {
+    const x = s.x - cam, y = g.fy(s.z) - s.y;
+    c.save();
+    if (s.kind === 'charm') {
+      c.globalCompositeOperation = 'lighter'; const gl = c.createRadialGradient(x, y, 0, x, y, 26); gl.addColorStop(0, 'rgba(255,170,60,0.7)'); gl.addColorStop(1, 'rgba(255,60,0,0)'); c.fillStyle = gl; c.fillRect(x - 26, y - 26, 52, 52);
+      c.globalCompositeOperation = 'source-over'; c.translate(x, y); c.rotate(s.r);
+      c.fillStyle = '#f2e2bc'; c.fillRect(-7, -13, 14, 26); c.strokeStyle = '#3a1a10'; c.lineWidth = 1.5; c.strokeRect(-7, -13, 14, 26);
+      c.fillStyle = '#c0201a'; c.fillRect(-3, -9, 6, 3); c.fillRect(-1, -5, 2, 12); c.fillRect(-4, 2, 8, 2);
+      c.fillStyle = 'rgba(255,120,30,0.85)'; c.fillRect(-7, 9, 14, 4);
+    } else if (s.kind === 'fire') {
+      c.globalCompositeOperation = 'lighter'; const r = 22 + Math.sin(s.t * 30) * 3, gl = c.createRadialGradient(x, y, 0, x, y, r * 1.8);
+      gl.addColorStop(0, 'rgba(255,250,200,1)'); gl.addColorStop(0.3, 'rgba(255,190,60,0.95)'); gl.addColorStop(0.65, 'rgba(255,80,20,0.6)'); gl.addColorStop(1, 'rgba(200,20,0,0)'); c.fillStyle = gl; c.fillRect(x - r * 2, y - r * 2, r * 4, r * 4);
+    } else {
+      const a = Math.atan2(-s.vy, s.vx); c.translate(x, y); c.rotate(a); c.globalCompositeOperation = 'lighter';
+      c.fillStyle = 'rgba(255,30,50,0.35)'; c.fillRect(-30, -6, 50, 12); c.fillStyle = '#ff2a3a'; c.fillRect(-26, -2.5, 44, 5); c.fillStyle = '#ff9aa0'; c.fillRect(4, -1.2, 14, 2.4);
+    }
+    c.restore();
+  }
+}
+
+// ---------- the Long-Neck Hostess ----------
+export const NECK_REACH = 390;
+// her neck bite: called from the wind/atk states when e.pat === 'neck'
+export function neckAtk(g: Game, e: Enemy) {
+  const h = g.hero, dx = h.x - e.x, t = e.t;
+  e.vx = 0;
+  if (!e.atkHit && t > 0.06 && t < 0.42 && Math.sign(dx || 1) === e.face && Math.abs(dx) < NECK_REACH && Math.abs(h.z - e.z) < 18 && h.y < 90) {
+    e.atkHit = true; g.hurtHero(13, e.face, true); g.addTag('BITTEN!', 0); sfx('hitH'); g.sparks(h.x, g.fy(h.z) - 150, 6, '#ff3040');
+  }
+  if (t > 0.66) { e.st = 'idle'; e.t = 0; e.cool = rnd(1.4, 2.2); }
+}
+// she uses it from range, when the way is clear
+export function wantsNeck(g: Game, e: Enemy) {
+  const h = g.hero, dx = Math.abs(h.x - e.x), dz = Math.abs(h.z - e.z);
+  return e.type === 'hostess' && dx > 140 && dx < NECK_REACH - 20 && dz < 14 && Math.random() < 0.04 + 0.04 * g.fero;
+}
