@@ -27,6 +27,8 @@ const NEWBOSS = new Set(['baron', 'abbot', 'kagami', 'fox']);
 const thRate = (e: { type: string }) => (e.type === 'spitter' || e.type === 'salary' ? 0.74 : e.type === 'brute' ? 0.82 : 0.95);
 import { S } from './settings';
 import { HERO } from './hero';
+import { impactFrame, reflectCanvas, mirrorAbout, blitReflections, filmLook } from './vfx';
+const KO_LEN = 0.9, GHOST_LIFE = 0.26, GHOST_MOVES = new Set(['dragon', 'upper', 'scoop', 'hspin', 'whirl', 'round', 'fknee', 'shoulder', 'slide', 'fly']);
 import { MIDS, manGun, quake } from './sets2';
 import { SetState, newSets, updateSets, edgeAir, doorSpawn, drawSetsBack, drawSetsFront, drawBeamWarning } from './sets';
 import { TrainFx, drawWindows, windowLight, updateTrain, newCans, drawCans, drawStraps, sway } from './train';
@@ -238,6 +240,8 @@ export class Game {
   // OVA impact panels: on a big hit the background drops out for a flat colour burst with coloured speed lines
   panel: { t: number; life: number; x: number; y: number; c1: string; c2: string; seed: number } | null = null; panelCd = 0;
   sets: SetState = newSets(); slow = 0; lightsT = 0; flyHint = false; wflash = 0; camKick = 0; impact = 0; midIntro = 0; midBoss: Enemy | null = null; sup: Sup | null = null; supFx = 0; pin = 0; pinT = 0; parries = 0;
+  // v20 effects: afterimage ghosts (world x), the wet-floor reflection pass, the last-enemy KO beat, the old-tape film look
+  ghosts: { a: Atlas; i: number; x: number; y: number; f: boolean; t: number }[] = []; ghostLast = 0; reflecting = false; koT = 0; koE: Enemy | null = null; filmK = 0;
   lc = document.createElement('canvas'); lx: CanvasRenderingContext2D; tc = document.createElement('canvas'); tx: CanvasRenderingContext2D;
   constructor() {
     this.lc.width = W; this.lc.height = H; this.lx = this.lc.getContext('2d')!;
@@ -277,6 +281,9 @@ export class Game {
     }
     // parry slow motion: the world runs at a third of the speed for a moment
     if (this.slow > 0) { this.slow -= dt; dt *= 0.3; }
+    // last enemy down: the world drops to a crawl, then eases back to speed
+    if (this.koT > 0) { this.koT -= dt; const k = Math.max(0, this.koT) / KO_LEN; dt *= 1 - 0.78 * Math.min(1, k * 1.6); if (this.koT <= 0) this.koE = null; }
+    { const on = this.sup || this.supFx > 0 || this.bossIntro > 0 || this.midIntro > 0 ? 1 : 0; this.filmK += (on - this.filmK) * Math.min(1, dt * (on ? 9 : 4)); if (this.filmK < 0.01) this.filmK = 0; }
     if (this.panel) { this.panel.t += dt; if (this.panel.t > this.panel.life) this.panel = null; } this.panelCd -= dt;
     this.wflash = Math.max(0, this.wflash - dt); this.camKick *= Math.pow(0.0005, dt); this.impact = Math.max(0, this.impact - dt); this.lightsT = Math.max(0, this.lightsT - dt); this.supFx = Math.max(0, this.supFx - dt); this.pinT -= dt; if (this.pinT <= 0) this.pin = 0;
     this.time += dt;
@@ -1067,7 +1074,7 @@ export class Game {
       }
     }
     if (this.godPower) dmg *= e.type === 'boss' ? 4 : 20;
-    e.hp -= dmg; e.hitT = 0.12; e.flash = 0.06; e.lastHitBy = by; e.hits++;
+    const wasUp = e.hp > 0; e.hp -= dmg; e.hitT = 0.12; e.flash = 0.06; e.lastHitBy = by; e.hits++;
     if (e.hp > 0) this.offerFinish(e);
     this.target = e; this.targetT = 2.5;
     this.addCombo(1);
@@ -1076,7 +1083,9 @@ export class Game {
     if (by !== 'gun') { this.stars(ix, iy, heavy ? 7 : 4); this.freeze = heavy ? 0.085 + Math.min(this.combo, 15) * 0.004 : 0.045; this.shake = Math.max(this.shake, heavy ? 9 : 4); sfx(heavy ? 'hitH' : 'hit'); }
     // a combo ender lands hard: a longer freeze, the camera kicks with the blow and a two-frame red/black impact frame
     const ender = heavy && melee && ENDERS.has(by) && e.type !== 'boss';
-    if (ender || (heavy && melee && e.type === 'boss' && ENDERS.has(by))) { this.freeze = 0.12 + Math.min(this.combo, 20) * 0.004; this.shake = Math.max(this.shake, 14); this.camKick = Math.sign(kb || h.face) * 18; this.impact = 0.075; }
+    if (ender || (heavy && melee && e.type === 'boss' && ENDERS.has(by))) { this.freeze = 0.12 + Math.min(this.combo, 20) * 0.004; this.shake = Math.max(this.shake, 14); this.camKick = Math.sign(kb || h.face) * 18; this.impact = 0.09; }
+    if (melee && (by === 'dragon' || by === 'super')) this.impact = Math.max(this.impact, 0.09);
+    if (wasUp && e.hp <= 0 && e.type !== 'boss' && this.locked && !this.pending.length && !this.enemies.some((o) => o !== e && o.alive)) this.lastKO(e, ix, iy);
     if (ender && by !== 'haxe' && by !== 'hammer') { kb = Math.sign(kb || h.face) * Math.max(Math.abs(kb), 780); lift = Math.max(lift, 320); }
     else { this.sparks(ix, iy, 3, '#ffb040'); sfx('bullet'); }
     if (heavy) this.puff(ix, iy);
@@ -1159,7 +1168,7 @@ export class Game {
   updateFinisher(dt: number, pad?: Pad) {
     const f = this.fin!, e = f.e, h = this.hero, t0 = f.t; f.t += dt; const t = f.t;
     const fz0 = this.freeze;
-    if (f.qte) { this.updateQte(dt, pad); if (this.freeze > fz0 && this.freeze >= 0.15) this.panelAt(e.x, this.fy(e.z) - 140, 'boss'); return; }
+    if (f.qte) { this.updateQte(dt, pad); if (this.freeze > fz0 && this.freeze >= 0.15) { this.panelAt(e.x, this.fy(e.z) - 140, 'boss'); this.impact = 0.09; } return; }
     const at = (k: number) => t0 < k && t >= k;
     const fl = this.fy(e.z), cx = e.x, chest = fl - 130;
     if (f.kyo) this.kyoFinisher(f.kind, t0, t, cx, chest, fl);
@@ -1185,7 +1194,7 @@ export class Game {
         for (let k2 = 0; k2 < 12; k2++) { const a = rnd(0, Math.PI * 2); this.parts.push({ x: cx, y: chest, vx: Math.cos(a) * rnd(100, 340), vy: Math.sin(a) * rnd(100, 340), t: 0, life: rnd(0.3, 0.55), kind: 'puff', col: '#a040ff', s: rnd(5, 11), r: 0, vr: 0 }); }
       }
     }
-    if (this.freeze > fz0 && this.freeze >= 0.1) { this.panelAt(cx, chest, 'big'); if (e.type === 'spitter') this.bile(cx, chest, this.freeze >= 0.14 ? 60 : 24, fl); }
+    if (this.freeze > fz0 && this.freeze >= 0.1) { this.panelAt(cx, chest, 'big'); this.impact = 0.09; if (e.type === 'spitter') this.bile(cx, chest, this.freeze >= 0.14 ? 60 : 24, fl); }
     if (e.type === 'spitter' && t > 0.2 && Math.random() < 0.5) this.bile(cx, chest + rnd(-20, 20), 1, fl);
     // he crumbles to ash either way
     const crumble = f.kyo ? [1.85, 1.4, 1.45][f.kind] : f.kind === 1 ? 1.75 : f.kind === 0 ? 1.55 : 1.7;
@@ -1288,6 +1297,11 @@ export class Game {
     e.st = 'hurt'; e.t = -0.2; e.dizzy = 2.2; e.gp = 3; e.vx = this.hero.face * 120; e.hurtF = 2;
     this.sparks(e.x, this.fy(e.z) - 160, 10, '#8fd8ff'); this.stars(e.x, this.fy(e.z) - 170, 5); this.freeze = 0.09; this.shake = 10; sfx('hitH');
     this.addTag('GUARD BREAK', 60); this.panelAt(e.x, this.fy(e.z) - 160, 'big');
+  }
+  // the last body of a fight drops: a hard freeze, an impact frame, a big panel, then slow motion while the camera leans in
+  lastKO(e: Enemy, ix: number, iy: number) {
+    this.koT = KO_LEN; this.koE = e; this.impact = Math.max(this.impact, 0.11); this.freeze = Math.max(this.freeze, 0.16); this.shake = Math.max(this.shake, 16);
+    this.panelCd = 0; this.panelAt(ix, iy, 'big'); this.light(ix, iy, 260, HERO.id === 'kyoko' ? [255, 40, 80] : [230, 40, 40], 0.7, 0.5);
   }
   startDying(e: Enemy) {
     if (e.st === 'dying') return;
@@ -1833,6 +1847,7 @@ export class Game {
     if (r.train && S.shake) { const roll = sway(this.time) * 0.0045; c.translate(W / 2, H * 0.8); c.rotate(roll); c.scale(1.012, 1.012); c.translate(-W / 2, -H * 0.8); }
     // finisher: the camera pushes in on the two of them
     if (this.finZoom > 0.01) { const f = this.fin, fx = f ? (f.e.x + this.hero.x) / 2 - cam : W / 2, fy2 = f ? this.fy(f.e.z) - 110 : H / 2, z = 1 + (f?.qte ? 0.5 : 0.2) * this.finZoom; c.translate(fx, fy2); c.scale(z, z); c.translate(-fx, -fy2); }
+    if (this.koT > 0 && this.koE) { const e = this.koE, k = Math.min(1, (KO_LEN - this.koT) * 10, this.koT * 2.5), kx = clamp(e.x - cam, 200, W - 200), ky = this.fy(e.z) - 120, z = 1 + 0.12 * k; c.translate(kx, ky); c.scale(z, z); c.translate(-kx, -ky); }
     this.drawBg(c, cam);
     if (this.gapX) this.drawGap(c, cam);
     drawSetsBack(this, c, cam);
@@ -1847,6 +1862,7 @@ export class Game {
     for (const a of this.acid) { const x = a.x - cam, y = this.fy(a.z), k = Math.min(1, a.t * 6) * Math.min(1, (4 - a.t) * 2); c.save(); c.globalAlpha = 0.75 * k; c.fillStyle = '#5a8a10'; c.beginPath(); c.ellipse(x, y, 60, 14, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(x + 30, y + 2, 22, 6, 0, 0, 7); c.ellipse(x - 34, y - 1, 18, 5, 0, 0, 7); c.fill(); c.globalCompositeOperation = 'lighter'; c.fillStyle = `rgba(170,255,60,${0.25 + 0.15 * Math.sin(this.time * 12 + a.x)})`; c.beginPath(); c.ellipse(x, y, 46, 9, 0, 0, 7); c.fill(); c.restore(); if (Math.random() < 0.3) this.parts.push({ x: a.x + rnd(-44, 44), y: y - 4, vx: 0, vy: -rnd(30, 80), t: 0, life: 0.7, kind: 'puff', col: '#8adf3a', s: rnd(4, 7), r: 0, vr: 0 }); }
     if (r.train) { this.tfx.cam = cam; drawCans(c, this.tfx, (z) => this.fy(z)); }
     if (this.panel) this.drawPanel(c, cam);
+    if (!r.roof) this.drawReflections(c, cam);
     // shadows
     c.fillStyle = 'rgba(0,0,0,0.45)';
     const ents: { y: number; f: () => void }[] = [];
@@ -1905,8 +1921,7 @@ export class Game {
     const g = c.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.62); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.6)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
     if (this.rflash > 0) { c.fillStyle = `rgba(200,10,20,${0.4 * Math.min(1, this.rflash / 0.3)})`; c.fillRect(0, 0, W, H); }
     // impact frame: for a blink the whole picture goes to hard black on red, like an OVA key hit
-    if (this.impact > 0) { c.save(); try { c.filter = 'grayscale(1) contrast(700%) brightness(1.4)'; c.drawImage(c.canvas, 0, 0, W, H); } catch { /* old Safari: no filter */ } c.filter = 'none';
-      c.globalCompositeOperation = 'multiply'; c.fillStyle = '#ff1a2a'; c.fillRect(0, 0, W, H); c.restore(); }
+    if (this.impact > 0) impactFrame(c, 1, Math.floor(this.impact / 0.04));
     // the carriage lights stutter back on once he is gone
     if (this.lightsT > 0) { const on = (Math.floor(this.time * 18) % 3 !== 0 || this.lightsT < 0.4) ? 1 : 0; c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = `rgba(255,236,200,${0.22 * on * Math.min(1, this.lightsT / 0.4)})`; c.fillRect(0, 0, W, H); c.restore(); }
     if (this.bossIntro > 0) { if (this.bossIntroLen === CI_LEN) this.drawCondIntro(c, CI_LEN - this.bossIntro, cam); else this.drawBossIntro(c, 2.6 - this.bossIntro); }
@@ -1933,6 +1948,7 @@ export class Game {
         c.strokeText(name, 40, H - b + 40); c.fillText(name, 40, H - b + 40); c.font = '700 13px Oswald, sans-serif'; c.fillStyle = '#d0b8ff'; c.fillText('FINISHER', 42, H - b + 12); c.restore();
       }
     }
+    if (this.filmK > 0) filmLook(c, this.filmK, this.time);
   }
   // the cut-in: the world darkens, a band slides across with the fighter's eyes and the move's name
   drawSuper(c: CanvasRenderingContext2D, t: number) {
@@ -2161,6 +2177,17 @@ export class Game {
     const dm = this.room.demon; if (dm !== undefined) { const k = clamp((x - dm) / 600, 0, 1) * 0.25 + (dm === 0 ? 0.1 : 0); if (k > best) { best = k; col = [190, 20, 30]; } }
     if (best < 0.06) return null; return [`rgb(${col[0]},${col[1]},${col[2]})`, Math.min(0.28, best * 0.35)];
   }
+  // wet floor: every body drawn again upside down about its own feet into a half-size layer, then laid on the floor with a slow ripple
+  drawReflections(c: CanvasRenderingContext2D, cam: number) {
+    const r = this.room, x = reflectCanvas(); if (!x) return;
+    this.reflecting = true;
+    const one = (z: number, draw: () => void) => { x.save(); mirrorAbout(x, this.fy(z)); draw(); x.restore(); };
+    try {
+      for (const e of this.enemies) if (!e.away && e.st !== 'dying') one(e.z, () => this.drawEnemy(x, e, cam));
+      one(this.hero.z, () => this.drawHero(x, cam));
+    } finally { this.reflecting = false; }
+    blitReflections(c, r.floorTop, r.wet || r.rain ? 0.5 : r.train ? 0.36 : 0.26, this.time);
+  }
   drawHero(c: CanvasRenderingContext2D, cam: number) {
     const h = this.hero; const x = h.x - cam, y = this.fy(h.z) - h.y; const f = h.face > 0;
     let a = A.renMove, i = 0, rot = 0;
@@ -2226,7 +2253,15 @@ export class Game {
     }
     let sc = 1;
     if (h.st === 'atk' && h.t < (h.move?.start || 0)) sc = 0.97;
-    if (h.adT > 0) for (let k = 1; k <= 3; k++) this.sprite(c, a, i, x - h.face * k * 26, y - bob, f, { tint: '#a060ff', tintA: 0.8, alpha: 0.35 - k * 0.09 });
+    // afterimages: red ghosts left behind on the sprint, the air dash, the rising uppercut and the spin kicks
+    { const mvn = h.move?.name ?? '', striking = (h.st === 'atk' || h.st === 'jump' && h.airAtk) && GHOST_MOVES.has(mvn) && h.t < (h.move?.start ?? 0) + (h.move?.act ?? 0) + 0.1;
+      const on = h.st === 'run' || h.adT > 0 || striking;
+      if (!this.reflecting) {
+        if (on && this.time - this.ghostLast > (striking || h.adT > 0 ? 0.03 : 0.06)) { this.ghostLast = this.time; this.ghosts.push({ a, i, x: h.x, y: this.fy(h.z) - h.y - bob, f, t: this.time }); if (this.ghosts.length > 9) this.ghosts.shift(); }
+        this.ghosts = this.ghosts.filter((g) => this.time - g.t < GHOST_LIFE && this.time >= g.t);
+      }
+      const gc = HERO.id === 'kyoko' ? '#ff2a5a' : '#e01818';
+      for (const g of this.ghosts) { const k = 1 - (this.time - g.t) / GHOST_LIFE; if (k > 0.02) this.sprite(c, g.a, g.i, g.x - cam, g.y, g.f, { tint: gc, tintA: 0.85, alpha: 0.6 * k * k }); } }
     // hand-drawn smear: for the first frames of a strike the limb is painted stretched back along its path
     { const mv = h.move; if (mv?.arc && mv.arc !== 'ring' && (h.st === 'atk' || h.st === 'jump' && h.airAtk) && h.t >= mv.start - 0.01 && h.t < mv.start + Math.min(mv.act, mv.heavy ? 0.1 : 0.07)) this.drawSmear(c, a, i, x, y - bob, h.face, mv, sc); }
     const lit = this.litBy(h.x, this.fy(h.z) - 100);
