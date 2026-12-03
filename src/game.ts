@@ -96,8 +96,8 @@ const M: Record<string, Move> = {
 const REN_FLY = M.fly.anim, REN_SLAM = M.slam.anim, REN_BLAST = M.blast.anim; const KF = () => (A.kyoFx.frames.length >= 8 ? A.kyoFx : A.renHeavy);
 export const MUZ_REN = { rifle: [88, -173] as [number, number], pistol: [77, -178] as [number, number] };
 export const MUZ_KYO = { rifle: [87, -156] as [number, number], pistol: [86, -168] as [number, number] };
-// Ren's heavy enders come from his own 4-frame sheets (renH4a/renH4b); Kyoko does them with her own frames
-// (her heavy sheet RH and mix sheet RX are swapped in for Ren's when she is picked), so Ren never shows up mid-combo
+// The heavy enders play the 4-frame sheets P4/K4; picking Kyoko swaps in her own kyoH4a/kyoH4b (hero.ts).
+// KYO_H4 is only a fallback built from her other sheets, used if one of her 4-frame sheets is missing.
 const H4 = ['hstraight', 'dragon', 'upper', 'hspin', 'haxe', 'scoop'];
 const REN_H4: Record<string, Key[]> = Object.fromEntries(H4.map((k) => [k, M[k].anim]));
 const KYO_H4: Record<string, Key[]> = {
@@ -109,7 +109,8 @@ const KYO_H4: Record<string, Key[]> = {
   haxe: [[RH, 5, 0.13], [RH, 6, 9]],
 };
 export function applyHeroMoves(id: 'ren' | 'kyoko') {
-  for (const k of H4) M[k].anim = id === 'kyoko' ? KYO_H4[k] : REN_H4[k];
+  const own = (k: string) => { const a = (A as unknown as Record<string, { frames: unknown[] } | undefined>)[['hspin', 'haxe'].includes(k) ? 'kyoH4b' : 'kyoH4a']; return !!a && a.frames.length >= 8; };
+  for (const k of H4) M[k].anim = id === 'kyoko' && !own(k) ? KYO_H4[k] : REN_H4[k];
   M.fly.anim = id === 'kyoko' ? [[RH, 7, 9]] : REN_FLY;
   // Kyoko's own spirit moves: CHARM STORM (hand seal, charms burst out round her) and SPIRIT ROUND (a sealed magnum round)
   M.slam.anim = id === 'kyoko' ? [[KF, 4, 9]] : REN_SLAM;
