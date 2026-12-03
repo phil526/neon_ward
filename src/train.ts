@@ -23,7 +23,7 @@ export function outside(t: number, room: { out?: [number, number, number] }) {
   const q = p - tunnel; return q > open - 0.5 ? 1 - (q - (open - 0.5)) / 0.5 : 1;
 }
 
-function clipWindows(c: CanvasRenderingContext2D, cam: number, width: number, mirror: 'odd' | 'even' | undefined) {
+export function clipWindows(c: CanvasRenderingContext2D, cam: number, width: number, mirror: 'odd' | 'even' | undefined) {
   c.beginPath();
   for (let k = 0, x = 0; x < width + 10; k++, x += PLATE) {
     if (x + PLATE < cam || x > cam + W) continue;
