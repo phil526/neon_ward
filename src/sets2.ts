@@ -45,7 +45,8 @@ export const newSet2 = (): Set2 => ({
 
 export function updateSets2(g: Game, dt: number) {
   const s = g.sets.s2, id = g.room.id;
-  if (id === 'r2_pachinko') updateJackpot(g, s, dt);
+  // the pachinko jackpot flood was taken out at Philip's request (3 Dec); the code stays but nothing starts it
+  void updateJackpot;
   if (id === 'r3_express') updateRoad(g, s, dt);
   if (id === 'k2_camp') updateCamp(g, s, dt);
   updateQuakes(g, s, dt);

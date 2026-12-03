@@ -3,7 +3,7 @@
 import type { Game, Enemy } from './game';
 import { sfx } from './audio';
 import { clipWindows } from './train';
-import { Set2, newSet2, updateSets2, drawSets2Back, drawSets2Front, startJackpot, inHole, dropEnemy } from './sets2';
+import { Set2, newSet2, updateSets2, drawSets2Back, drawSets2Front, inHole, dropEnemy } from './sets2';
 
 const W = 960, H = 540;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -43,8 +43,6 @@ export function edgeAir(g: Game, e: Enemy): boolean {
   if (id === 'roof' && (e.z < 0 || e.z > 100)) { ringOut(g, e, 'OFF THE TRAIN!', 600, '#ffb040'); return true; }
   if (id === 'car1' && st.doors > 0.7 && e.z > 84) for (const dx of DOORS) if (Math.abs(e.x - dx) < DOOR_W * 0.5) { ringOut(g, e, 'OUT THE DOOR!', 600, '#b8e0ff'); return true; }
   if (id === 'r3_express' && e.y < 30 && inHole(g, e.x, e.z)) { dropEnemy(g, e); return true; }
-  // a body thrown into the pachinko machines at the back sets them all off
-  if (id === 'r2_pachinko' && e.z > 100) startJackpot(g, true);
   // a z-throw into a wall that isn't open just stops dead
   if (e.z < 0 || e.z > 100) { e.vz = 0; e.z = clamp(e.z, 0, 100); }
   return false;
