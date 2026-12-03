@@ -96,7 +96,20 @@ const M: Record<string, Move> = {
 const REN_FLY = M.fly.anim, REN_SLAM = M.slam.anim, REN_BLAST = M.blast.anim; const KF = () => (A.kyoFx.frames.length >= 8 ? A.kyoFx : A.renHeavy);
 export const MUZ_REN = { rifle: [88, -173] as [number, number], pistol: [77, -178] as [number, number] };
 export const MUZ_KYO = { rifle: [87, -156] as [number, number], pistol: [86, -168] as [number, number] };
+// Ren's heavy enders come from his own 4-frame sheets (renH4a/renH4b); Kyoko does them with her own frames
+// (her heavy sheet RH and mix sheet RX are swapped in for Ren's when she is picked), so Ren never shows up mid-combo
+const H4 = ['hstraight', 'dragon', 'upper', 'hspin', 'haxe', 'scoop'];
+const REN_H4: Record<string, Key[]> = Object.fromEntries(H4.map((k) => [k, M[k].anim]));
+const KYO_H4: Record<string, Key[]> = {
+  hstraight: [[RX, 1, 0.1], [RX, 2, 0.32], [RX, 1, 9]],
+  upper: [[RH, 2, 0.07], [RH, 3, 0.26], [RH, 3, 9]],
+  scoop: [[RH, 2, 0.07], [RH, 3, 0.26], [RH, 3, 9]],
+  dragon: [[RH, 2, 0.06], [RH, 3, 0.4], [RH, 3, 9]],
+  hspin: [[RH, 7, 0.08], [RH, 4, 0.3], [RH, 6, 9]],
+  haxe: [[RH, 5, 0.13], [RH, 6, 9]],
+};
 export function applyHeroMoves(id: 'ren' | 'kyoko') {
+  for (const k of H4) M[k].anim = id === 'kyoko' ? KYO_H4[k] : REN_H4[k];
   M.fly.anim = id === 'kyoko' ? [[RH, 7, 9]] : REN_FLY;
   // Kyoko's own spirit moves: CHARM STORM (hand seal, charms burst out round her) and SPIRIT ROUND (a sealed magnum round)
   M.slam.anim = id === 'kyoko' ? [[KF, 4, 9]] : REN_SLAM;
@@ -169,15 +182,17 @@ interface Sup { t: number; kind: number; a: number; go: boolean; ended: boolean;
 export class Enemy {
   x = 0; z = 50; y = 0; vx = 0; vy = 0; vz = 0; face = -1; hp: number; max: number; st: EState = 'enter'; t = 0; d: EDef;
   hitT = 0; burnT = 0; cool = rnd(0.4, 1.4); hits = 0; armorHits = 0; gone = false; slot = rnd(-1, 1); spin = 0; rot = 0;
-  bounced = false; gb = false; gbKick = 0; clawHp = 150; clawOff = 0; hitFront = true; xf = 0; gp = 3; dizzy = 0; blockT = 0; hurtF = 0; finT = 0; finCd = 0; pat = 'swipe'; swipe = 0; lastHitBy = ''; gun: boolean; ammo = 0; atkHit = false; flash = 0; jugg = 0; mode = 0; tx = 0; otg = 0; scooped = false; tauntT = 0; phase = 0; dgCd = 0; lvCd = 6; guardian = false; away = false; missed = false; diveX = 0; diveZ = 0; drawA: Atlas | null = null; drawI = 0; drawSc = 1;
+  bounced = false; gb = false; gbKick = 0; clawHp = 150; clawOff = 0; hitFront = true; xf = 0; gp = 3; dizzy = 0; blockT = 0; hurtF = 0; finT = 0; finCd = 0; pat = 'swipe'; swipe = 0; sprint = false; lastHitBy = ''; gun: boolean; ammo = 0; atkHit = false; flash = 0; jugg = 0; mode = 0; tx = 0; otg = 0; scooped = false; tauntT = 0; phase = 0; dgCd = 0; lvCd = 6; guardian = false; away = false; missed = false; diveX = 0; diveZ = 0; drawA: Atlas | null = null; drawI = 0; drawSc = 1;
   // how this one comes at you: rushers sprint straight in, circlers orbit for a few seconds then commit,
   // stalkers hang back while others attack but lose patience and come in anyway; gunmen walk in shooting
   temper: 'rush' | 'circle' | 'stalk' | 'gun' = 'stalk'; circleT = 0; ang = rnd(0, 6.28); spinDir = Math.random() < 0.5 ? -1 : 1; waitT = 0; patience = rnd(1.6, 3.2);
   constructor(public type: EType, public name: string, x: number, z: number, gun = false) {
     this.d = ED[type]; this.hp = this.max = this.d.hp * [0.75, 1, 1.3][S.diff ?? 1]; this.x = x; this.z = z; this.gun = gun; this.ammo = gun ? 6 : 0;
     if (gun) this.temper = 'gun';
-    else if (type !== 'boss') { const r = Math.random(), rushy = type === 'knife' || type === 'punk' || type === 'salary' ? 0.45 : type === 'brute' ? 0.3 : 0.2;
-      this.temper = r < rushy ? 'rush' : r < rushy + 0.35 && type !== 'spitter' ? 'circle' : 'stalk'; }
+    else if (type !== 'boss') { const r = Math.random(), rushy = type === 'knife' || type === 'punk' || type === 'salary' ? 0.55 : type === 'brute' ? 0.35 : 0.25;
+      this.temper = r < rushy ? 'rush' : r < rushy + 0.35 && type !== 'spitter' ? 'circle' : 'stalk';
+      // some of the dead don't shamble: they sprint straight at you
+      if ((type === 'punk' || type === 'salary' || type === 'knife') && Math.random() < 0.35) { this.temper = 'rush'; this.sprint = true; } }
     if (this.temper === 'circle') this.circleT = rnd(1.6, 3.4);
   }
   get a() { return this.d.a(); }
@@ -203,7 +218,7 @@ export class Hero {
 const CI_LEN = 10.8, CI_STILLS = 2.4, CI_TICKET = 5.6, CI_CARD = 7.6;
 export class Game {
   room!: Room; ri = 0; hero = new Hero(); enemies: Enemy[] = []; props: Prop[] = []; items: Item[] = []; parts: P[] = []; lights: Light[] = []; bolts: { x: number; z: number; y: number; dir: number; t: number; hit: Set<Enemy>; kyo?: boolean }[] = []; globs: { x: number; z: number; y: number; vx: number; vy: number; vz: number; t: number }[] = []; shots: Shot[] = []; acid: { x: number; z: number; t: number; tick: number }[] = [];
-  cam = 0; lockL = 0; lockR = 0; locked = false; wave = 0; pending: { s: Spawn; t: number }[] = []; time = 0; clock = 0;
+  waveT = 9; cam = 0; lockL = 0; lockR = 0; locked = false; wave = 0; pending: { s: Spawn; t: number }[] = []; time = 0; clock = 0;
   score = 0; combo = 0; comboT = 0; comboBest = 0; tags: Tag[] = []; freeze = 0; shake = 0; shakeX = 0; shakeY = 0;
   goT = 0; fade = 0; fadeDir = 0; nextRoom = -1; banner = ''; bannerT = 0; target: Enemy | null = null; targetT = 0;
   over = false; cleared = false; bossDead = 0; beamT = 4; beamX = -1; tunnelT = 0; kills = 0; hitsTotal = 0; damageTaken = 0;
@@ -290,13 +305,14 @@ export class Game {
   // ---------- waves ----------
   updateWaves(dt: number) {
     const r = this.room, h = this.hero;
-    if (!this.locked && this.wave < r.waves.length && h.x > r.waves[this.wave].at + W * 0.45) {
+    if (!this.locked && this.wave < r.waves.length && (this.wave === 0 && !r.boss ? this.started && h.st !== 'cine' && this.bannerT < 1.6 : h.x > r.waves[this.wave].at + W * 0.15)) {
       const wv = r.waves[this.wave];
       this.locked = true; this.lockL = this.cam; this.lockR = this.cam + W; if (wv.spawns.some((sp) => sp.type === 'punk' || sp.type === 'cop')) voice('th', 'call', 0.5);
       if (r.id === 'cab') { this.lockL = 0; this.lockR = r.width; }
-      wv.spawns.forEach((s) => this.pending.push({ s, t: s.delay || 0 }));
+      wv.spawns.forEach((s) => this.pending.push({ s, t: s.delay || 0 })); this.waveT = 0;
       this.wave++; this.goT = 0;
     }
+    this.waveT += dt;
     for (const p of this.pending) { p.t -= dt; if (p.t <= 0) this.spawn(p.s); }
     this.pending = this.pending.filter((p) => p.t > 0);
     if (this.locked && !this.pending.length && !this.enemies.some((e) => e.alive)) {
@@ -310,7 +326,8 @@ export class Game {
   }
   spawn(s: Spawn) {
     const z = s.z ?? rnd(10, 90);
-    const x = s.side === 'L' ? this.cam - 80 : s.side === 'T' ? this.hero.x + 200 : this.cam + W + 80;
+    // the first ones of a fight are already in view and coming at you; later ones arrive from off screen
+    const x = s.side === 'L' ? this.cam - 80 : s.side === 'T' ? this.hero.x + 200 : this.cam + W + (this.waveT < 0.5 && s.type !== 'boss' && !MIDS.has(s.type) ? -30 : 80);
     const e = new Enemy(s.type, s.name || s.type.toUpperCase(), x, z, !!s.gun);
     e.face = s.side === 'L' ? 1 : -1; e.st = 'enter'; e.t = 0;
     if (s.type === 'boss') { e.x = this.room.width - 220; e.z = 50; e.st = 'idle'; this.target = e; this.targetT = 999; e.cool = 1.2; if (!this.bossSeen) { this.bossSeen = true;
@@ -1353,7 +1370,7 @@ export class Game {
     // the flyers have their own brain while they are up and fighting
     if (FLY.has(e.type) && (e.st === 'idle' || e.st === 'walk' || e.st === 'aim' || e.st === 'atk' || e.st === 'wind' || e.st === 'enter')) { flyAI(this, e, dt); e.x = zone(e.x); e.z = clamp(e.z, 0, 100); return; }
     switch (e.st) {
-      case 'enter': { e.face = dx > 0 ? 1 : -1; e.x += e.face * d.speed * 1.2 * dt; e.z += Math.sign(e.slot * 40 + 50 - e.z) * 40 * dt; if (e.x > wallL + 30 && e.x < wallR - 30) { e.st = 'idle'; e.t = 0; } break; }
+      case 'enter': { e.face = dx > 0 ? 1 : -1; e.x += e.face * d.speed * (e.sprint ? 2.4 : 1.6) * dt; e.z += Math.sign(e.slot * 40 + 50 - e.z) * 40 * dt; if (e.x > wallL + 30 && e.x < wallR - 30) { e.st = 'idle'; e.t = 0; } break; }
       case 'idle': case 'walk': {
         if (e.type === 'boss') { this.bossAI(e, dt); break; }
         if (e.dizzy > 0) { e.st = 'idle'; if (Math.random() < dt * 3) this.stars(e.x, this.fy(e.z) - 200, 1); break; }
@@ -1378,7 +1395,7 @@ export class Game {
           // orbits Ren at a distance, closing the ring as the timer runs down
           e.ang += dt * 1.5 * e.spinDir; const rad = 150 + 60 * Math.min(1, e.circleT / 2);
           want = h.x + Math.cos(e.ang) * rad; wz = h.z + Math.sin(e.ang) * 34; run = 1.25;
-        } else if (e.temper === 'rush') { want = h.x + side * d.reach * 0.75; wz = h.z + e.slot * 8; run = attackers >= 4 ? 0.8 : 1.55; }
+        } else if (e.temper === 'rush') { want = h.x + side * d.reach * 0.75; wz = h.z + e.slot * 8; run = attackers >= 4 ? 0.8 : e.sprint ? 2.2 : 1.55; }
         else { want = h.x + side * (d.reach * 0.8 + (crowd ? 150 + 40 * Math.sin(this.time * 0.7 + e.slot * 4) : 0) + (e.type === 'spitter' ? 280 : 0)); wz = h.z + e.slot * 14 + (crowd ? Math.sin(this.time * 0.9 + e.slot * 6) * 30 : 0); }
         if (crowd && e.temper === 'stalk' && Math.random() < dt * 0.15) { e.tauntT = rnd(0.5, 0.9); sfx('growl'); break; }
         wz = clamp(wz, 2, 98);
@@ -2263,7 +2280,7 @@ export class Game {
     let i = d.idle, rot = 0;
     const isCop = e.type === 'cop' && a === A.cop;
     switch (e.st) {
-      case 'enter': case 'walk': { const wa = d.w?.(); if (wa && wa.frames.length >= 4 && !(e.type === 'cop' && a !== A.cop)) { a = wa; i = Math.floor(this.time * 7 + e.slot * 3) % 4; } else i = d.walk[Math.floor(this.time * 6 + e.slot * 3) % d.walk.length]; break; }
+      case 'enter': case 'walk': { const fast = e.sprint && e.temper === 'rush' ? 1.9 : 1; const wa = d.w?.(); if (wa && wa.frames.length >= 4 && !(e.type === 'cop' && a !== A.cop)) { a = wa; i = Math.floor(this.time * 7 * fast + e.slot * 3) % 4; } else i = d.walk[Math.floor(this.time * 6 * fast + e.slot * 3) % d.walk.length]; if (fast > 1) rot = e.face * 0.12; break; }
       case 'idle': i = e.tauntT > 0 && Math.floor(this.time * 6) % 2 ? d.wind_f : d.idle; break;
       case 'wind': i = e.type === 'brute' ? (e.pat === 'charge' ? 3 : 2) : e.type === 'knife' ? 0 : MIDS.has(e.type) ? 2 : d.idle;
         if (e.type === 'brute' && A.bruteX.frames.length >= 8 && (e.pat === 'grab' || e.pat === 'pound')) { a = A.bruteX; i = e.pat === 'grab' ? 6 : 7; }
