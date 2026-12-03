@@ -14,6 +14,7 @@ export const DOORS = [544, 2166 - 544];
 const DOOR_W = 140, DOOR_TOP = 148, DOOR_BOT = 384;
 // the platform's edge: everything in front of this depth is on the yellow line, in the path of the express
 const EDGE_Z = 16;
+const EXPRESS = false;
 
 export interface SetState {
   // express: count down to the next one, warning, passing
@@ -50,7 +51,8 @@ export function edgeAir(g: Game, e: Enemy): boolean {
 
 export function updateSets(g: Game, dt: number) {
   const st = g.sets, id = g.room.id, h = g.hero;
-  if (id === 'platform') updateExpress(g, st, dt);
+  // the express along the front of the platform is switched off (Philip 3 Dec: "Take that out")
+  if (EXPRESS && id === 'platform') updateExpress(g, st, dt);
   else { st.xWarn = 0; st.xPass = 0; }
   if (id === 'car1') updateStop(g, st, dt);
   if (id === 'roof') updateWind(g, st, dt);

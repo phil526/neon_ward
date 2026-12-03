@@ -8,10 +8,10 @@ interface BossInfo { fy?: number; name: string; sub: string; face: string; down:
 const HELL: [Rgb, Rgb, Rgb] = [[255, 220, 120], [255, 110, 20], [255, 40, 0]];
 const BOSS_INFO: Record<BossSkin, BossInfo> = {
   conductor: { name: 'THE CONDUCTOR', sub: 'MASTER OF THE LAST TRAIN', face: 'boss_face', down: 'CONDUCTOR DOWN', wave: [255, 60, 90], fire: HELL, minions: [['spitter', 'BLOATER'], ['brute', 'BODYGUARD'], ['punk', 'THRALL']], phase: ['PHASE 2: THE COAT SPLITS', 'PHASE 3: THE LAST STOP'] },
-  matron: { name: 'THE MATRON', sub: 'HEAD NURSE OF SHINSEN GENERAL', face: 'matron_face', down: 'MATRON DOWN', wave: [255, 60, 90], fire: HELL, minions: [['spitter', 'BLOATER'], ['brute', 'ORDERLY'], ['salary', 'PATIENT']], phase: ['PHASE 2: THE MASK SLIPS', 'PHASE 3: LIGHTS OUT IN THEATRE'] },
+  matron: { name: 'THE MATRON', sub: 'HEAD NURSE OF SHINSEN GENERAL', face: 'matron_face', down: 'MATRON DOWN', wave: [255, 60, 90], fire: HELL, minions: [['nurse', 'NURSE'], ['brute', 'ORDERLY'], ['salary', 'PATIENT'], ['nurse', 'NURSE']], phase: ['PHASE 2: THE MASK SLIPS', 'PHASE 3: LIGHTS OUT IN THEATRE'] },
   baron: { name: 'BARON SHIROGANE', sub: 'BOSS OF THE NEON SPRAWL', face: 'face_baron', down: 'BARON DOWN', wave: [120, 255, 120], fire: [[200, 255, 200], [60, 220, 90], [0, 140, 40]], minions: [['punk', 'KOBUN'], ['brute', 'BODYGUARD'], ['knife', 'SWORN BROTHER']], phase: ['PHASE 2: THE SERPENT WAKES', 'PHASE 3: SKIN OF THE DRAGON'] },
   abbot: { name: 'THE ABBOT', sub: 'KEEPER OF THE RIFT', face: 'face_abbot', fy: 0.3, down: 'THE ABBOT FALLS', wave: [255, 200, 80], fire: [[255, 240, 190], [255, 180, 40], [200, 60, 0]], minions: [['knife', 'ACOLYTE'], ['brute', 'TEMPLE GUARD'], ['spitter', 'BLOATER']], phase: ['PHASE 2: THE RIFT OPENS', 'PHASE 3: THE THOUSAND EYES'] },
-  kagami: { name: 'DR. KAGAMI', sub: 'HEAD OF THE GATE PROJECT', face: 'face_kagami', fy: 0.3, down: 'KAGAMI DOWN', wave: [120, 230, 255], fire: [[220, 250, 255], [90, 200, 255], [20, 80, 200]], minions: [['cop', 'TROOPER'], ['brute', 'SPECIMEN'], ['knife', 'REFLECTION']], phase: ['PHASE 2: THROUGH THE LOOKING GLASS', 'PHASE 3: SHATTERED'] },
+  kagami: { name: 'DR. KAGAMI', sub: 'HEAD OF THE GATE PROJECT', face: 'face_kagami', fy: 0.3, down: 'KAGAMI DOWN', wave: [120, 230, 255], fire: [[220, 250, 255], [90, 200, 255], [20, 80, 200]], minions: [['soldier', 'SOLDIER'], ['brute', 'SPECIMEN'], ['knife', 'REFLECTION']], phase: ['PHASE 2: THROUGH THE LOOKING GLASS', 'PHASE 3: SHATTERED'] },
   fox: { name: 'THE FOX PRIESTESS', sub: 'GUARDIAN OF THE THOUSAND GATES', face: 'face_fox', fy: 0.33, down: 'PRIESTESS DOWN', wave: [90, 160, 255], fire: [[220, 240, 255], [80, 150, 255], [30, 40, 200]], minions: [['knife', 'FOX MAIDEN'], ['punk', 'SHRINE KEEPER'], ['spitter', 'BLOATER']], phase: ['PHASE 2: THREE TAILS', 'PHASE 3: NINE TAILS'] },
 };
 const hexOf = (c: number[]) => '#' + c.map((v) => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0')).join('');
@@ -167,6 +167,10 @@ const ED: Record<EType, EDef> = {
   lantern: { a: () => A.lantern, hp: 72, speed: 150, reach: 60, dmg: 12, wind: 0.6, armor: 0, sc: 1, idle: 0, walk: [0, 1], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 5, score: 300 },
   drone: { a: () => A.drone, hp: 80, speed: 200, reach: 60, dmg: 6, wind: 0.45, armor: 0, sc: 1, idle: 0, walk: [0, 1], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 5, score: 350 },
   hostess: { a: () => A.hostess, hp: 110, speed: 125, reach: 86, dmg: 11, wind: 0.42, armor: 0, sc: 1, idle: 0, walk: [1, 2], atk: 7, wind_f: 3, hurt: 4, air: 5, wall: 5, down: 6, die: 6, score: 350 },
+  // scenery enemies (v19): Shinsen General's nurses (scalpel) and surgeons (machete), the Ministry camp's possessed soldiers
+  nurse: { a: () => A.nurse, hp: 60, speed: 205, reach: 92, dmg: 10, wind: 0.26, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 200 },
+  doctor: { a: () => A.doctor, hp: 115, speed: 125, reach: 116, dmg: 15, wind: 0.44, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 350 },
+  soldier: { a: () => A.soldier, hp: 95, speed: 170, reach: 86, dmg: 11, wind: 0.3, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 220 },
   spitter: { finish: true, a: () => (A.spitter.frames.length ? A.spitter : A.cop), hp: 95, speed: 70, reach: 70, dmg: 9, wind: 0.4, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 250, w: () => A.spitterW },
   boss: { a: bossSheet, hp: 900, speed: 110, reach: 190, dmg: 16, wind: 0.55, armor: 99, sc: 1, idle: 0, walk: [0, 1], atk: 2, wind_f: 0, hurt: 6, air: 4, wall: 6, down: 6, die: 7, score: 5000, heavy: true },
 };
@@ -190,10 +194,10 @@ export class Enemy {
   constructor(public type: EType, public name: string, x: number, z: number, gun = false) {
     this.d = ED[type]; this.hp = this.max = this.d.hp * [0.75, 1, 1.3][S.diff ?? 1]; this.x = x; this.z = z; this.gun = gun; this.ammo = gun ? 6 : 0;
     if (gun) this.temper = 'gun';
-    else if (type !== 'boss') { const r = Math.random(), rushy = type === 'knife' || type === 'punk' || type === 'salary' ? 0.55 : type === 'brute' ? 0.35 : 0.25;
+    else if (type !== 'boss') { const r = Math.random(), rushy = type === 'knife' || type === 'punk' || type === 'salary' || type === 'nurse' || type === 'soldier' ? 0.55 : type === 'brute' ? 0.35 : 0.25;
       this.temper = r < rushy ? 'rush' : r < rushy + 0.35 && type !== 'spitter' ? 'circle' : 'stalk';
       // some of the dead don't shamble: they sprint straight at you
-      if ((type === 'punk' || type === 'salary' || type === 'knife') && Math.random() < 0.35) { this.temper = 'rush'; this.sprint = true; } }
+      if ((type === 'punk' || type === 'salary' || type === 'knife' || type === 'nurse' || type === 'soldier') && Math.random() < 0.35) { this.temper = 'rush'; this.sprint = true; } }
     if (this.temper === 'circle') this.circleT = rnd(1.6, 3.4);
   }
   get a() { return this.d.a(); }
@@ -519,7 +523,8 @@ export class Game {
       const air = this.enemies.some((e) => e.alive && e.st === 'air' && Math.abs(e.z - h.z) < 22 && (e.x - h.x) * h.face > -20 && (e.x - h.x) * h.face < 140 && e.y > 30);
       if (air) n = 'haxe';
     }
-    if (kind === 'H' && sq === 'LLLLLH' && p.x * h.face > 0.5) { n = 'dragon'; h.seq = sq; this.addTag(HERO.id === 'kyoko' ? 'CRIMSON ASCENT' : 'RISING DEMON', 200); return n; }
+    // the rising uppercut: three lights, then forward + heavy (Philip 3 Dec picked the short version; was five lights)
+    if (kind === 'H' && (sq === 'LLLH' || sq === 'LLLLLH') && p.x * h.face > 0.5) { n = 'dragon'; h.seq = sq; this.addTag(HERO.id === 'kyoko' ? 'CRIMSON ASCENT' : 'RISING DEMON', 200); return n; }
     h.seq = sq; const tag = ROUTE_TAG[sq]; if (tag) this.addTag(tag, 120);
     return n;
   }
@@ -1357,6 +1362,10 @@ export class Game {
       case 'knife': return far ? (r < 0.5 ? 'pounce' : 'lunge') : r < 0.35 + 0.3 * f ? 'frenzy' : 'swipe';
       case 'brute': return far ? 'charge' : r < 0.28 ? 'grab' : r < 0.5 ? 'pound' : 'swipe';
       case 'salary': return r < 0.3 + 0.3 * f ? 'frenzy' : 'swipe';
+      // the nurse darts in and slashes fast; the surgeon brings the machete down hard; soldiers charge and claw
+      case 'nurse': return far ? 'lunge' : r < 0.4 + 0.3 * f ? 'frenzy' : 'swipe';
+      case 'doctor': return far ? (r < 0.5 ? 'lunge' : 'charge') : r < 0.4 ? 'smash' : r < 0.6 + 0.2 * f ? 'combo3' : 'swipe';
+      case 'soldier': return far ? 'charge' : r < 0.2 + 0.2 * f ? 'bite' : r < 0.5 + 0.2 * f ? 'frenzy' : 'swipe';
       case 'inspector': return far ? (r < 0.6 ? 'lunge' : 'charge') : r < 0.25 ? 'bite' : r < 0.6 ? 'combo3' : 'smash';
       // Daigo swings for the floor (the smash sends a shock along it), the Diver drags you in with the anchor,
       // the Major leads with the shield, the Gatekeeper's club shakes the ground
@@ -1376,7 +1385,7 @@ export class Game {
       this.startDying(e); return;
     }
     // mid-boss turns: the Major calls his men in at half strength, the Gatekeeper's fury wakes at 40%
-    if (e.type === 'major' && !e.phase && e.alive && e.hp < e.max * 0.5) { e.phase = 1; this.addTag('MEN! TO ME!', 0); sfx('whistle'); this.pending.push({ s: { type: 'cop', side: 'R', name: 'TROOPER', gun: true }, t: 0.6 }, { s: { type: 'cop', side: 'L', name: 'TROOPER' }, t: 1.4 }); }
+    if (e.type === 'major' && !e.phase && e.alive && e.hp < e.max * 0.5) { e.phase = 1; this.addTag('MEN! TO ME!', 0); sfx('whistle'); this.pending.push({ s: { type: 'cop', side: 'R', name: 'TROOPER', gun: true }, t: 0.6 }, { s: { type: 'soldier', side: 'L', name: 'SOLDIER' }, t: 1.4 }, { s: { type: 'soldier', side: 'R', name: 'SOLDIER' }, t: 2.0 }); }
     if (e.type === 'gatekeeper' && !e.phase && e.alive && e.hp < e.max * 0.4) { e.phase = 1; e.d = { ...e.d, speed: e.d.speed * 1.35, wind: e.d.wind * 0.7, dmg: e.d.dmg + 4 }; this.addTag('THE GATEKEEPER RAGES!', 0); sfx('bossRoar'); this.rflash = 0.3; this.shake = 12; }
     const zone = (x: number) => clamp(x, (this.locked ? this.lockL : this.cam) - 120, (this.locked ? this.lockR : this.cam + W) + 120);
     const wallL = Math.max(this.gapX ? this.gapX + 10 : 0, this.locked ? this.lockL + 20 : 20), wallR = this.locked ? this.lockR - 20 : this.room.width - 20;

@@ -1,5 +1,5 @@
 // Stage 1: LAST TRAIN TO KUROZAKI. Rooms run left to right only; every exit is ahead of the player.
-export type EType = 'punk' | 'brute' | 'knife' | 'cop' | 'boss' | 'salary' | 'spitter' | 'inspector' | 'collector' | 'diver' | 'major' | 'gatekeeper' | 'crow' | 'lantern' | 'drone' | 'hostess';
+export type EType = 'punk' | 'brute' | 'knife' | 'cop' | 'boss' | 'salary' | 'spitter' | 'inspector' | 'collector' | 'diver' | 'major' | 'gatekeeper' | 'crow' | 'lantern' | 'drone' | 'hostess' | 'nurse' | 'doctor' | 'soldier';
 export interface Spawn { type: EType; side: 'L' | 'R' | 'T'; z?: number; delay?: number; name?: string; gun?: boolean }
 export interface Wave { at: number; spawns: Spawn[] }
 export interface PropDef { kind: 'crate' | 'boxes' | 'drum'; x: number; z: number; item?: 'rifle' | 'pistol' | 'bento' | 'coffee' }
@@ -166,9 +166,9 @@ export const ROOMS: Room[] = [
     width: 2166, floorTop: 374, floorBot: 532, dark: 0.4, tint: [6, 12, 14], mirror: 'odd',
     lamps: [{ x: 463, y: 44, r: 220, col: [170, 255, 200], flick: 0.6, pool: true }, { x: 1703, y: 44, r: 220, col: [170, 255, 200], flick: 0.6, pool: true }, { x: 681, y: 44, r: 220, col: [170, 255, 200], pool: true }, { x: 1485, y: 44, r: 220, col: [170, 255, 200], pool: true }, { x: 926, y: 44, r: 220, col: [170, 255, 200], flick: 0.8, pool: true }, { x: 1240, y: 44, r: 220, col: [170, 255, 200], flick: 0.8, pool: true }, red(1045, 190, 230), red(1121, 190, 230)],
     waves: [
-      { at: 200, spawns: [{ type: 'cop', side: 'R', name: 'GUARD' }, { type: 'salary', side: 'R', delay: 0.4, name: 'PATIENT' }, { type: 'salary', side: 'L', delay: 0.8, name: 'PATIENT' }, { type: 'punk', side: 'R', delay: 1.4, name: 'VISITOR' }] },
-      { at: 950, spawns: [{ type: 'spitter', side: 'R', name: 'BLOATER' }, { type: 'spitter', side: 'L', delay: 1.0, name: 'BLOATER' }, { type: 'knife', side: 'R', delay: 0.6, name: 'SURGEON' }, { type: 'punk', side: 'R', delay: 1.6, name: 'VISITOR' }] },
-      { at: 1600, spawns: [{ type: 'brute', side: 'R', name: 'ORDERLY' }, { type: 'brute', side: 'L', delay: 1.4, name: 'ORDERLY' }, { type: 'salary', side: 'R', delay: 0.6, name: 'PATIENT' }, { type: 'salary', side: 'R', delay: 0.8, name: 'PATIENT' }] },
+      { at: 200, spawns: [{ type: 'cop', side: 'R', name: 'GUARD' }, { type: 'salary', side: 'R', delay: 0.4, name: 'PATIENT' }, { type: 'nurse', side: 'L', delay: 0.8, name: 'NURSE' }, { type: 'nurse', side: 'R', delay: 1.4, name: 'NURSE' }] },
+      { at: 950, spawns: [{ type: 'spitter', side: 'R', name: 'BLOATER' }, { type: 'spitter', side: 'L', delay: 1.0, name: 'BLOATER' }, { type: 'doctor', side: 'R', delay: 0.6, name: 'SURGEON' }, { type: 'punk', side: 'R', delay: 1.6, name: 'VISITOR' }] },
+      { at: 1600, spawns: [{ type: 'brute', side: 'R', name: 'ORDERLY' }, { type: 'brute', side: 'L', delay: 1.4, name: 'ORDERLY' }, { type: 'salary', side: 'R', delay: 0.6, name: 'PATIENT' }, { type: 'nurse', side: 'R', delay: 0.8, name: 'NURSE' }, { type: 'doctor', side: 'L', delay: 2.2, name: 'SURGEON' }] },
     ],
     props: [{ kind: 'crate', x: 700, z: 40, item: 'pistol' }, { kind: 'boxes', x: 1300, z: 70, item: 'bento' }, { kind: 'drum', x: 1800, z: 30 }],
     exit: { kind: 'stairs', label: 'UP TO WARD 4' },
@@ -178,9 +178,9 @@ export const ROOMS: Room[] = [
     width: 2166, floorTop: 390, floorBot: 532, dark: 0.45, tint: [18, 4, 6], mirror: 'odd', demon: 600,
     lamps: [red(269, 126, 220), red(1897, 126, 220), red(815, 126, 220), red(1351, 126, 220), { x: 582, y: 48, r: 210, col: [170, 210, 255], flick: 0.7, pool: true }, { x: 1584, y: 48, r: 210, col: [170, 210, 255], flick: 0.9, pool: true }],
     waves: [
-      { at: 200, spawns: [{ type: 'knife', side: 'R', name: 'SURGEON' }, { type: 'knife', side: 'L', delay: 0.5, name: 'SURGEON' }, { type: 'salary', side: 'R', delay: 1, name: 'PATIENT' }, { type: 'salary', side: 'R', delay: 1.2, name: 'PATIENT' }] },
-      { at: 900, spawns: [{ type: 'brute', side: 'R', name: 'ORDERLY' }, { type: 'spitter', side: 'R', delay: 0.8, name: 'BLOATER' }, { type: 'punk', side: 'L', delay: 1.2, name: 'VISITOR' }, { type: 'cop', side: 'R', delay: 2, name: 'GUARD', gun: true }] },
-      { at: 1550, spawns: [{ type: 'knife', side: 'R', name: 'SURGEON' }, { type: 'brute', side: 'L', delay: 0.6, name: 'ORDERLY' }, { type: 'spitter', side: 'R', delay: 1.2, name: 'BLOATER' }, { type: 'salary', side: 'R', delay: 1.8, name: 'PATIENT' }, { type: 'salary', side: 'L', delay: 2.0, name: 'PATIENT' }] },
+      { at: 200, spawns: [{ type: 'doctor', side: 'R', name: 'SURGEON' }, { type: 'nurse', side: 'L', delay: 0.5, name: 'NURSE' }, { type: 'nurse', side: 'R', delay: 1, name: 'NURSE' }, { type: 'salary', side: 'R', delay: 1.2, name: 'PATIENT' }] },
+      { at: 900, spawns: [{ type: 'brute', side: 'R', name: 'ORDERLY' }, { type: 'spitter', side: 'R', delay: 0.8, name: 'BLOATER' }, { type: 'nurse', side: 'L', delay: 1.2, name: 'NURSE' }, { type: 'cop', side: 'R', delay: 2, name: 'GUARD', gun: true }] },
+      { at: 1550, spawns: [{ type: 'doctor', side: 'R', name: 'SURGEON' }, { type: 'doctor', side: 'L', delay: 2.6, name: 'SURGEON' }, { type: 'brute', side: 'L', delay: 0.6, name: 'ORDERLY' }, { type: 'spitter', side: 'R', delay: 1.2, name: 'BLOATER' }, { type: 'salary', side: 'R', delay: 1.8, name: 'PATIENT' }, { type: 'salary', side: 'L', delay: 2.0, name: 'PATIENT' }] },
     ],
     props: [{ kind: 'boxes', x: 600, z: 70, item: 'coffee' }, { kind: 'crate', x: 1250, z: 40, item: 'pistol' }, { kind: 'boxes', x: 1900, z: 60, item: 'bento' }],
     exit: { kind: 'door', label: 'THE OPERATING THEATRE' },
@@ -270,9 +270,9 @@ export const ROOMS: Room[] = [
     width: 2166, floorTop: 388, floorBot: 532, dark: 0.36, tint: [8, 10, 14], mirror: 'odd',
     lamps: [...both([142, 990], 36, 300, [230, 240, 255], 0.05), ...both([455, 655], 270, 120, [255, 200, 120], 0.15), ...both([110, 300, 590, 835], 172, 50, [255, 40, 40], 0.35)],
     waves: [
-      { at: 150, spawns: [{ type: 'drone', side: 'R', delay: 1.8, name: 'FLESH DRONE' }, { type: 'cop', side: 'R', name: 'TROOPER', gun: true }, { type: 'cop', side: 'R', delay: 0.5, name: 'TROOPER' }, { type: 'punk', side: 'L', delay: 1.2, name: 'INFECTED' }] },
-      { at: 850, spawns: [{ type: 'drone', side: 'L', delay: 2.2, name: 'FLESH DRONE' }, { type: 'brute', side: 'R', name: 'HAZMAT HULK' }, { type: 'punk', side: 'R', delay: 0.6, name: 'INFECTED' }, { type: 'punk', side: 'L', delay: 1, name: 'INFECTED' }, { type: 'spitter', side: 'R', delay: 1.8, name: 'BLOATER' }, { type: 'cop', side: 'R', delay: 2.4, name: 'TROOPER', gun: true }] },
-      { at: 1500, spawns: [{ type: 'drone', side: 'R', delay: 1.2, name: 'FLESH DRONE' }, { type: 'drone', side: 'L', delay: 2.6, name: 'FLESH DRONE' }, { type: 'cop', side: 'R', name: 'TROOPER', gun: true }, { type: 'cop', side: 'L', delay: 0.4, name: 'TROOPER', gun: true }, { type: 'knife', side: 'R', delay: 1, name: 'MEDIC' }, { type: 'brute', side: 'R', delay: 1.8, name: 'HAZMAT HULK' }] },
+      { at: 150, spawns: [{ type: 'drone', side: 'R', delay: 1.8, name: 'FLESH DRONE' }, { type: 'cop', side: 'R', name: 'TROOPER', gun: true }, { type: 'soldier', side: 'R', delay: 0.5, name: 'SOLDIER' }, { type: 'soldier', side: 'L', delay: 1.2, name: 'SOLDIER' }] },
+      { at: 850, spawns: [{ type: 'drone', side: 'L', delay: 2.2, name: 'FLESH DRONE' }, { type: 'brute', side: 'R', name: 'HAZMAT HULK' }, { type: 'soldier', side: 'R', delay: 0.6, name: 'SOLDIER' }, { type: 'soldier', side: 'L', delay: 1, name: 'SOLDIER' }, { type: 'spitter', side: 'R', delay: 1.8, name: 'BLOATER' }, { type: 'cop', side: 'R', delay: 2.4, name: 'TROOPER', gun: true }] },
+      { at: 1500, spawns: [{ type: 'drone', side: 'R', delay: 1.2, name: 'FLESH DRONE' }, { type: 'drone', side: 'L', delay: 2.6, name: 'FLESH DRONE' }, { type: 'cop', side: 'R', name: 'TROOPER', gun: true }, { type: 'cop', side: 'L', delay: 0.4, name: 'TROOPER', gun: true }, { type: 'soldier', side: 'R', delay: 1, name: 'SOLDIER' }, { type: 'soldier', side: 'L', delay: 1.4, name: 'SOLDIER' }, { type: 'brute', side: 'R', delay: 1.8, name: 'HAZMAT HULK' }] },
     ],
     props: [{ kind: 'drum', x: 550, z: 70 }, { kind: 'crate', x: 1050, z: 40, item: 'rifle' }, { kind: 'boxes', x: 1500, z: 70, item: 'coffee' }, { kind: 'crate', x: 1950, z: 35, item: 'pistol' }],
     exit: { kind: 'hatch', label: 'DOWN INTO THE BUNKER' },
@@ -282,11 +282,11 @@ export const ROOMS: Room[] = [
     width: 2166, floorTop: 386, floorBot: 532, dark: 0.46, tint: [4, 8, 8], demon: 1500,
     lamps: [...both([364, 570, 760, 1013], 120, 190, [120, 255, 140], 0.25), ...both([178], 79, 220, [255, 40, 30], 0.5), ...both([315, 938], 250, 70, [255, 40, 30], 0.3)],
     waves: [
-      { at: 200, spawns: [{ type: 'drone', side: 'R', delay: 2.0, name: 'FLESH DRONE' }, { type: 'knife', side: 'R', name: 'MEDIC' }, { type: 'salary', side: 'R', delay: 0.4, name: 'TECHNICIAN' }, { type: 'salary', side: 'L', delay: 0.7, name: 'TECHNICIAN' }, { type: 'cop', side: 'R', delay: 1.3, name: 'TROOPER', gun: true }] },
-      { at: 900, spawns: [{ type: 'hostess', side: 'L', delay: 2.0, name: 'LONG-NECK HOSTESS' }, { type: 'spitter', side: 'R', name: 'BLOATER' }, { type: 'brute', side: 'L', delay: 0.6, name: 'HAZMAT HULK' }, { type: 'punk', side: 'R', delay: 1.2, name: 'INFECTED' }, { type: 'knife', side: 'R', delay: 2, name: 'MEDIC' }] },
+      { at: 200, spawns: [{ type: 'drone', side: 'R', delay: 2.0, name: 'FLESH DRONE' }, { type: 'knife', side: 'R', name: 'MEDIC' }, { type: 'salary', side: 'R', delay: 0.4, name: 'TECHNICIAN' }, { type: 'soldier', side: 'L', delay: 0.7, name: 'SOLDIER' }, { type: 'cop', side: 'R', delay: 1.3, name: 'TROOPER', gun: true }] },
+      { at: 900, spawns: [{ type: 'hostess', side: 'L', delay: 2.0, name: 'LONG-NECK HOSTESS' }, { type: 'spitter', side: 'R', name: 'BLOATER' }, { type: 'brute', side: 'L', delay: 0.6, name: 'HAZMAT HULK' }, { type: 'soldier', side: 'R', delay: 1.2, name: 'SOLDIER' }, { type: 'knife', side: 'R', delay: 2, name: 'MEDIC' }] },
       { at: 1550, spawns: [{ type: 'drone', side: 'R', delay: 2.0, name: 'FLESH DRONE' }, { type: 'brute', side: 'R', name: 'SPECIMEN' }, { type: 'brute', side: 'L', delay: 1.2, name: 'SPECIMEN' }, { type: 'cop', side: 'R', delay: 0.6, name: 'TROOPER', gun: true }, { type: 'spitter', side: 'R', delay: 2, name: 'BLOATER' }] },
       // the stage's mid-boss: the Ministry's riot commander holds the last corridor before the lab
-      { at: 1650, spawns: [{ type: 'major', side: 'R', name: 'MAJOR HAGANE' }, { type: 'knife', side: 'L', delay: 8, name: 'MEDIC' }, { type: 'punk', side: 'R', delay: 14, name: 'INFECTED' }] },
+      { at: 1650, spawns: [{ type: 'major', side: 'R', name: 'MAJOR HAGANE' }, { type: 'soldier', side: 'L', delay: 8, name: 'SOLDIER' }, { type: 'soldier', side: 'R', delay: 14, name: 'SOLDIER' }] },
     ],
     props: [{ kind: 'boxes', x: 600, z: 70, item: 'bento' }, { kind: 'crate', x: 1200, z: 40, item: 'rifle' }, { kind: 'drum', x: 1750, z: 70 }],
     exit: { kind: 'door', label: 'THE GATE LAB' },
