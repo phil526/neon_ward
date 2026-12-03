@@ -138,6 +138,7 @@ function updateRoad(g: Game, s: Set2, dt: number) {
 function collapse(g: Game, s: Set2, o: Hole) {
   s.crack = null; s.holes.push(o); sfx('crumble'); sfx('boom'); g.shake = 16;
   const y0 = g.fy(ROAD_Z);
+  g.boom((o.x0 + o.x1) / 2, y0 + 30, 1.4);
   for (let i = 0; i < 9; i++) { const x = rnd(o.x0, o.x1) - g.cam; s.chunks.push({ x, y: rnd(y0, H - 20), vx: rnd(-60, 60), vy: rnd(-200, 0), r: rnd(0, 6), vr: rnd(-4, 4), w: rnd(30, 80), h: rnd(16, 36), c: Math.random() < 0.5 ? '#4a4850' : '#5c5862' }); }
   for (let i = 0; i < 14; i++) g.dust(rnd(o.x0, o.x1), rnd(ROAD_Z, ROAD_Z + 8), 1);
   const h = g.hero;

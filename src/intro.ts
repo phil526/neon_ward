@@ -27,6 +27,40 @@ export const SHOTS_KYO: Shot[] = [
   { img: '', dur: 3.8, z0: 1, z1: 1, x0: 0, x1: 0, y0: 0, y1: 0, fx: 'title' },
   { img: 'op_k_gate', dur: 3.6, z0: 1.04, z1: 1.2, x0: 0.03, x1: 0.06, y0: 0, y1: 0.03, fx: 'tape', text: 'Nobody goes past the line. Except me.', who: 'KYOKO' },
 ];
+// v22: a short story cutscene before each later stage (stage 1 has the opening): where the hunt goes next, who waits there
+const PAN = (img: string, dur: number, text: string, who: string): Shot => ({ img, dur, z0: 1.2, z1: 1.32, x0: -0.12, x1: 0.12, y0: 0.02, y1: 0, text, who });
+export const STAGE_CS: Record<string, Shot[]> = {
+  ren2: [
+    { img: 'cs_r2_street', dur: 4.4, z0: 1.16, z1: 1.03, x0: 0, x1: 0, y0: -0.04, y1: 0.02, fx: 'glow', text: 'The last train spat me out under Kagerou Street. The whole shotengai was burning.', who: 'REN' },
+    PAN('bg_r2_arcade', 3.8, 'Before the quake, every shop on this street paid Baron Shirogane.', 'REN'),
+    { img: 'face_baron', dur: 4.0, z0: 1.04, z1: 1.14, x0: 0.02, x1: -0.02, y0: 0, y1: 0, fx: 'glow', text: 'The night the ward split open, he made a deal with what came through.', who: 'REN', credit: ['BARON SHIROGANE', 'boss of the Neon Sprawl'], cpos: 'bl' },
+    { img: 'cs_r2_tattoo', dur: 4.2, z0: 1.02, z1: 1.14, x0: -0.02, x1: 0.02, y0: 0.02, y1: -0.02, text: 'Now the serpent on his back is awake. And it feeds on souls.', who: 'REN' },
+    { img: 'op_face', dur: 3.6, z0: 1.02, z1: 1.12, x0: 0, x1: 0.02, y0: 0.02, y1: -0.02, fx: 'face', text: 'Mio\'s ticket was punched at his station. He knows where she went.', who: 'REN' },
+  ],
+  ren3: [
+    { img: 'cs_r3_sky', dur: 4.6, z0: 1.0, z1: 1.14, x0: 0, x1: 0, y0: 0.04, y1: -0.02, fx: 'glow', text: 'The serpent talked before it died. A rift. A monk. A girl asleep in red thread.', who: 'REN' },
+    PAN('bg_r3_express', 3.8, 'The expressway snapped in the quake. Now it points straight at the tear in the sky.', 'REN'),
+    { img: 'face_abbot', dur: 4.0, z0: 1.04, z1: 1.14, x0: 0.02, x1: -0.02, y0: 0, y1: 0, fx: 'glow', text: 'The Abbot thinks the ward is his temple, and the rift is his god.', who: 'REN', credit: ['THE ABBOT', 'keeper of the rift'], cpos: 'bl' },
+    { img: 'cs_r3_mio', dur: 4.4, z0: 1.02, z1: 1.16, x0: 0, x1: 0, y0: 0.02, y1: -0.02, fx: 'gate', text: 'He needs a key to open it all the way. He chose Mio.', who: 'REN' },
+    { img: 'op_eyes', dur: 3.6, z0: 1.04, z1: 1.14, x0: 0.02, x1: -0.02, y0: 0, y1: 0, fx: 'face', text: 'Last stop. I\'m bringing her home.', who: 'REN' },
+  ],
+  kyo2: [
+    { img: 'cs_k2_file', dur: 4.4, z0: 1.04, z1: 1.16, x0: -0.02, x1: 0.02, y0: 0.02, y1: 0, fx: 'photo', text: 'The Matron carried a Ministry pass. Clearance zero. Project name: GATE.', who: 'KYOKO' },
+    PAN('bg_k2_camp', 3.8, 'The army\'s quarantine camp. Our own people. Silent for three days.', 'KYOKO'),
+    { img: 'face_kagami', dur: 4.0, z0: 1.04, z1: 1.14, x0: 0.02, x1: -0.02, y0: 0, y1: 0, fx: 'glow', text: 'Dr. Kagami. The Ministry paid him to build a door to the other side.', who: 'KYOKO', credit: ['DR. KAGAMI', 'head of the Gate Project'], cpos: 'bl' },
+    { img: 'cs_k2_gate', dur: 4.4, z0: 1.02, z1: 1.14, x0: 0, x1: 0, y0: 0.02, y1: -0.02, fx: 'gate', text: 'The quake didn\'t open the ward. His mirror did. The soldiers were his first test.', who: 'KYOKO' },
+    { img: 'op_k_face', dur: 3.6, z0: 1.04, z1: 1.14, x0: 0.02, x1: -0.02, y0: 0, y1: 0, fx: 'face', text: 'Ministry rules. No witnesses. Starting with him.', who: 'KYOKO' },
+  ],
+  kyo3: [
+    { img: 'cs_k3_path', dur: 4.4, z0: 1.0, z1: 1.14, x0: 0, x1: 0, y0: 0.04, y1: -0.02, fx: 'glow', text: 'Every page of Kagami\'s notes ends at the same place. The Thousand Gates.', who: 'KYOKO' },
+    { img: 'cs_k3_stone', dur: 4.4, z0: 1.14, z1: 1.02, x0: 0.02, x1: -0.02, y0: 0, y1: 0.02, fx: 'gate', text: 'My family sealed the first gate under that stone a thousand years ago. It\'s cracking.', who: 'KYOKO' },
+    { img: 'face_fox', dur: 4.0, z0: 1.04, z1: 1.14, x0: 0.02, x1: -0.02, y0: 0, y1: 0, fx: 'glow', text: 'Its guardian has stopped guarding. She wants the gates open.', who: 'KYOKO', credit: ['THE FOX PRIESTESS', 'guardian of the thousand gates'], cpos: 'bl' },
+    PAN('bg_k3_torii', 3.4, 'One seal left to hold.', 'KYOKO'),
+    { img: 'op_k_tanto', dur: 3.6, z0: 1.12, z1: 1.02, x0: 0.04, x1: -0.02, y0: 0, y1: 0, fx: 'streaks', text: 'Then I\'ll hold it myself.', who: 'KYOKO' },
+  ],
+};
+export const csLen = (k: string) => (STAGE_CS[k] || []).reduce((a, s) => a + s.dur, 0);
+export function drawStageCs(c: CanvasRenderingContext2D, k: string, t: number) { const keep = SHOTS; SHOTS = STAGE_CS[k] || keep; try { drawIntro(c, t); } finally { SHOTS = keep; } }
 export let SHOTS = SHOTS_REN; let subtitle = 'L A S T   T R A I N   T O   K U R O Z A K I';
 export function setIntro(id: 'ren' | 'kyoko') { SHOTS = id === 'kyoko' ? SHOTS_KYO : SHOTS_REN; subtitle = id === 'kyoko' ? 'Q U A R A N T I N E   L I N E' : 'L A S T   T R A I N   T O   K U R O Z A K I'; }
 export const introLen = () => SHOTS.reduce((a, s) => a + s.dur, 0);
@@ -50,7 +84,9 @@ export function drawIntro(c: CanvasRenderingContext2D, t: number) {
     const a = Math.min(1, (t - acc) * 3, left * 3);
     c.globalAlpha = a; c.textAlign = 'center'; c.font = s.who ? 'italic 600 22px Georgia, serif' : '700 22px Oswald, sans-serif';
     c.lineWidth = 5; c.strokeStyle = '#000'; c.fillStyle = s.who ? '#f4f0e0' : '#ffd23a';
-    c.strokeText(sub, W / 2, H - 24); c.fillText(sub, W / 2, H - 24); c.globalAlpha = 1;
+    // long lines break in two, both inside the lower letterbox band
+    const lines: string[] = []; if (c.measureText(sub).width > W - 80) { const ws = sub.split(' '); let a2 = ''; for (const w of ws) { if (c.measureText(a2 + ' ' + w).width > (W - 80) * 0.55 && a2 && !lines.length) { lines.push(a2); a2 = w; } else a2 = a2 ? a2 + ' ' + w : w; } lines.push(a2); } else lines.push(sub);
+    lines.forEach((ln, i) => { const yy = H - 24 - (lines.length - 1 - i) * 24 + (lines.length > 1 ? 4 : 0); c.strokeText(ln, W / 2, yy); c.fillText(ln, W / 2, yy); }); c.globalAlpha = 1;
   }
   // staff-roll style credit, fading in after the cut and out before the next
   if (s.credit) {

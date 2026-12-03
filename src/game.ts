@@ -6,6 +6,41 @@ let bossSkin: BossSkin = 'conductor';
 type Rgb = [number, number, number];
 interface BossInfo { fy?: number; name: string; sub: string; face: string; down: string; wave: Rgb; fire: [Rgb, Rgb, Rgb]; minions: [EType, string][]; phase: [string, string] }
 const HELL: [Rgb, Rgb, Rgb] = [[255, 220, 120], [255, 110, 20], [255, 40, 0]];
+// v22 painted effects (Philip 3 Dec: real art for flames and explosions): 4 x 2 frame sheets painted on black, laid on additively.
+// Coloured fires (the Baron's green, Kagami's blue...) are recoloured once from the orange sheet and cached.
+const fxCache = new Map<string, HTMLCanvasElement>();
+const REN_FIRE: [Rgb, Rgb, Rgb] = [[255, 225, 255], [190, 70, 255], [90, 0, 170]], KYO_FIRE: [Rgb, Rgb, Rgb] = [[255, 235, 235], [255, 50, 90], [150, 0, 30]];
+function fxSheet(name: string, pal?: [Rgb, Rgb, Rgb]): CanvasImageSource | null {
+  const im = IMG[name]; if (!im || !im.naturalWidth) return null; if (!pal || pal === HELL) return im;
+  const key = name + ':' + pal.join('|'); const got = fxCache.get(key); if (got) return got;
+  const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight; const x = cv.getContext('2d')!; x.drawImage(im, 0, 0);
+  try {
+    const id = x.getImageData(0, 0, cv.width, cv.height), d = id.data; const stops: [number, Rgb][] = [[0, [0, 0, 0]], [0.35, pal[2]], [0.7, pal[1]], [1, pal[0]]];
+    for (let i = 0; i < d.length; i += 4) { const l = Math.max(d[i], d[i + 1], d[i + 2]) / 255; let k = 1; while (k < 3 && l > stops[k][0]) k++; const [a0, c0] = stops[k - 1], [a1, c1] = stops[k], u = Math.min(1, Math.max(0, (l - a0) / (a1 - a0)));
+      d[i] = c0[0] + (c1[0] - c0[0]) * u; d[i + 1] = c0[1] + (c1[1] - c0[1]) * u; d[i + 2] = c0[2] + (c1[2] - c0[2]) * u; }
+    x.putImageData(id, 0, 0);
+  } catch { /* tainted: keep orange */ }
+  fxCache.set(key, cv); return cv;
+}
+// a painting on black turned into a cut-out: alpha from brightness, so dark smoke and paper keep their own colour (drawn normally, not added)
+export function keyed(name: string, gain = 5): CanvasImageSource | null {
+  const im = IMG[name]; if (!im || !im.naturalWidth) return null;
+  const key = name + ':key'; const got = fxCache.get(key); if (got) return got;
+  const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight; const x = cv.getContext('2d')!; x.drawImage(im, 0, 0);
+  try {
+    const id = x.getImageData(0, 0, cv.width, cv.height), d = id.data;
+    for (let i = 0; i < d.length; i += 4) { const m = Math.max(d[i], d[i + 1], d[i + 2]), a = Math.min(1, (m / 255) * gain); if (a <= 0.02) { d[i + 3] = 0; continue; }
+      const u = Math.min(1 / a, 3); d[i] = Math.min(255, d[i] * u); d[i + 1] = Math.min(255, d[i + 1] * u); d[i + 2] = Math.min(255, d[i + 2] * u); d[i + 3] = a * 255; }
+    x.putImageData(id, 0, 0);
+  } catch { return im; }
+  fxCache.set(key, cv); return cv;
+}
+// one frame of a sheet, bottom-centre at (x, y), h pixels tall
+function drawFx(c: CanvasRenderingContext2D, name: string, f: number, x: number, y: number, h: number, alpha = 1, pal?: [Rgb, Rgb, Rgb], flip = false, key = false): boolean {
+  const sh = key ? keyed(name) : fxSheet(name, pal); if (!sh) return false; const im = IMG[name]; const cw = im.naturalWidth / 4, ch = im.naturalHeight / 2, i = ((f % 8) + 8) % 8, w = h * cw / ch;
+  c.save(); c.globalCompositeOperation = key ? 'source-over' : 'lighter'; c.globalAlpha = alpha; c.translate(x, y); if (flip) c.scale(-1, 1);
+  c.drawImage(sh, (i % 4) * cw, Math.floor(i / 4) * ch, cw, ch, -w / 2, -h, w, h); c.restore(); return true;
+}
 const BOSS_INFO: Record<BossSkin, BossInfo> = {
   conductor: { name: 'THE CONDUCTOR', sub: 'MASTER OF THE LAST TRAIN', face: 'boss_face', down: 'CONDUCTOR DOWN', wave: [255, 60, 90], fire: HELL, minions: [['spitter', 'BLOATER'], ['brute', 'BODYGUARD'], ['punk', 'THRALL']], phase: ['PHASE 2: THE COAT SPLITS', 'PHASE 3: THE LAST STOP'] },
   matron: { name: 'THE MATRON', sub: 'HEAD NURSE OF SHINSEN GENERAL', face: 'matron_face', down: 'MATRON DOWN', wave: [255, 60, 90], fire: HELL, minions: [['nurse', 'NURSE'], ['brute', 'ORDERLY'], ['salary', 'PATIENT'], ['nurse', 'NURSE']], phase: ['PHASE 2: THE MASK SLIPS', 'PHASE 3: LIGHTS OUT IN THEATRE'] },
@@ -267,6 +302,7 @@ export class Game {
   // v20 effects: afterimage ghosts (world x), the wet-floor reflection pass, the last-enemy KO beat, the old-tape film look
   ghosts: { a: Atlas; i: number; x: number; y: number; f: boolean; t: number }[] = []; ghostLast = 0; reflecting = false; koT = 0; koE: Enemy | null = null; filmK = 0;
   pe: Partial<Record<EdgeKey, boolean>> = {};
+  booms: { x: number; y: number; t: number; s: number }[] = [];
   style = 0; styleRank = 0; styleRecent: string[] = [];
   lc = document.createElement('canvas'); lx: CanvasRenderingContext2D; tc = document.createElement('canvas'); tx: CanvasRenderingContext2D;
   constructor() {
@@ -528,7 +564,7 @@ export class Game {
           // up with the fist, wrapped in demon fire (crimson for Kyoko), then back down
           const k = clamp((h.t - m.start) / (m.act + m.rec), 0, 1); h.y = h.t < m.start ? 0 : 175 * Math.sin(Math.PI * k);
           if (h.t >= m.start && h.t - dt < m.start) { sfx('burst'); this.dust(h.x, h.z, 10); this.shake = Math.max(this.shake, 6); }
-          if (h.t >= m.start && k < 0.6) { const kyo = HERO.id === 'kyoko'; for (let q = 0; q < 3; q++) this.parts.push({ x: h.x + h.face * rnd(20, 60), y: this.fy(h.z) - h.y - rnd(120, 230), vx: rnd(-60, 60), vy: -rnd(80, 260), t: 0, life: rnd(0.3, 0.55), kind: 'puff', col: kyo ? (q % 2 ? '#ff3050' : '#ffb0a0') : (q % 2 ? '#b040ff' : '#ff5a90'), s: rnd(6, 14), r: 0, vr: 0 }); }
+          if (h.t >= m.start && k < 0.6 && !IMG.fx_fire?.naturalWidth) { const kyo = HERO.id === 'kyoko'; for (let q = 0; q < 3; q++) this.parts.push({ x: h.x + h.face * rnd(20, 60), y: this.fy(h.z) - h.y - rnd(120, 230), vx: rnd(-60, 60), vy: -rnd(80, 260), t: 0, life: rnd(0.3, 0.55), kind: 'puff', col: kyo ? (q % 2 ? '#ff3050' : '#ffb0a0') : (q % 2 ? '#b040ff' : '#ff5a90'), s: rnd(6, 14), r: 0, vr: 0 }); }
         }
         if (h.t >= m.start + m.act && h.queued && !ender) {
           const q = h.queued; h.queued = '';
@@ -1414,6 +1450,7 @@ export class Game {
     if (bossSkin === 'conductor' && A.condDeath.frames.length >= 8) { this.bossDead = 7.2; this.slow = 0; this.freeze = 0.55; this.impact = 0.5; e.vx = 0; e.vy = 0; e.y = 0; } if (NEWBOSS.has(bossSkin)) voice(bossSkin, 'die'); if (this.room.id === 'r3_rift') this.addTag('THE COCOON BREAKS - MIO IS FREE', 0); if (this.room.id === 'k3_stone') this.addTag('THE STONE IS SEALED AGAIN', 0); this.addTag(BOSS_INFO[bossSkin].down, 1000);
     this.fires = []; this.waves = [];
     for (let i = 0; i < 6; i++) this.light(e.x + rnd(-80, 80), this.fy(e.z) - rnd(40, 240), 300, [255, 90, 40], 1.2, 1.2 + i * 0.2);
+    this.boom(e.x, this.fy(e.z) + 6, 1.6); this.boom(e.x - 90, this.fy(e.z) - 40, 0.9); this.boom(e.x + 100, this.fy(e.z) - 70, 0.8);
     // his thralls burn away with him
     for (const o of this.enemies) if (o !== e && o.alive && o.st !== 'dying') { o.hp = 0; this.startDying(o); }
     this.pending = [];
@@ -1426,8 +1463,8 @@ export class Game {
     const y = this.fy(p.z);
     if (p.kind === 'drum') {
       // explodes: knocks everyone near up into the air
-      this.light(p.x, y - 40, 420, [255, 140, 40], 1.6, 0.5); this.shake = 16; this.freeze = 0.08; sfx('boom');
-      for (let i = 0; i < 18; i++) this.parts.push({ x: p.x + rnd(-20, 20), y: y - rnd(10, 70), vx: rnd(-260, 260), vy: rnd(-500, -100), t: 0, life: rnd(0.5, 1.1), kind: 'puff', col: i % 2 ? '#ff9030' : '#ffd060', s: rnd(14, 30), r: 0, vr: 0 });
+      this.light(p.x, y - 40, 420, [255, 140, 40], 1.6, 0.5); this.shake = 16; this.freeze = 0.08; sfx('boom'); this.boom(p.x, y + 10, 1.3);
+      if (!IMG.fx_boom?.naturalWidth) for (let i = 0; i < 18; i++) this.parts.push({ x: p.x + rnd(-20, 20), y: y - rnd(10, 70), vx: rnd(-260, 260), vy: rnd(-500, -100), t: 0, life: rnd(0.5, 1.1), kind: 'puff', col: i % 2 ? '#ff9030' : '#ffd060', s: rnd(14, 30), r: 0, vr: 0 });
       this.debris(p.x, y - 30, 14, '#4a5464');
       for (const e of this.enemies) if (e.alive && Math.abs(e.x - p.x) < 170 && Math.abs(e.z - p.z) < 50) this.hitEnemy(e, 30, Math.sign(e.x - p.x || 1) * 420, 560, true, 'boom');
       const h = this.hero; if (Math.abs(h.x - p.x) < 120 && Math.abs(h.z - p.z) < 40) this.hurtHero(12, Math.sign(h.x - p.x || 1), true);
@@ -1897,6 +1934,7 @@ export class Game {
     this.bolts = this.bolts.filter((b) => b.t < (b.kyo ? 0.8 : 1.1) && b.hit.size < 3);
   }
   updateParts(dt: number) {
+    for (const b of this.booms) b.t += dt; this.booms = this.booms.filter((b) => b.t < 0.6);
     for (const p of this.parts) {
       p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt;
       if (p.kind === 'debris' || p.kind === 'shell' || p.kind === 'glass') { p.vy += 1500 * dt; if (p.floor && p.y > p.floor) { p.y = p.floor; p.vy *= -0.3; p.vx *= 0.6; p.vr *= 0.5; } }
@@ -1926,6 +1964,8 @@ export class Game {
   puff(x: number, y: number) { for (let i = 0; i < 4; i++) this.parts.push({ x: x + rnd(-8, 8), y: y + rnd(-8, 8), vx: rnd(-120, 120), vy: rnd(-120, 60), t: 0, life: rnd(0.18, 0.3), kind: 'puff', col: i % 2 ? '#ff9a30' : '#ffcf50', s: rnd(5, 9), r: 0, vr: 0 }); }
   dust(x: number, z: number, n: number) { const y = this.fy(z); for (let i = 0; i < n; i++) this.parts.push({ x: x + rnd(-30, 30), y: y - rnd(0, 10), vx: rnd(-140, 140), vy: rnd(-60, -10), t: 0, life: rnd(0.3, 0.6), kind: 'dust', col: '#8a7a70', s: rnd(8, 16), r: 0, vr: 0 }); }
   debris(x: number, y: number, n: number, col: string) { for (let i = 0; i < n; i++) this.parts.push({ x, y, vx: rnd(-260, 260), vy: rnd(-460, -120), t: 0, life: rnd(0.5, 1), kind: 'debris', col, s: rnd(3, 7), r: rnd(0, 6), vr: rnd(-18, 18), floor: y + rnd(20, 50) }); }
+  // a painted explosion at world x, screen-floor y
+  boom(x: number, y: number, s = 1) { this.booms.push({ x, y, t: 0, s }); if (this.booms.length > 8) this.booms.shift(); }
   ash(e: Enemy) {
     if (e.type !== 'boss') voice('th', 'die', 0.55, thRate(e));
     const y = this.fy(e.z), big = e.type === 'brute' || e.type === 'boss' ? 2 : 1;
@@ -1988,10 +2028,20 @@ export class Game {
     for (const w of this.waves) { const x = w.x - cam, y = this.fy(w.z); c.save(); c.globalCompositeOperation = 'lighter'; c.lineWidth = 4;
       for (let k = 0; k < 3; k++) { { const wc = BOSS_INFO[bossSkin].wave; c.strokeStyle = `rgba(${wc[0]},${Math.min(255, wc[1] + k * 50)},${Math.min(255, wc[2] + k * 40)},${0.7 - k * 0.2})`; } c.beginPath(); c.ellipse(x - w.dir * k * 22, y - 40, 18 + k * 6, 46 - k * 6, 0, w.dir > 0 ? -1.3 : 1.84, w.dir > 0 ? 1.3 : 4.44); c.stroke(); } c.restore(); }
     // burning floor
-    for (const f of this.fires) { const x = f.x - cam, y = this.fy(f.z), rr = 60 * Math.min(1, f.t / 0.8), k = Math.min(1, (f.life - f.t) * 2); c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = k;
+    for (const f of this.fires) { const x = f.x - cam, y = this.fy(f.z), rr = 60 * Math.min(1, f.t / 0.8), k = Math.min(1, (f.life - f.t) * 2);
+      // painted flames: three tongues of the fire loop, out of step with each other
+      if (IMG.fx_fire?.naturalWidth) { const fc = BOSS_INFO[bossSkin].fire, fr = Math.floor(this.time * 14 + f.x * 0.01); for (let i = 0; i < 3; i++) drawFx(c, 'fx_fire', fr + i * 3, x + (i - 1) * rr * 0.75, y + 6 + (i % 2) * 4, (i === 1 ? 150 : 115) * (rr / 60), k, fc, i === 2); continue; }
+      c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = k;
       const g = c.createRadialGradient(x, y - 10, 2, x, y - 10, rr * 1.3); const fc = BOSS_INFO[bossSkin].fire; g.addColorStop(0, rgba(fc[0], 0.9)); g.addColorStop(0.5, rgba(fc[1], 0.6)); g.addColorStop(1, rgba(fc[2], 0)); c.fillStyle = g;
       c.beginPath(); c.ellipse(x, y - 10, rr * 1.3, 24 + 6 * Math.sin(this.time * 17 + f.x), 0, 0, 7); c.fill();
       for (let i = 0; i < 4; i++) { const fx = x + (i - 1.5) * rr * 0.5, fh = 40 + 22 * Math.sin(this.time * 13 + i * 2 + f.x); c.fillStyle = rgba(fc[1], 0.5); c.beginPath(); c.moveTo(fx - 12, y); c.quadraticCurveTo(fx, y - fh * 1.4, fx + 12, y); c.fill(); } c.restore(); }
+    // painted flames: the rising uppercut wrapped in demon fire, bodies burning away as they die
+    { const hm = this.hero.move; if (this.hero.st === 'atk' && hm?.name === 'dragon' && this.hero.t >= hm.start) { const h2 = this.hero, k = clamp((h2.t - hm.start) / (hm.act + hm.rec), 0, 1);
+      drawFx(c, 'fx_fire', Math.floor(this.time * 16), h2.x - cam + h2.face * 26, this.fy(h2.z) - h2.y + 30, 250, Math.min(1, (1 - k) * 2.2), HERO.id === 'kyoko' ? KYO_FIRE : REN_FIRE, h2.face < 0); } }
+    for (const e of this.enemies) if (e.st === 'dying' && e.type !== 'boss' && !FLY.has(e.type) && !e.away) { const big = e.type === 'brute' ? 1.35 : 1, k = Math.min(1, e.t / 0.18);
+      drawFx(c, 'fx_fire', Math.floor(e.t * 16 + e.slot * 5), e.x - cam, this.fy(e.z) + 4, 230 * big * (0.55 + 0.45 * k), Math.min(1, (0.56 - e.t) * 4)); }
+    // painted explosions: 8 frames over 0.6 s
+    for (const b of this.booms) drawFx(c, 'fx_boom', Math.min(7, Math.floor(b.t / 0.075)), b.x - cam, b.y, 300 * b.s, Math.min(1, (0.6 - b.t) * 4), undefined, false, true);
     drawShots(this, c, cam);
     // spitter bile: glowing green globs in flight
     for (const g of this.globs) { const x = g.x - cam, y = this.fy(g.z) - g.y; c.save(); c.globalCompositeOperation = 'lighter'; const gg = c.createRadialGradient(x, y, 0, x, y, 32); gg.addColorStop(0, 'rgba(220,255,120,0.95)'); gg.addColorStop(0.4, 'rgba(120,220,40,0.7)'); gg.addColorStop(1, 'rgba(60,140,0,0)'); c.fillStyle = gg; c.fillRect(x - 32, y - 32, 64, 64); c.restore();
