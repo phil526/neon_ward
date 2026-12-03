@@ -348,3 +348,15 @@ export const stageOf = (r: Room) => heroOf(r) + (r.act || 1);
 // stage names and where each starts
 export const STAGE_NAME: Record<string, string> = { ren1: 'LAST TRAIN TO KUROZAKI', ren2: 'NEON SPRAWL', ren3: 'THE RIFT', kyo1: 'QUARANTINE LINE', kyo2: 'MINISTRY DOWN', kyo3: 'THOUSAND GATES' };
 export const stageStart = (hero: 'ren' | 'kyo', act: number) => ROOMS.findIndex((r) => heroOf(r) === hero && (r.act || 1) === act);
+
+// the bottoms of painted furniture that pokes out onto the floor at the back, as screen y at 13 even steps across
+// one 1083 px picture (x = 0, 90, 180 ... 1083); nobody may stand with their feet behind these (Game.zTop)
+export const BACK_Y: Record<string, number[]> = {
+  bg_k_lobby: [376, 386, 396, 382, 360, 360, 360, 360, 360, 360, 360, 360, 360],
+  bg_k_theatre: [388, 394, 398, 380, 360, 360, 360, 360, 360, 360, 360, 360, 360],
+  bg_car: [390, 390, 390, 390, 390, 390, 390, 390, 390, 390, 390, 390, 390],
+  bg_car2: [390, 390, 390, 390, 390, 390, 390, 390, 390, 390, 390, 390, 390],
+  bg_car4: [390, 390, 390, 390, 390, 390, 390, 390, 390, 390, 390, 390, 390],
+  bg_cab: [372, 372, 372, 372, 372, 372, 372, 380, 388, 388, 388, 388, 388],
+  bg_k_market: [394, 394, 396, 396, 380, 380, 392, 380, 394, 394, 394, 380, 380],
+};

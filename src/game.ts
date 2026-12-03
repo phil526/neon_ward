@@ -1,6 +1,6 @@
 // The fight: Ren, the possessed, props, guns, juggles, wall slams, combo counter, lighting.
 import { A, Atlas, IMG, drawFrame, tipOf } from './assets';
-import { ROOMS, Room, EType, Spawn, PropDef, stageOf, heroOf, CAB_ROOF } from './level';
+import { ROOMS, Room, EType, Spawn, PropDef, stageOf, heroOf, CAB_ROOF, BACK_Y } from './level';
 type BossSkin = 'conductor' | 'matron' | 'baron' | 'abbot' | 'kagami' | 'fox';
 let bossSkin: BossSkin = 'conductor';
 type Rgb = [number, number, number];
@@ -250,6 +250,18 @@ export class Game {
     const h = this.hero; h.x = 120; h.z = 55; h.y = 0; h.vx = 0; h.vy = 0; h.face = 1; if (h.st !== 'cine') this.setH('idle');
     this.banner = this.room.title; this.bannerT = 2.2; this.beamT = 3.5; this.beamX = -1;
   }
+  // the furthest back anyone may stand at world x: a little in front of the floor's back edge, and in front of the
+  // painted furniture that pokes out onto the floor (BACK_Y, per picture, mirrored like the picture is)
+  zTop(x: number) {
+    const r = this.room, span = r.floorBot - r.floorTop; let top = 95;
+    const pw = 1083, k = Math.max(0, Math.floor(x / pw)), key = r.bg[k % r.bg.length], ys = BACK_Y[key];
+    if (ys && !r.roof) {
+      const mir = k % 2 === (r.mirror === 'even' ? 0 : 1) && (!!r.mirror || r.bg.length === 1 || r.bg[0] === r.bg[1]);
+      let lx = x - k * pw; if (mir) lx = pw - lx; const f = clamp(lx / pw, 0, 1) * (ys.length - 1), i = Math.min(ys.length - 2, Math.floor(f)), y = ys[i] + (ys[i + 1] - ys[i]) * (f - i);
+      top = Math.min(top, ((r.floorBot - (y + 8)) / span) * 100);
+    }
+    return clamp(top, 40, 100);
+  }
   fy(z: number) { const r = this.room; return r.floorBot - (z / 100) * (r.floorBot - r.floorTop); }   // screen y of the floor at depth z
 
   // ---------- update ----------
@@ -492,7 +504,7 @@ export class Game {
     }
     // crates and drums are solid: Ren stops against them instead of walking through
     if (h.y < 40) for (const pr of this.props) if (!pr.gone && Math.abs(pr.z - h.z) < 14 && Math.abs(pr.x - h.x) < 38) h.x = pr.x + Math.sign(h.x - pr.x || -h.face) * 38;
-    h.x = clamp(h.x, xmin, xmax); h.z = clamp(h.z, zmin, zmax);
+    h.x = clamp(h.x, xmin, xmax); h.z = clamp(h.z, zmin, Math.min(zmax, this.zTop(h.x)));
   }
   // the next move of a combo route: the string of light/heavy presses so far picks it
   route(kind: 'L' | 'H', p: Pad): string {
@@ -1399,7 +1411,8 @@ export class Game {
         } else if (e.temper === 'rush') { want = h.x + side * d.reach * 0.75; wz = h.z + e.slot * 8; run = attackers >= 4 ? 0.8 : e.sprint ? 2.2 : 1.55; }
         else { want = h.x + side * (d.reach * 0.8 + (crowd ? 150 + 40 * Math.sin(this.time * 0.7 + e.slot * 4) : 0) + (e.type === 'spitter' ? 280 : 0)); wz = h.z + e.slot * 14 + (crowd ? Math.sin(this.time * 0.9 + e.slot * 6) * 30 : 0); }
         if (crowd && e.temper === 'stalk' && Math.random() < dt * 0.15) { e.tauntT = rnd(0.5, 0.9); sfx('growl'); break; }
-        wz = clamp(wz, 2, 98);
+        // an offset that would park them against the back wall goes in front of Ren instead, so nobody hugs the scenery
+        { const top = this.zTop(want) - 3; if (wz > top) wz = Math.max(2, h.z - (wz - h.z)); wz = clamp(wz, 2, top); }
         const mx = want - e.x, mz = wz - e.z;
         if (Math.abs(mx) > 8 || Math.abs(mz) > 6) {
           e.st = 'walk'; const sp = d.speed * run * (crowd && e.temper === 'stalk' ? 0.6 : 1) * (1 + 0.45 * this.fero) * (0.8 + 0.2 * Math.abs(Math.sin(this.time * 3 + e.slot * 5)));
@@ -1537,7 +1550,7 @@ export class Game {
           else if (!e.bounced && e.vy > 500) { e.bounced = true; e.vy = -e.vy * 0.35; e.vx *= 0.5; this.dust(e.x, e.z, 8); sfx('thud'); this.shake = Math.max(this.shake, 5); }
           else { e.st = 'down'; e.t = 0; e.rot = 0; e.vx = Math.abs(e.vx) > 300 ? e.vx * 0.55 : 0; e.vz = 0; this.dust(e.x, e.z, 10); sfx('thud'); if (e.hp <= 0 && !e.vx) { this.startDying(e); } }
         }
-        e.z = clamp(e.z, 0, 100);
+        e.z = clamp(e.z, 0, e.y > 0 ? 100 : this.zTop(e.x));
         break;
       }
       case 'guard': {
