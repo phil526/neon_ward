@@ -10,6 +10,9 @@ const HELL: [Rgb, Rgb, Rgb] = [[255, 220, 120], [255, 110, 20], [255, 40, 0]];
 // Coloured fires (the Baron's green, Kagami's blue...) are recoloured once from the orange sheet and cached.
 const fxCache = new Map<string, HTMLCanvasElement>();
 const REN_FIRE: [Rgb, Rgb, Rgb] = [[255, 225, 255], [190, 70, 255], [90, 0, 170]], KYO_FIRE: [Rgb, Rgb, Rgb] = [[255, 235, 235], [255, 50, 90], [150, 0, 30]];
+const SUPFX = 0.9, POSE_LEN = 1.3;
+// where each painted cut-in's eyes/action sit (fraction of the height), so the band crop frames them
+const CUT_FY: Record<string, number> = { ult_r0: 0.45, ult_r1: 0.42, ult_r2: 0.49, ult_k0: 0.47, ult_k1: 0.45 };
 function fxSheet(name: string, pal?: [Rgb, Rgb, Rgb]): CanvasImageSource | null {
   const im = IMG[name]; if (!im || !im.naturalWidth) return null; if (!pal || pal === HELL) return im;
   const key = name + ':' + pal.join('|'); const got = fxCache.get(key); if (got) return got;
@@ -34,6 +37,16 @@ export function keyed(name: string, gain = 5): CanvasImageSource | null {
     x.putImageData(id, 0, 0);
   } catch { return im; }
   fxCache.set(key, cv); return cv;
+}
+// one cell of a 4x2 sheet drawn centred at (x, y), turned by rot
+function drawCell(c: CanvasRenderingContext2D, name: string, f: number, x: number, y: number, h: number, rot = 0, alpha = 1, key = true): boolean {
+  const sh = key ? keyed(name) : IMG[name]; const im = IMG[name]; if (!sh || !im?.naturalWidth) return false; const cw = im.naturalWidth / 4, ch = im.naturalHeight / 2, i = ((f % 8) + 8) % 8, w = h * cw / ch;
+  c.save(); c.globalCompositeOperation = key ? 'source-over' : 'lighter'; c.globalAlpha = alpha; c.translate(x, y); c.rotate(rot); c.drawImage(sh, (i % 4) * cw, Math.floor(i / 4) * ch, cw, ch, -w / 2, -h / 2, w, h); c.restore(); return true;
+}
+// a painted band: the middle strip of a picture, pushed in slowly, filling (0, by, W, bh)
+function drawBand(c: CanvasRenderingContext2D, im: HTMLImageElement, by: number, bh: number, z: number, fy = 0.5) {
+  const sw = im.naturalWidth / z, sh = sw * bh / W, sx = (im.naturalWidth - sw) / 2, sy = clamp(im.naturalHeight * fy - sh / 2, 0, im.naturalHeight - sh);
+  c.drawImage(im, sx, sy, sw, sh, 0, by, W, bh);
 }
 // one frame of a sheet, bottom-centre at (x, y), h pixels tall
 function drawFx(c: CanvasRenderingContext2D, name: string, f: number, x: number, y: number, h: number, alpha = 1, pal?: [Rgb, Rgb, Rgb], flip = false, key = false): boolean {
@@ -298,7 +311,7 @@ export class Game {
   gapX = 0; uncT = 0; carBack = 0; edgeCd = 0; darkT = 0; darkCd = 0; drag: { t: number; e: Enemy } | null = null; dragFade = 0; onRoof = false; rival: { t: number; life: number } | null = null; rivalCd = 0;
   // OVA impact panels: on a big hit the background drops out for a flat colour burst with coloured speed lines
   panel: { t: number; life: number; x: number; y: number; c1: string; c2: string; seed: number } | null = null; panelCd = 0;
-  sets: SetState = newSets(); slow = 0; lightsT = 0; flyHint = false; wflash = 0; camKick = 0; impact = 0; midIntro = 0; midBoss: Enemy | null = null; sup: Sup | null = null; supFx = 0; pin = 0; pinT = 0; parries = 0;
+  sets: SetState = newSets(); slow = 0; lightsT = 0; flyHint = false; wflash = 0; camKick = 0; impact = 0; midIntro = 0; midBoss: Enemy | null = null; sup: Sup | null = null; supFx = 0; ultPose = 0; pin = 0; pinT = 0; parries = 0;
   // v20 effects: afterimage ghosts (world x), the wet-floor reflection pass, the last-enemy KO beat, the old-tape film look
   ghosts: { a: Atlas; i: number; x: number; y: number; f: boolean; t: number }[] = []; ghostLast = 0; reflecting = false; koT = 0; koE: Enemy | null = null; filmK = 0;
   pe: Partial<Record<EdgeKey, boolean>> = {};
@@ -349,7 +362,7 @@ export class Game {
     if (this.koT > 0) { this.koT -= dt; const k = Math.max(0, this.koT) / KO_LEN; dt *= 1 - 0.78 * Math.min(1, k * 1.6); if (this.koT <= 0) this.koE = null; }
     { const on = this.sup || this.supFx > 0 || this.bossIntro > 0 || this.midIntro > 0 ? 1 : 0; this.filmK += (on - this.filmK) * Math.min(1, dt * (on ? 9 : 4)); if (this.filmK < 0.01) this.filmK = 0; }
     if (this.panel) { this.panel.t += dt; if (this.panel.t > this.panel.life) this.panel = null; } this.panelCd -= dt;
-    this.wflash = Math.max(0, this.wflash - dt); this.camKick *= Math.pow(0.0005, dt); this.impact = Math.max(0, this.impact - dt); this.lightsT = Math.max(0, this.lightsT - dt); this.supFx = Math.max(0, this.supFx - dt); this.pinT -= dt; if (this.pinT <= 0) this.pin = 0;
+    this.wflash = Math.max(0, this.wflash - dt); this.camKick *= Math.pow(0.0005, dt); this.impact = Math.max(0, this.impact - dt); this.lightsT = Math.max(0, this.lightsT - dt); this.supFx = Math.max(0, this.supFx - dt); this.ultPose = Math.max(0, this.ultPose - dt); this.pinT -= dt; if (this.pinT <= 0) this.pin = 0;
     this.time += dt;
     this.godTick(dt);
     this.rflash = Math.max(0, this.rflash - dt);
@@ -960,7 +973,7 @@ export class Game {
     const sp = this.sup!, h = this.hero; sp.t += dt;
     if (sp.kind > 0) { if (sp.t >= 1.05) { if (!sp.go) { sp.go = true; this.ultStart(sp); } sp.a += dt; this.ultAct(sp, dt); } return; }
     if (sp.t >= 1.05) {
-      this.sup = null; this.supFx = 0.6; this.setH('idle'); h.inv = 0.8;
+      this.sup = null; this.supFx = SUPFX; this.ultPose = POSE_LEN; this.setH('idle'); h.inv = 0.8;
       this.shake = 24; this.freeze = 0.12; sfx('slam'); sfx('hitH'); sfx('burst');
       for (let k = 0; k < 5; k++) this.light(this.cam + W * (0.1 + k * 0.2), H * 0.45, 380, [200, 60, 255], 1.0, 0.6);
       for (const e of this.enemies) {
@@ -984,7 +997,7 @@ export class Game {
     this.hitEnemy(e, this.ultBase(e) * k, kbx, lift, true, 'super');
     const fy = this.fy(e.z) - 120; for (let i = 0; i < 6; i++) this.parts.push({ x: e.x + rnd(-30, 30), y: fy + rnd(-60, 40), vx: rnd(-200, 200), vy: rnd(-300, -60), t: 0, life: 0.5, kind: 'puff', col, s: rnd(6, 12), r: 0, vr: 0 });
   }
-  ultEnd(sp: Sup) { if (sp.ended) return; sp.ended = true; const h = this.hero, name = this.superName(); this.sup = null; this.setH('idle'); h.inv = 0.8; this.addTag(name, 2000); }
+  ultEnd(sp: Sup) { if (sp.ended) return; sp.ended = true; const h = this.hero, name = this.superName(); this.sup = null; this.ultPose = POSE_LEN; this.setH('idle'); h.inv = 0.8; this.addTag(name, 2000); }
   ultStart(sp: Sup) {
     const h = this.hero;
     if (sp.kind === 1 && HERO.id !== 'kyoko') {
@@ -1063,6 +1076,8 @@ export class Game {
       c.globalCompositeOperation = 'lighter';
       for (const d of sp.hounds!) {
         const x = d.x - cam, y = this.fy(d.z) - 58; if (x < -200 || x > W + 200) continue;
+        // the painted hound: an 8-frame run cycle of a hound made of fire
+        if (drawFx(c, 'fx_hound', Math.floor(this.time * 20 + d.z), x, this.fy(d.z) + 10, 150 + (d.z % 3) * 12, 1, undefined, d.dir < 0)) { c.globalCompositeOperation = 'lighter'; continue; }
         c.save(); c.translate(x, y); c.scale(d.dir, 1);
         // a hound of red flame: long body, head low, jaws open, two hot eyes
         const g = c.createLinearGradient(-150, 0, 40, 0); g.addColorStop(0, 'rgba(255,40,0,0)'); g.addColorStop(0.6, 'rgba(255,60,10,0.75)'); g.addColorStop(1, 'rgba(255,190,80,0.95)');
@@ -1082,7 +1097,13 @@ export class Game {
       c.globalCompositeOperation = 'lighter';
       const cg = c.createRadialGradient(x, y, r * 0.6, x, y, r * 2.2); cg.addColorStop(0, `rgba(255,40,90,${0.9 * pop})`); cg.addColorStop(0.4, `rgba(160,20,255,${0.5 * pop})`); cg.addColorStop(1, 'rgba(80,0,120,0)'); c.fillStyle = cg; c.beginPath(); c.arc(x, y, r * 2.2, 0, 7); c.fill();
       c.globalCompositeOperation = 'source-over';
-      if (a < 0.95) { c.fillStyle = '#05000a'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.strokeStyle = 'rgba(255,80,120,0.9)'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke();
+      const sun = IMG.ult_sun;
+      if (sun?.naturalWidth) {
+        // the painted sun: a black core with its corona of black and red fire, turning slowly; it blows apart at the burst
+        const d = r * 4.2 * (a > 0.95 ? 1 + (a - 0.95) * 2 : 1);
+        if (a < 0.95) { c.fillStyle = '#030006'; c.beginPath(); c.arc(x, y, r * 0.9, 0, 7); c.fill(); }
+        c.save(); c.translate(x, y); c.rotate(this.time * 0.6); c.globalCompositeOperation = 'lighter'; c.globalAlpha = pop; c.drawImage(sun, -d / 2, -d / 2, d, d); c.restore();
+      } else if (a < 0.95) { c.fillStyle = '#05000a'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.strokeStyle = 'rgba(255,80,120,0.9)'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke();
         c.strokeStyle = 'rgba(255,60,120,0.5)'; c.lineWidth = 2; for (let k = 0; k < 6; k++) { const an = this.time * 4 + k * 1.05; c.beginPath(); c.arc(x, y, r * (1.3 + 0.25 * Math.sin(this.time * 6 + k)), an, an + 0.9); c.stroke(); } }
     } else if (kyo && sp.kind === 1) {
       c.fillStyle = `rgba(0,6,20,${0.3})`; c.fillRect(0, 0, W, H);
@@ -1090,8 +1111,11 @@ export class Game {
       tg.forEach((e, i) => {
         if (i < sp.boomI!) return; const k = clamp((a - i * 0.03) / 0.4, 0, 1), ex = e.x - cam, ey = this.fy(e.z) - e.y - 130;
         const x = hx + (ex - hx) * k, y = hy + (ey - hy) * k - Math.sin(k * Math.PI) * 60;
+        if (drawCell(c, 'fx_charm', i % 4, x, y, 46, k < 1 ? this.time * 12 + i : 0.2)) return;
         c.save(); c.translate(x, y); c.rotate(k < 1 ? this.time * 12 + i : 0.2); c.fillStyle = '#f4ecd8'; c.fillRect(-7, -14, 14, 28); c.fillStyle = '#c0101a'; c.fillRect(-4, -10, 8, 3); c.fillRect(-1, -8, 2, 16); c.restore();
       });
+      if (IMG.fx_charm?.naturalWidth) for (const b of sp.booms!) { const k = Math.min(1, b.t / 0.7); if (k >= 1) continue; const x = b.x - cam;
+        for (let q = 0; q < 9; q++) { const an = q * 0.7 + b.x * 0.01, d = 30 + 150 * Math.sqrt(k); drawCell(c, 'fx_charm', 4 + (q % 4), x + Math.cos(an) * d, b.y + Math.sin(an) * d * 0.7 + k * 40, 26, an + k * 6, 1 - k * k); } }
       c.globalCompositeOperation = 'lighter';
       for (const b of sp.booms!) { const k = Math.min(1, b.t / 0.45), x = b.x - cam; c.globalAlpha = 1 - k; c.strokeStyle = '#bfe6ff'; c.lineWidth = 4; c.beginPath(); c.arc(x, b.y, 30 + 90 * k, 0, 7); c.stroke(); c.lineWidth = 2; c.beginPath(); c.arc(x, b.y, 18 + 60 * k, 0, 7); c.stroke();
         // a kuji grid (five across, four down) inside the ring
@@ -1100,9 +1124,10 @@ export class Game {
     } else {
       // black screen, then the moonlit cut fades
       const dark = a < 0.35 ? 0.92 : Math.max(0, 0.92 - (a - 0.35) * 1.6); c.fillStyle = `rgba(0,0,6,${dark})`; c.fillRect(0, 0, W, H);
+      const moon = IMG.ult_moon; if (moon?.naturalWidth) { c.globalAlpha = Math.min(1, dark / 0.92) * (a < 0.12 ? a / 0.12 : 1); drawBand(c, moon, 0, H, 1.0 + a * 0.06); c.globalAlpha = 1; }
       const lk = a < 0.25 ? a / 0.25 : 1, fade = a < 0.4 ? 1 : Math.max(0, 1 - (a - 0.4) / 0.5), x0 = sp.fromX! - cam, x1 = sp.toX! - cam, y = sp.hy!;
-      c.globalCompositeOperation = 'lighter'; c.strokeStyle = `rgba(235,240,255,${fade})`; c.lineWidth = 3; c.beginPath(); c.moveTo(Math.min(x0, x1) - 200, y + 20); c.lineTo(Math.min(x0, x1) - 200 + (Math.abs(x1 - x0) + 400) * lk, y - 20); c.stroke();
-      c.strokeStyle = `rgba(150,170,255,${0.4 * fade})`; c.lineWidth = 12; c.stroke();
+      c.globalCompositeOperation = 'lighter'; c.strokeStyle = `rgba(255,70,90,${fade})`; c.lineWidth = 3; c.beginPath(); c.moveTo(Math.min(x0, x1) - 200, y + 20); c.lineTo(Math.min(x0, x1) - 200 + (Math.abs(x1 - x0) + 400) * lk, y - 20); c.stroke();
+      c.strokeStyle = `rgba(255,20,60,${0.4 * fade})`; c.lineWidth = 12; c.stroke();
       if (a >= 0.85) { const k = Math.min(1, (a - 0.85) / 0.4); for (const e of sp.tg!) { const ex = e.x - cam, ey = this.fy(e.z) - 120; c.strokeStyle = `rgba(255,40,70,${1 - k})`; c.lineWidth = 5; c.beginPath(); c.moveTo(ex - 70, ey + 60); c.lineTo(ex + 70, ey - 60); c.stroke(); } }
     }
     c.restore();
@@ -2077,11 +2102,16 @@ export class Game {
     if (this.bossDead > 0) { const k = Math.min(1, (4.5 - this.bossDead) * 2); const b = 58 * k; c.fillStyle = '#000'; c.fillRect(0, 0, W, b); c.fillRect(0, H - b, W, b); }
     if (this.wflash > 0) { c.fillStyle = `rgba(255,250,240,${0.32 * this.wflash / 0.14})`; c.fillRect(0, 0, W, H); }
     if (this.sup) { if (this.sup.go) this.drawUlt(c, this.sup); else this.drawSuper(c, this.sup.t); }
+    if (this.ultPose > 0) this.drawPose(c, POSE_LEN - this.ultPose);
     if (this.supFx > 0) {
       // the super's slash: one violet cut right across the screen, fading
-      const k = this.supFx / 0.6, kc = HERO.id === 'kyoko' ? '220,30,60' : '150,40,220', kg = HERO.id === 'kyoko' ? '255,50,80' : '200,60,255'; c.save(); c.globalCompositeOperation = 'lighter';
+      const k = this.supFx / SUPFX, kyo = HERO.id === 'kyoko', kc = kyo ? '220,30,60' : '150,40,220', kg = kyo ? '255,50,80' : '200,60,255'; c.save(); c.globalCompositeOperation = 'lighter';
       c.fillStyle = `rgba(${kc},${0.2 * k})`; c.fillRect(0, 0, W, H);
-      const yy = H * 0.5; const g = c.createLinearGradient(0, yy - 30, 0, yy + 30); g.addColorStop(0, `rgba(${kg},0)`); g.addColorStop(0.5, `rgba(255,220,255,${0.95 * k})`); g.addColorStop(1, `rgba(${kg},0)`);
+      // the painted summon behind it all: Ren's DEMON GATE swings open over the room, Kyoko's crimson spirit rises behind her
+      const pim = IMG[kyo ? 'ult_spirit' : 'ult_gate'];
+      if (pim?.naturalWidth) { const u = 1 - k, ph = H * (kyo ? 1.0 : 1.05) * (0.92 + 0.12 * u), pw = ph * pim.naturalWidth / pim.naturalHeight, hx = kyo ? clamp(this.hero.x - this.cam, pw * 0.3, W - pw * 0.3) : W / 2;
+        c.globalAlpha = Math.min(1, k * 2.4) * (u < 0.12 ? u / 0.12 : 1); c.drawImage(pim, hx - pw / 2, (kyo ? H - ph + 20 : (H - ph) / 2) - u * 30, pw, ph); c.globalAlpha = 1; }
+      const yy = H * 0.5; const g = c.createLinearGradient(0, yy - 30, 0, yy + 30); g.addColorStop(0, `rgba(${kg},0)`); g.addColorStop(0.5, `rgba(${kg},${0.95 * k})`); g.addColorStop(1, `rgba(${kg},0)`);
       c.fillStyle = g; c.beginPath(); c.moveTo(-20, yy + 60); c.lineTo(W + 20, yy - 70); c.lineTo(W + 20, yy - 40 + 26 * (1 - k)); c.lineTo(-20, yy + 90 - 26 * (1 - k)); c.closePath(); c.fill(); c.restore();
     }
     // finisher letterbox, a blood-red wash on the big hits, and the move's name
@@ -2099,6 +2129,16 @@ export class Game {
     if (this.filmK > 0) filmLook(c, this.filmK, this.time);
   }
   // the cut-in: the world darkens, a band slides across with the fighter's eyes and the move's name
+  // after an ultimate: the hero's painted closing pose in a band (walking away from the smoke), sliding through
+  drawPose(c: CanvasRenderingContext2D, t: number) {
+    const im = IMG[HERO.id === 'kyoko' ? 'ult_end_kyo' : 'ult_end_ren']; if (!im?.naturalWidth) return;
+    const bh = 170, by = H * 0.5 - bh / 2 + 40, inn = Math.min(1, t / 0.16), out = t > POSE_LEN - 0.22 ? (t - (POSE_LEN - 0.22)) / 0.22 : 0;
+    c.save(); c.translate(-(1 - inn) * W + out * W * 1.2, 0);
+    c.beginPath(); c.moveTo(0, by - 14); c.lineTo(W, by + 14); c.lineTo(W, by + bh + 14); c.lineTo(0, by + bh - 14); c.closePath(); c.save(); c.clip();
+    c.fillStyle = '#000'; c.fillRect(0, by - 20, W, bh + 40); drawBand(c, im, by - 14, bh + 28, 1.04 + t * 0.05, 0.45); c.restore();
+    c.strokeStyle = '#ffd23a'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, by - 14); c.lineTo(W, by + 14); c.moveTo(0, by + bh - 14); c.lineTo(W, by + bh + 14); c.stroke();
+    c.restore();
+  }
   drawSuper(c: CanvasRenderingContext2D, t: number) {
     const kyo = HERO.id === 'kyoko';
     c.save(); c.fillStyle = `rgba(4,0,10,${Math.min(0.7, t * 3)})`; c.fillRect(0, 0, W, H);
@@ -2106,8 +2146,9 @@ export class Game {
     c.translate(off - out * W * 1.2, 0);
     c.beginPath(); c.moveTo(0, by + 18); c.lineTo(W, by - 18); c.lineTo(W, by + bh - 18); c.lineTo(0, by + bh + 18); c.closePath(); c.save(); c.clip();
     const bg = c.createLinearGradient(0, by, 0, by + bh); bg.addColorStop(0, '#2a0418'); bg.addColorStop(1, '#4a0a2a'); c.fillStyle = bg; c.fillRect(0, by - 30, W, bh + 60);
-    const im = IMG[kyo ? 'ui_kyo_art' : 'op_eyes'];
-    if (im?.naturalWidth) {
+    const cn = `ult_${kyo ? 'k' : 'r'}${this.sup?.kind ?? 0}`, cut = IMG[cn], im = IMG[kyo ? 'ui_kyo_art' : 'op_eyes'];
+    if (cut?.naturalWidth) { c.globalAlpha = 0.97; drawBand(c, cut, by - 18, bh + 36, 1.02 + t * 0.08, CUT_FY[cn] ?? 0.5); c.globalAlpha = 1; }
+    else if (im?.naturalWidth) {
       // a slow push-in on the eyes
       const [sx, sy, sw, sh] = kyo ? [372, 292, 300, 120] : [250, 240, 860, 190]; const z = 1 + t * 0.08, dw = W * z, dh = dw * sh / sw;
       c.globalAlpha = 0.95; c.drawImage(im, sx, sy, sw, sh, (W - dw) / 2, by + bh / 2 - dh / 2, dw, dh); c.globalAlpha = 1;
@@ -2119,7 +2160,9 @@ export class Game {
     c.strokeStyle = '#ffd23a'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, by + 18); c.lineTo(W, by - 18); c.moveTo(0, by + bh + 18); c.lineTo(W, by + bh - 18); c.stroke();
     // the name, slammed in
     const nk = clamp((t - 0.25) / 0.12, 0, 1); if (nk > 0) { const sc = 1 + (1 - nk) * 0.6;
-      c.save(); c.translate(W - 60, by + bh + 2); c.scale(sc, sc); c.textAlign = 'right'; c.font = 'italic 700 46px Oswald, sans-serif'; c.lineWidth = 8; c.strokeStyle = '#000'; c.fillStyle = '#ff2a40'; c.globalAlpha = nk;
+      c.save(); c.translate(W - 60, by + bh + 2); c.scale(sc, sc);
+      { const br = keyed('ult_brush'), bi = IMG.ult_brush; if (br && bi?.naturalWidth) { const bw = 520, bhh = bw * bi.naturalHeight / bi.naturalWidth; c.globalAlpha = nk * 0.95; c.drawImage(br, -bw + 40, -bhh / 2 - 16, bw, bhh); c.globalAlpha = 1; } }
+      c.textAlign = 'right'; c.font = 'italic 700 46px Oswald, sans-serif'; c.lineWidth = 8; c.strokeStyle = '#000'; c.fillStyle = '#ff2a40'; c.globalAlpha = nk;
       c.strokeText(this.superName(), 0, 0); c.fillText(this.superName(), 0, 0); c.font = '700 14px Oswald, sans-serif'; c.fillStyle = '#ffd23a'; c.lineWidth = 4; c.strokeText(HERO.name + '  ·  SPIRIT ART', 0, -48); c.fillText(HERO.name + '  ·  SPIRIT ART', 0, -48); c.restore(); }
     c.restore();
   }
