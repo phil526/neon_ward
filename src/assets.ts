@@ -35,6 +35,8 @@ import kyoIdleP from '../assets/sprites/kyo_idle.png'; import kyoIdleJ from '../
 import kyoRunP from '../assets/sprites/kyo_run.png'; import kyoRunJ from '../assets/sprites/kyo_run.json';
 import kyoLightP from '../assets/sprites/kyo_light.png'; import kyoLightJ from '../assets/sprites/kyo_light.json';
 import kyoHeavyP from '../assets/sprites/kyo_heavy.png'; import kyoHeavyJ from '../assets/sprites/kyo_heavy.json';
+import kyoH4aP from '../assets/sprites/kyo_h4a.png'; import kyoH4aJ from '../assets/sprites/kyo_h4a.json';
+import kyoH4bP from '../assets/sprites/kyo_h4b.png'; import kyoH4bJ from '../assets/sprites/kyo_h4b.json';
 import kyoMixP from '../assets/sprites/kyo_mix.png'; import kyoMixJ from '../assets/sprites/kyo_mix.json';
 import kyoFinP from '../assets/sprites/kyo_fin.png'; import kyoFinJ from '../assets/sprites/kyo_fin.json';
 import kyoGunP from '../assets/sprites/kyo_gun.png'; import kyoGunJ from '../assets/sprites/kyo_gun.json';
@@ -113,6 +115,8 @@ export const A = {
   kyoRun: atlas(kyoRunP, kyoRunJ, true),
   kyoLight: atlas(kyoLightP, kyoLightJ, true),
   kyoHeavy: atlas(kyoHeavyP, kyoHeavyJ, true),
+  kyoH4a: atlas(kyoH4aP, kyoH4aJ, true),
+  kyoH4b: atlas(kyoH4bP, kyoH4bJ, true),
   kyoMix: atlas(kyoMixP, kyoMixJ, true),
   kyoFin: atlas(kyoFinP, kyoFinJ, true),
   kyoGun: atlas(kyoGunP, kyoGunJ, true),
