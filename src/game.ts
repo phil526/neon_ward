@@ -27,6 +27,7 @@ const NEWBOSS = new Set(['baron', 'abbot', 'kagami', 'fox']);
 const thRate = (e: { type: string }) => (e.type === 'spitter' || e.type === 'salary' ? 0.74 : e.type === 'brute' ? 0.82 : 0.95);
 import { S } from './settings';
 import { HERO } from './hero';
+import { MIDS, manGun, quake } from './sets2';
 import { SetState, newSets, updateSets, edgeAir, doorSpawn, drawSetsBack, drawSetsFront, drawBeamWarning } from './sets';
 import { TrainFx, drawWindows, windowLight, updateTrain, newCans, drawCans, drawStraps, sway } from './train';
 
@@ -125,6 +126,14 @@ const frameOf = (m: Move, t: number): [Atlas, number] => {
 // ---------------- enemy types ----------------
 interface EDef { finish?: boolean; a: () => Atlas; hp: number; speed: number; reach: number; dmg: number; wind: number; armor: number; sc: number;
   idle: number; walk: number[]; atk: number; wind_f: number; hurt: number; air: number; wall: number; down: number; die: number; score: number; heavy?: boolean; w?: () => Atlas; elite?: boolean }
+// the mid-bosses' title cards: name, the line under it, and what they say as the fight starts
+const MID_INFO: Record<string, [string, string, string]> = {
+  inspector: ['THE INSPECTOR', 'NO TICKET, NO RIDE', 'TICKETS, PLEASE.'],
+  collector: ['DAIGO THE COLLECTOR', 'EVERY DEBT GETS PAID', 'PAY UP, HERO.'],
+  diver: ['THE DROWNED DIVER', "COME DOWN WHERE IT'S QUIET", 'THE DEEP WANTS YOU.'],
+  major: ['MAJOR HAGANE', 'QUARANTINE IS ABSOLUTE', 'NOBODY LEAVES THE ZONE.'],
+  gatekeeper: ['THE GATEKEEPER', 'NONE PASS THE THOUSAND GATES', 'TURN BACK, MORTAL.'],
+};
 const ED: Record<EType, EDef> = {
   punk: { a: () => A.punk, hp: 70, speed: 150, reach: 74, dmg: 8, wind: 0.34, armor: 0, sc: 1, idle: 0, walk: [0, 1], atk: 2, wind_f: 0, hurt: 3, air: 4, wall: 5, down: 6, die: 7, score: 100, w: () => A.punkW },
   brute: { a: () => A.brute, hp: 210, speed: 92, reach: 92, dmg: 18, wind: 0.6, armor: 0, sc: 1, idle: 0, walk: [0, 1], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 400, heavy: true, elite: true, w: () => A.bruteW },
@@ -135,6 +144,11 @@ const ED: Record<EType, EDef> = {
   // bloated commuters that hang back and spit burning bile in an arc
   // mid-boss of Car 2: a possessed ticket inspector with a giant brass ticket punch
   inspector: { a: () => (A.inspector.frames.length ? A.inspector : A.brute), hp: 620, speed: 118, reach: 118, dmg: 15, wind: 0.42, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 3000, heavy: true, elite: true },
+  // stage 2 and 3 mid-bosses, one per stage (same sheet layout as the Inspector)
+  collector: { a: () => A.collector, hp: 700, speed: 125, reach: 132, dmg: 16, wind: 0.46, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 4000, heavy: true, elite: true },
+  diver: { a: () => A.diver, hp: 820, speed: 96, reach: 150, dmg: 18, wind: 0.52, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 4500, heavy: true, elite: true },
+  major: { a: () => A.major, hp: 760, speed: 116, reach: 122, dmg: 15, wind: 0.42, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 4000, heavy: true, elite: true },
+  gatekeeper: { a: () => A.gatekeeper, hp: 900, speed: 104, reach: 142, dmg: 20, wind: 0.5, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 5000, heavy: true, elite: true },
   crow: { a: () => A.crow, hp: 60, speed: 230, reach: 60, dmg: 10, wind: 0.5, armor: 0, sc: 1, idle: 0, walk: [0, 1], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 5, score: 300 },
   lantern: { a: () => A.lantern, hp: 72, speed: 150, reach: 60, dmg: 12, wind: 0.6, armor: 0, sc: 1, idle: 0, walk: [0, 1], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 5, score: 300 },
   drone: { a: () => A.drone, hp: 80, speed: 200, reach: 60, dmg: 6, wind: 0.45, armor: 0, sc: 1, idle: 0, walk: [0, 1], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 5, score: 350 },
@@ -239,7 +253,7 @@ export class Game {
     if (this.bossIntro > 0) {
       if (this.bossIntroLen === CI_LEN) this.condIntro(dt, pad);
       this.bossIntro -= dt; this.updateParts(dt); return; }
-    if (this.midIntro > 0) { this.midIntro -= dt; this.updateParts(dt); if (this.midIntro <= 0) this.addTag('TICKETS, PLEASE.', 0); return; }
+    if (this.midIntro > 0) { this.midIntro -= dt; this.updateParts(dt); if (this.midIntro <= 0) this.addTag(MID_INFO[this.midBoss?.type ?? 'inspector']?.[2] ?? '', 0); return; }
     if (this.sup) { this.updateSuper(dt); this.updateParts(dt); for (const l of this.lights) l.t += dt; this.lights = this.lights.filter((l) => l.t < l.life); return; }
     if (this.freeze > 0) { this.freeze -= dt; this.updateParts(dt * 0.25); return; }
     if (!this.over && !this.cleared) this.clock += dt;
@@ -306,7 +320,7 @@ export class Game {
     doorSpawn(this, e);
     if (FLY.has(s.type)) { e.y = (HOVER[s.type] ?? 240) - 30; e.st = 'walk'; e.cool = rnd(1.2, 2.2); if (!this.flyHint) { this.flyHint = true; this.addTag('FLYERS: JUMP ATTACK OR UPPERCUT TO KNOCK THEM DOWN', 0); } }
     if (s.name === 'BODYGUARD') e.guardian = true;
-    if (s.type === 'inspector') { this.target = e; this.targetT = 999; this.midIntro = 2.2; this.midBoss = e; sfx('whistle'); sfx('bossRoar'); e.x = this.cam + W - 120; e.st = 'idle'; e.cool = 1.4; }
+    if (MIDS.has(s.type)) { this.target = e; this.targetT = 999; this.midIntro = 2.2; this.midBoss = e; sfx('whistle'); sfx('bossRoar'); e.x = this.cam + W - 120; e.st = 'idle'; e.cool = 1.4; }
     this.enemies.push(e);
   }
 
@@ -317,6 +331,7 @@ export class Game {
     const r = this.room; const zmin = 0, zmax = 100;
     const canAct = h.st === 'idle' || h.st === 'walk' || h.st === 'run';
     if (h.st === 'cine' || h.st === 'dead') return;
+    if (manGun(this, dt, p)) return;
     h.kneeT -= dt;
     if (p.attackP) h.lAt = this.time; if (p.tauntP) { h.hAt = this.time; h.parryAt = this.time; }
     // the ULTIMATE button (or light + heavy together) on a full spirit bar: the OVA super, big damage to everything on screen
@@ -996,7 +1011,7 @@ export class Game {
     if (e.d.elite && meleeHit && e.dizzy <= 0 && (e.st === 'idle' || e.st === 'walk' || e.st === 'guard') && Math.sign(h.x - e.x || 1) === e.face) {
       const breaks = heavy || e.gp <= 1;
       if (breaks && e.st === 'guard' || e.gp <= 1) { this.guardBreak(e); return; }
-      if (!heavy && (e.st === 'guard' || Math.random() < [0.35, 0.55, 0.7][S.diff ?? 1])) {
+      if (!heavy && (e.st === 'guard' || Math.random() < [0.35, 0.55, 0.7][S.diff ?? 1] + (e.type === 'major' ? 0.2 : 0))) {
         e.st = 'guard'; e.t = 0; e.blockT = 0.14; e.gp--; e.hp = Math.max(1, e.hp - 1);
         h.x -= h.face * 16; this.sparks(e.x - e.face * 40, this.fy(e.z) - 150, 6, '#8fd8ff'); this.freeze = 0.03; this.shake = Math.max(this.shake, 3); sfx('clank');
         this.addTag('BLOCKED', 0); return;
@@ -1313,6 +1328,12 @@ export class Game {
       case 'brute': return far ? 'charge' : r < 0.28 ? 'grab' : r < 0.5 ? 'pound' : 'swipe';
       case 'salary': return r < 0.3 + 0.3 * f ? 'frenzy' : 'swipe';
       case 'inspector': return far ? (r < 0.6 ? 'lunge' : 'charge') : r < 0.25 ? 'bite' : r < 0.6 ? 'combo3' : 'smash';
+      // Daigo swings for the floor (the smash sends a shock along it), the Diver drags you in with the anchor,
+      // the Major leads with the shield, the Gatekeeper's club shakes the ground
+      case 'collector': return far ? (r < 0.5 ? 'charge' : 'lunge') : r < 0.2 ? 'bite' : r < 0.5 ? 'combo3' : 'smash';
+      case 'diver': return far ? (r < 0.7 ? 'lunge' : 'charge') : r < 0.35 ? 'bite' : r < 0.75 ? 'smash' : 'swipe';
+      case 'major': return far ? (r < 0.75 ? 'charge' : 'lunge') : r < 0.4 ? 'combo3' : r < 0.7 ? 'smash' : 'swipe';
+      case 'gatekeeper': return far ? (r < 0.5 ? 'charge' : 'lunge') : r < 0.5 ? 'smash' : r < 0.8 ? 'combo3' : 'swipe';
     }
     return 'swipe';
   }
@@ -1324,6 +1345,9 @@ export class Game {
       if (e.st === 'hold') this.release(e, false);
       this.startDying(e); return;
     }
+    // mid-boss turns: the Major calls his men in at half strength, the Gatekeeper's fury wakes at 40%
+    if (e.type === 'major' && !e.phase && e.alive && e.hp < e.max * 0.5) { e.phase = 1; this.addTag('MEN! TO ME!', 0); sfx('whistle'); this.pending.push({ s: { type: 'cop', side: 'R', name: 'TROOPER', gun: true }, t: 0.6 }, { s: { type: 'cop', side: 'L', name: 'TROOPER' }, t: 1.4 }); }
+    if (e.type === 'gatekeeper' && !e.phase && e.alive && e.hp < e.max * 0.4) { e.phase = 1; e.d = { ...e.d, speed: e.d.speed * 1.35, wind: e.d.wind * 0.7, dmg: e.d.dmg + 4 }; this.addTag('THE GATEKEEPER RAGES!', 0); sfx('bossRoar'); this.rflash = 0.3; this.shake = 12; }
     const zone = (x: number) => clamp(x, (this.locked ? this.lockL : this.cam) - 120, (this.locked ? this.lockR : this.cam + W) + 120);
     const wallL = Math.max(this.gapX ? this.gapX + 10 : 0, this.locked ? this.lockL + 20 : 20), wallR = this.locked ? this.lockR - 20 : this.room.width - 20;
     // the flyers have their own brain while they are up and fighting
@@ -1447,7 +1471,7 @@ export class Game {
           e.atkHit = true; if (this.tryParry(e)) break; this.hurtHero(e.pat === 'smash' ? Math.round(d.dmg * 1.4) : d.dmg, e.face, !!(d.heavy || e.pat === 'smash' || e.pat === 'charge' || e.pat === 'pounce' || e.pat === 'lunge'));
         }
         if (e.type === 'brute' && e.pat === 'swipe' && e.t < 0.05) { this.dust(e.x + e.face * 70, e.z, 8); this.shake = Math.max(this.shake, 6); }
-        if (e.pat === 'smash' && e.t < 0.05 && e.t + dt >= 0.05) { this.dust(e.x + e.face * 60, e.z, 6); this.shake = Math.max(this.shake, 5); }
+        if (e.pat === 'smash' && e.t < 0.05 && e.t + dt >= 0.05) { this.dust(e.x + e.face * 60, e.z, 6); this.shake = Math.max(this.shake, 5); if (e.type === 'collector' || e.type === 'gatekeeper') quake(this, e, e.type === 'gatekeeper' ? 13 : 10); }
         const dur = e.pat === 'pounce' ? (e.y <= 0 && e.t > 0.1 ? 0 : 9) : e.pat === 'charge' || e.pat === 'lunge' ? 0.45 : e.pat === 'smash' ? 0.4 : e.pat === 'bite' || e.pat === 'grab' ? 0.4 : 0.28;
         if (e.t > dur) this.endAttack(e);
         break;
@@ -1910,7 +1934,8 @@ export class Game {
     c.strokeStyle = '#ffb030'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, by + 12); c.lineTo(W, by - 12); c.moveTo(0, by + bh + 12); c.lineTo(W, by + bh - 12); c.stroke();
     const nk = clamp((t - 0.3) / 0.15, 0, 1); if (nk > 0) { const sc = 1 + (1 - nk) * 0.6;
       c.save(); c.translate(60, by + bh / 2 + 10); c.scale(sc, sc); c.globalAlpha = nk; c.textAlign = 'left'; c.font = 'italic 700 46px Oswald, sans-serif'; c.lineWidth = 8; c.strokeStyle = '#000'; c.fillStyle = '#ffb030';
-      c.strokeText('THE INSPECTOR', 0, 0); c.fillText('THE INSPECTOR', 0, 0); c.font = '700 15px Oswald, sans-serif'; c.fillStyle = '#ff4a5a'; c.lineWidth = 4; c.strokeText('NO TICKET, NO RIDE', 4, 24); c.fillText('NO TICKET, NO RIDE', 4, 24); c.restore(); }
+      const [nm, ln] = MID_INFO[e.type] ?? MID_INFO.inspector;
+      c.strokeText(nm, 0, 0); c.fillText(nm, 0, 0); c.font = '700 15px Oswald, sans-serif'; c.fillStyle = '#ff4a5a'; c.lineWidth = 4; c.strokeText(ln, 4, 24); c.fillText(ln, 4, 24); c.restore(); }
     c.restore();
   }
   // music for the Conductor's entrance: silence until the card, then the theme slams in
@@ -2240,14 +2265,14 @@ export class Game {
     switch (e.st) {
       case 'enter': case 'walk': { const wa = d.w?.(); if (wa && wa.frames.length >= 4 && !(e.type === 'cop' && a !== A.cop)) { a = wa; i = Math.floor(this.time * 7 + e.slot * 3) % 4; } else i = d.walk[Math.floor(this.time * 6 + e.slot * 3) % d.walk.length]; break; }
       case 'idle': i = e.tauntT > 0 && Math.floor(this.time * 6) % 2 ? d.wind_f : d.idle; break;
-      case 'wind': i = e.type === 'brute' ? (e.pat === 'charge' ? 3 : 2) : e.type === 'knife' ? 0 : e.type === 'inspector' ? 2 : d.idle;
+      case 'wind': i = e.type === 'brute' ? (e.pat === 'charge' ? 3 : 2) : e.type === 'knife' ? 0 : MIDS.has(e.type) ? 2 : d.idle;
         if (e.type === 'brute' && A.bruteX.frames.length >= 8 && (e.pat === 'grab' || e.pat === 'pound')) { a = A.bruteX; i = e.pat === 'grab' ? 6 : 7; }
         if (A.zombA.frames.length >= 8) { if (e.type === 'cop' && e.pat === 'smash' && isCop) { a = A.zombA; i = 5; } if (e.type === 'punk' && e.pat === 'bite') { a = A.zombA; i = 0; } }
         break;
-      case 'hold': i = e.type === 'inspector' ? (Math.floor(e.t * 8) % 2 ? 3 : 2) : d.atk; if (A.zombA.frames.length >= 8 && e.type === 'punk') { a = A.zombA; i = 1; } break;
+      case 'hold': i = MIDS.has(e.type) ? (Math.floor(e.t * 8) % 2 ? 3 : 2) : d.atk; if (A.zombA.frames.length >= 8 && e.type === 'punk') { a = A.zombA; i = 1; } break;
       case 'atk': {
         i = e.type === 'brute' ? (e.pat === 'charge' ? 3 : 0) : d.atk;
-        if (e.type === 'inspector' && e.pat === 'combo3') i = e.t % 0.32 < 0.1 ? 2 : 3;
+        if (MIDS.has(e.type) && e.pat === 'combo3') i = e.t % 0.32 < 0.1 ? 2 : 3;
         const Z = A.zombA.frames.length >= 8 ? A.zombA : null;
         if (e.type === 'brute' && A.bruteX.frames.length >= 8 && (e.pat === 'grab' || e.pat === 'pound')) { a = A.bruteX; i = e.pat === 'grab' ? 6 : (e.t < 0.05 ? 7 : 3); if (e.pat === 'pound' && e.t >= 0.05) { a = e.a; i = 0; } }
         if (Z) {

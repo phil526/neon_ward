@@ -3,6 +3,7 @@
 import type { Game, Enemy } from './game';
 import { sfx } from './audio';
 import { clipWindows } from './train';
+import { Set2, newSet2, updateSets2, drawSets2Back, drawSets2Front, startJackpot, inHole, dropEnemy } from './sets2';
 
 const W = 960, H = 540;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -20,9 +21,10 @@ export interface SetState {
   // station stop (Car 1): 0 moving, 1 stopped; doors 0 shut, 1 open
   stop: 'run' | 'brake' | 'stopped' | 'go' | 'done'; stopK: number; doors: number; stopT: number;
   // roof wind: gust warning / gust time
+  s2: Set2;
   gT: number; gWarn: number; gust: number; bits: { x: number; y: number; vx: number; vy: number; r: number; s: number; c: string }[];
 }
-export const newSets = (): SetState => ({ xT: 6, xWarn: 0, xPass: 0, xHit: false, xBell: 0, xDodge: true, stop: 'run', stopK: 0, doors: 0, stopT: 0, gT: 7, gWarn: 0, gust: 0, bits: [] });
+export const newSets = (): SetState => ({ xT: 6, xWarn: 0, xPass: 0, xHit: false, xBell: 0, xDodge: true, stop: 'run', stopK: 0, doors: 0, stopT: 0, gT: 7, gWarn: 0, gust: 0, bits: [], s2: newSet2() });
 
 const free = (e: Enemy) => e.alive && e.type !== 'boss' && e.st !== 'dying' && e.st !== 'fin' && e.st !== 'held' && !e.away;
 
@@ -40,6 +42,9 @@ export function edgeAir(g: Game, e: Enemy): boolean {
   if (id === 'platform' && e.z < 0) { ringOut(g, e, 'ONTO THE TRACKS!', 600); return true; }
   if (id === 'roof' && (e.z < 0 || e.z > 100)) { ringOut(g, e, 'OFF THE TRAIN!', 600, '#ffb040'); return true; }
   if (id === 'car1' && st.doors > 0.7 && e.z > 84) for (const dx of DOORS) if (Math.abs(e.x - dx) < DOOR_W * 0.5) { ringOut(g, e, 'OUT THE DOOR!', 600, '#b8e0ff'); return true; }
+  if (id === 'r3_express' && e.y < 30 && inHole(g, e.x, e.z)) { dropEnemy(g, e); return true; }
+  // a body thrown into the pachinko machines at the back sets them all off
+  if (id === 'r2_pachinko' && e.z > 100) startJackpot(g, true);
   // a z-throw into a wall that isn't open just stops dead
   if (e.z < 0 || e.z > 100) { e.vz = 0; e.z = clamp(e.z, 0, 100); }
   return false;
@@ -52,6 +57,7 @@ export function updateSets(g: Game, dt: number) {
   if (id === 'car1') updateStop(g, st, dt);
   if (id === 'roof') updateWind(g, st, dt);
   else st.bits.length = 0;
+  updateSets2(g, dt);
   void h;
 }
 
@@ -143,6 +149,7 @@ function updateWind(g: Game, st: SetState, dt: number) {
 // behind the fighters: the platform edge, the station beyond Car 1's windows and its open doors
 export function drawSetsBack(g: Game, c: CanvasRenderingContext2D, cam: number) {
   const st = g.sets, id = g.room.id;
+  drawSets2Back(g, c, cam);
   if (id === 'platform') {
     const y0 = g.fy(EDGE_Z), y1 = g.fy(EDGE_Z - 4), warn = st.xWarn > 0 ? 0.5 + 0.5 * Math.sin(g.time * 18) : 0;
     c.fillStyle = `rgba(${230 + 25 * warn},${190 + 40 * warn},40,${0.75 + 0.25 * warn})`; c.fillRect(0, y0, W, y1 - y0);
@@ -177,6 +184,7 @@ function stationView(c: CanvasRenderingContext2D, cam: number, t: number, k: num
 // in front of the fighters: the express roaring past, the warning glow, the wind's litter
 export function drawSetsFront(g: Game, c: CanvasRenderingContext2D) {
   const st = g.sets, id = g.room.id;
+  drawSets2Front(g, c);
   if (id === 'platform') {
     if (st.xWarn > 0) {
       const k = 1 - st.xWarn / 2.4;

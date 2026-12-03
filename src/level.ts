@@ -1,5 +1,5 @@
 // Stage 1: LAST TRAIN TO KUROZAKI. Rooms run left to right only; every exit is ahead of the player.
-export type EType = 'punk' | 'brute' | 'knife' | 'cop' | 'boss' | 'salary' | 'spitter' | 'inspector' | 'crow' | 'lantern' | 'drone' | 'hostess';
+export type EType = 'punk' | 'brute' | 'knife' | 'cop' | 'boss' | 'salary' | 'spitter' | 'inspector' | 'collector' | 'diver' | 'major' | 'gatekeeper' | 'crow' | 'lantern' | 'drone' | 'hostess';
 export interface Spawn { type: EType; side: 'L' | 'R' | 'T'; z?: number; delay?: number; name?: string; gun?: boolean }
 export interface Wave { at: number; spawns: Spawn[] }
 export interface PropDef { kind: 'crate' | 'boxes' | 'drum'; x: number; z: number; item?: 'rifle' | 'pistol' | 'bento' | 'coffee' }
@@ -203,6 +203,8 @@ export const ROOMS: Room[] = [
       { at: 150, spawns: [{ type: 'punk', side: 'R', name: 'CHINPIRA' }, { type: 'punk', side: 'R', delay: 0.5, name: 'CHINPIRA' }, { type: 'knife', side: 'L', delay: 1.2, name: 'TANTO BOY' }, { type: 'salary', side: 'R', delay: 1.8, name: 'SHOPKEEPER' }, { type: 'salary', side: 'R', delay: 2.1, name: 'SHOPKEEPER' }] },
       { at: 850, spawns: [{ type: 'hostess', side: 'R', delay: 1.8, name: 'LONG-NECK HOSTESS' }, { type: 'brute', side: 'R', name: 'SUMO BOUNCER' }, { type: 'cop', side: 'R', delay: 0.6, name: 'HITMAN', gun: true }, { type: 'punk', side: 'L', delay: 1.2, name: 'CHINPIRA' }, { type: 'spitter', side: 'R', delay: 2.2, name: 'BLOATER' }] },
       { at: 1500, spawns: [{ type: 'hostess', side: 'L', delay: 2.5, name: 'LONG-NECK HOSTESS' }, { type: 'lantern', side: 'R', delay: 1.5, name: 'LANTERN GHOST' }, { type: 'knife', side: 'R', name: 'TANTO BOY' }, { type: 'knife', side: 'L', delay: 0.4, name: 'TANTO BOY' }, { type: 'cop', side: 'R', delay: 1, name: 'HITMAN', gun: true }, { type: 'punk', side: 'R', delay: 1.6, name: 'CHINPIRA' }, { type: 'brute', side: 'L', delay: 2.4, name: 'SUMO BOUNCER' }] },
+      // the stage's mid-boss: the debt collector comes for Ren at the end of the arcade, his runners behind him
+      { at: 1650, spawns: [{ type: 'collector', side: 'R', name: 'DAIGO THE COLLECTOR' }, { type: 'punk', side: 'L', delay: 6, name: 'CHINPIRA' }, { type: 'knife', side: 'R', delay: 11, name: 'TANTO BOY' }, { type: 'punk', side: 'L', delay: 16, name: 'CHINPIRA' }] },
     ],
     props: [{ kind: 'boxes', x: 500, z: 70, item: 'coffee' }, { kind: 'crate', x: 1050, z: 35, item: 'rifle' }, { kind: 'drum', x: 1400, z: 75 }, { kind: 'boxes', x: 1900, z: 50, item: 'bento' }],
     exit: { kind: 'door', label: 'INTO THE PACHINKO HALL' },
@@ -248,6 +250,8 @@ export const ROOMS: Room[] = [
       { at: 200, spawns: [{ type: 'lantern', side: 'L', delay: 1.6, name: 'LANTERN GHOST' }, { type: 'salary', side: 'R', name: 'DROWNED' }, { type: 'salary', side: 'L', delay: 0.3, name: 'DROWNED' }, { type: 'salary', side: 'R', delay: 0.6, name: 'DROWNED' }, { type: 'knife', side: 'R', delay: 1.2, name: 'WISP' }, { type: 'spitter', side: 'R', delay: 2, name: 'BLOATER' }] },
       { at: 900, spawns: [{ type: 'hostess', side: 'R', delay: 1.8, name: 'LONG-NECK HOSTESS' }, { type: 'brute', side: 'R', name: 'GOLEM' }, { type: 'punk', side: 'L', delay: 0.6, name: 'THRALL' }, { type: 'cop', side: 'R', delay: 1.2, name: 'WARDEN', gun: true }, { type: 'knife', side: 'R', delay: 2, name: 'HOLLOW' }] },
       { at: 1550, spawns: [{ type: 'crow', side: 'R', delay: 1.4, name: 'PAPER CROW' }, { type: 'lantern', side: 'L', delay: 2.6, name: 'LANTERN GHOST' }, { type: 'spitter', side: 'R', name: 'BLOATER' }, { type: 'spitter', side: 'L', delay: 1, name: 'BLOATER' }, { type: 'brute', side: 'R', delay: 0.6, name: 'BULWARK' }, { type: 'knife', side: 'L', delay: 1.6, name: 'WISP' }, { type: 'punk', side: 'R', delay: 2.2, name: 'THRALL' }] },
+      // the stage's mid-boss: the drowned diver wades out of the flooded platforms
+      { at: 1650, spawns: [{ type: 'diver', side: 'R', name: 'THE DROWNED DIVER' }, { type: 'salary', side: 'L', delay: 6, name: 'DROWNED' }, { type: 'salary', side: 'R', delay: 10, name: 'DROWNED' }, { type: 'knife', side: 'L', delay: 15, name: 'WISP' }] },
     ],
     props: [{ kind: 'boxes', x: 600, z: 70, item: 'bento' }, { kind: 'crate', x: 1200, z: 40, item: 'rifle' }, { kind: 'drum', x: 1800, z: 70 }],
     exit: { kind: 'door', label: 'THE RIFT CHAMBER' },
@@ -281,6 +285,8 @@ export const ROOMS: Room[] = [
       { at: 200, spawns: [{ type: 'drone', side: 'R', delay: 2.0, name: 'FLESH DRONE' }, { type: 'knife', side: 'R', name: 'MEDIC' }, { type: 'salary', side: 'R', delay: 0.4, name: 'TECHNICIAN' }, { type: 'salary', side: 'L', delay: 0.7, name: 'TECHNICIAN' }, { type: 'cop', side: 'R', delay: 1.3, name: 'TROOPER', gun: true }] },
       { at: 900, spawns: [{ type: 'hostess', side: 'L', delay: 2.0, name: 'LONG-NECK HOSTESS' }, { type: 'spitter', side: 'R', name: 'BLOATER' }, { type: 'brute', side: 'L', delay: 0.6, name: 'HAZMAT HULK' }, { type: 'punk', side: 'R', delay: 1.2, name: 'INFECTED' }, { type: 'knife', side: 'R', delay: 2, name: 'MEDIC' }] },
       { at: 1550, spawns: [{ type: 'drone', side: 'R', delay: 2.0, name: 'FLESH DRONE' }, { type: 'brute', side: 'R', name: 'SPECIMEN' }, { type: 'brute', side: 'L', delay: 1.2, name: 'SPECIMEN' }, { type: 'cop', side: 'R', delay: 0.6, name: 'TROOPER', gun: true }, { type: 'spitter', side: 'R', delay: 2, name: 'BLOATER' }] },
+      // the stage's mid-boss: the Ministry's riot commander holds the last corridor before the lab
+      { at: 1650, spawns: [{ type: 'major', side: 'R', name: 'MAJOR HAGANE' }, { type: 'knife', side: 'L', delay: 8, name: 'MEDIC' }, { type: 'punk', side: 'R', delay: 14, name: 'INFECTED' }] },
     ],
     props: [{ kind: 'boxes', x: 600, z: 70, item: 'bento' }, { kind: 'crate', x: 1200, z: 40, item: 'rifle' }, { kind: 'drum', x: 1750, z: 70 }],
     exit: { kind: 'door', label: 'THE GATE LAB' },
@@ -302,6 +308,8 @@ export const ROOMS: Room[] = [
       { at: 150, spawns: [{ type: 'crow', side: 'R', delay: 1.6, name: 'PAPER CROW' }, { type: 'punk', side: 'R', name: 'PILGRIM' }, { type: 'punk', side: 'L', delay: 0.4, name: 'PILGRIM' }, { type: 'knife', side: 'R', delay: 1, name: 'FOX MAIDEN' }, { type: 'salary', side: 'R', delay: 1.6, name: 'WORSHIPPER' }, { type: 'salary', side: 'R', delay: 1.9, name: 'WORSHIPPER' }] },
       { at: 850, spawns: [{ type: 'lantern', side: 'L', delay: 1.8, name: 'LANTERN GHOST' }, { type: 'crow', side: 'R', delay: 2.6, name: 'PAPER CROW' }, { type: 'brute', side: 'R', name: 'STONE GUARDIAN' }, { type: 'knife', side: 'L', delay: 0.6, name: 'FOX MAIDEN' }, { type: 'spitter', side: 'R', delay: 1.4, name: 'BLOATER' }, { type: 'cop', side: 'R', delay: 2, name: 'TROOPER', gun: true }] },
       { at: 1500, spawns: [{ type: 'lantern', side: 'R', delay: 2.2, name: 'LANTERN GHOST' }, { type: 'knife', side: 'R', name: 'FOX MAIDEN' }, { type: 'knife', side: 'L', delay: 0.3, name: 'FOX MAIDEN' }, { type: 'knife', side: 'R', delay: 0.8, name: 'FOX MAIDEN' }, { type: 'brute', side: 'R', delay: 1.6, name: 'STONE GUARDIAN' }, { type: 'punk', side: 'L', delay: 2.2, name: 'PILGRIM' }] },
+      // the stage's mid-boss: the Gatekeeper bars the top of the path
+      { at: 1650, spawns: [{ type: 'gatekeeper', side: 'R', name: 'THE GATEKEEPER' }, { type: 'knife', side: 'L', delay: 7, name: 'FOX MAIDEN' }, { type: 'punk', side: 'R', delay: 13, name: 'PILGRIM' }, { type: 'knife', side: 'L', delay: 18, name: 'FOX MAIDEN' }] },
     ],
     props: [{ kind: 'boxes', x: 500, z: 70, item: 'coffee' }, { kind: 'crate', x: 1050, z: 35, item: 'rifle' }, { kind: 'drum', x: 1450, z: 75 }, { kind: 'boxes', x: 1900, z: 50, item: 'bento' }],
     exit: { kind: 'stairs', label: 'UP TO THE SHRINE HALL' },
