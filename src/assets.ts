@@ -40,6 +40,11 @@ import kyoFinP from '../assets/sprites/kyo_fin.png'; import kyoFinJ from '../ass
 import kyoGunP from '../assets/sprites/kyo_gun.png'; import kyoGunJ from '../assets/sprites/kyo_gun.json';
 import kyoHgP from '../assets/sprites/kyo_hg.png'; import kyoHgJ from '../assets/sprites/kyo_hg.json';
 import crP from '../assets/sprites/cond_react.png'; import crJ from '../assets/sprites/cond_react.json';
+import crowP from '../assets/sprites/crow.png'; import crowJ from '../assets/sprites/crow.json';
+import lghP from '../assets/sprites/lghost.png'; import lghJ from '../assets/sprites/lghost.json';
+import droneP from '../assets/sprites/drone.png'; import droneJ from '../assets/sprites/drone.json';
+import hostP from '../assets/sprites/hostess.png'; import hostJ from '../assets/sprites/hostess.json';
+import neckP from '../assets/sprites/hostessNeck.png'; import neckJ from '../assets/sprites/hostessNeck.json';
 import cxP from '../assets/sprites/condXform.png'; import cxJ from '../assets/sprites/condXform.json';
 import cdP from '../assets/sprites/condDeath.png'; import cdJ from '../assets/sprites/condDeath.json';
 import caP from '../assets/sprites/cond_atk.png'; import caJ from '../assets/sprites/cond_atk.json';
@@ -98,7 +103,7 @@ export const A = {
   copW: atlas(copWP, copWJ, false),
   knifeW: atlas(knifeWP, knifeWJ, false),
   bruteW: atlas(bruteWP, bruteWJ, false),
-  inspector: atlas(inspP, inspJ, false), condWalk: atlas(cwP, cwJ, false), condAtk: atlas(caP, caJ, false), condReact: atlas(crP, crJ, false), condXform: atlas(cxP, cxJ, false), condDeath: atlas(cdP, cdJ, false), salary: atlas(salaryP, salaryJ, false), salaryW: atlas(salaryWP, salaryWJ, false), spitter: atlas(spitterP, spitterJ, false), spitterW: atlas(spitterWP, spitterWJ, false),
+  inspector: atlas(inspP, inspJ, false), condWalk: atlas(cwP, cwJ, false), condAtk: atlas(caP, caJ, false), condReact: atlas(crP, crJ, false), condXform: atlas(cxP, cxJ, false), crow: atlas(crowP, crowJ, false), lantern: atlas(lghP, lghJ, false), drone: atlas(droneP, droneJ, false), hostess: atlas(hostP, hostJ, false), hostessNeck: atlas(neckP, neckJ, false), condDeath: atlas(cdP, cdJ, false), salary: atlas(salaryP, salaryJ, false), salaryW: atlas(salaryWP, salaryWJ, false), spitter: atlas(spitterP, spitterJ, false), spitterW: atlas(spitterWP, spitterWJ, false),
   kyoWalk: atlas(kyoWalkP, kyoWalkJ, true),
   kyoIdle: atlas(kyoIdleP, kyoIdleJ, true),
   kyoRun: atlas(kyoRunP, kyoRunJ, true),

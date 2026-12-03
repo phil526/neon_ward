@@ -21,6 +21,7 @@ const hex = (c: Rgb) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join
 const bossSheet = (): Atlas => { const k = ({ matron: 'matron', baron: 'baron', abbot: 'abbot', kagami: 'kagami', fox: 'fox' } as Record<string, string>)[bossSkin]; const a = k ? (A as unknown as Record<string, Atlas>)[k] : null; return a && a.frames.length >= 8 ? a : A.boss.frames.length ? A.boss : A.brute; };
 import { Pad } from './input';
 import { sfx, voice } from './audio';
+import { FLY, HOVER, flyAI, flyFall, updateShots, drawShots, neckAtk, wantsNeck, type Shot } from './foes';
 const hv = () => (HERO.id === 'kyoko' ? 'kyo' : 'ren');
 const NEWBOSS = new Set(['baron', 'abbot', 'kagami', 'fox']);
 const thRate = (e: { type: string }) => (e.type === 'spitter' || e.type === 'salary' ? 0.74 : e.type === 'brute' ? 0.82 : 0.95);
@@ -134,6 +135,10 @@ const ED: Record<EType, EDef> = {
   // bloated commuters that hang back and spit burning bile in an arc
   // mid-boss of Car 2: a possessed ticket inspector with a giant brass ticket punch
   inspector: { a: () => (A.inspector.frames.length ? A.inspector : A.brute), hp: 620, speed: 118, reach: 118, dmg: 15, wind: 0.42, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 3000, heavy: true, elite: true },
+  crow: { a: () => A.crow, hp: 60, speed: 230, reach: 60, dmg: 10, wind: 0.5, armor: 0, sc: 1, idle: 0, walk: [0, 1], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 5, score: 300 },
+  lantern: { a: () => A.lantern, hp: 72, speed: 150, reach: 60, dmg: 12, wind: 0.6, armor: 0, sc: 1, idle: 0, walk: [0, 1], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 5, score: 300 },
+  drone: { a: () => A.drone, hp: 80, speed: 200, reach: 60, dmg: 6, wind: 0.45, armor: 0, sc: 1, idle: 0, walk: [0, 1], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 5, score: 350 },
+  hostess: { a: () => A.hostess, hp: 110, speed: 125, reach: 86, dmg: 11, wind: 0.42, armor: 0, sc: 1, idle: 0, walk: [1, 2], atk: 7, wind_f: 3, hurt: 4, air: 5, wall: 5, down: 6, die: 6, score: 350 },
   spitter: { finish: true, a: () => (A.spitter.frames.length ? A.spitter : A.cop), hp: 95, speed: 70, reach: 70, dmg: 9, wind: 0.4, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 250, w: () => A.spitterW },
   boss: { a: bossSheet, hp: 900, speed: 110, reach: 190, dmg: 16, wind: 0.55, armor: 99, sc: 1, idle: 0, walk: [0, 1], atk: 2, wind_f: 0, hurt: 6, air: 4, wall: 6, down: 6, die: 7, score: 5000, heavy: true },
 };
@@ -183,7 +188,7 @@ export class Hero {
 // the Conductor's entrance, in seconds: lights die and he walks in, four stills, the ticket, the split-screen card
 const CI_LEN = 10.8, CI_STILLS = 2.4, CI_TICKET = 5.6, CI_CARD = 7.6;
 export class Game {
-  room!: Room; ri = 0; hero = new Hero(); enemies: Enemy[] = []; props: Prop[] = []; items: Item[] = []; parts: P[] = []; lights: Light[] = []; bolts: { x: number; z: number; y: number; dir: number; t: number; hit: Set<Enemy>; kyo?: boolean }[] = []; globs: { x: number; z: number; y: number; vx: number; vy: number; vz: number; t: number }[] = []; acid: { x: number; z: number; t: number; tick: number }[] = [];
+  room!: Room; ri = 0; hero = new Hero(); enemies: Enemy[] = []; props: Prop[] = []; items: Item[] = []; parts: P[] = []; lights: Light[] = []; bolts: { x: number; z: number; y: number; dir: number; t: number; hit: Set<Enemy>; kyo?: boolean }[] = []; globs: { x: number; z: number; y: number; vx: number; vy: number; vz: number; t: number }[] = []; shots: Shot[] = []; acid: { x: number; z: number; t: number; tick: number }[] = [];
   cam = 0; lockL = 0; lockR = 0; locked = false; wave = 0; pending: { s: Spawn; t: number }[] = []; time = 0; clock = 0;
   score = 0; combo = 0; comboT = 0; comboBest = 0; tags: Tag[] = []; freeze = 0; shake = 0; shakeX = 0; shakeY = 0;
   goT = 0; fade = 0; fadeDir = 0; nextRoom = -1; banner = ''; bannerT = 0; target: Enemy | null = null; targetT = 0;
@@ -198,7 +203,7 @@ export class Game {
   gapX = 0; uncT = 0; carBack = 0; edgeCd = 0; darkT = 0; darkCd = 0; drag: { t: number; e: Enemy } | null = null; dragFade = 0; onRoof = false; rival: { t: number; life: number } | null = null; rivalCd = 0;
   // OVA impact panels: on a big hit the background drops out for a flat colour burst with coloured speed lines
   panel: { t: number; life: number; x: number; y: number; c1: string; c2: string; seed: number } | null = null; panelCd = 0;
-  sets: SetState = newSets(); slow = 0; lightsT = 0; wflash = 0; camKick = 0; impact = 0; midIntro = 0; midBoss: Enemy | null = null; sup: Sup | null = null; supFx = 0; pin = 0; pinT = 0; parries = 0;
+  sets: SetState = newSets(); slow = 0; lightsT = 0; flyHint = false; wflash = 0; camKick = 0; impact = 0; midIntro = 0; midBoss: Enemy | null = null; sup: Sup | null = null; supFx = 0; pin = 0; pinT = 0; parries = 0;
   lc = document.createElement('canvas'); lx: CanvasRenderingContext2D; tc = document.createElement('canvas'); tx: CanvasRenderingContext2D;
   constructor() {
     this.lc.width = W; this.lc.height = H; this.lx = this.lc.getContext('2d')!;
@@ -207,7 +212,7 @@ export class Game {
 
   // ---------- rooms ----------
   load(i: number) {
-    this.ri = i; this.room = ROOMS[i]; bossSkin = (this.room.boss as BossSkin) || (heroOf(this.room) === 'kyo' ? 'matron' : 'conductor'); this.enemies = []; this.items = []; this.parts = []; this.lights = []; this.bolts = []; this.globs = []; this.acid = []; this.pending = [];
+    this.ri = i; this.room = ROOMS[i]; bossSkin = (this.room.boss as BossSkin) || (heroOf(this.room) === 'kyo' ? 'matron' : 'conductor'); this.enemies = []; this.items = []; this.parts = []; this.lights = []; this.bolts = []; this.globs = []; this.shots = []; this.acid = []; this.pending = [];
     this.props = this.room.props.map((p) => ({ ...p, hp: p.kind === 'drum' ? 20 : p.kind === 'crate' ? 24 : 14, gone: false, shake: 0 }));
     this.sets = newSets(); this.wave = 0; this.locked = false; this.cam = 0; this.goT = 0; this.waves = []; this.fires = []; this.lurch = 0;
     this.gapX = 0; this.uncT = 0; this.carBack = 0; this.darkT = 0; this.darkCd = 0; this.drag = null; this.dragFade = 0; this.onRoof = false; this.rival = null; this.rivalCd = 0;
@@ -253,7 +258,7 @@ export class Game {
     updateSets(this, dt);
     for (const e of this.enemies) this.updateEnemy(e, dt);
     this.enemies = this.enemies.filter((e) => !e.gone);
-    this.updateItems(dt); this.updateBolts(dt); this.updateGlobs(dt); this.updateParts(dt); this.updateBossFx(dt); this.updateWeather(dt);
+    this.updateItems(dt); this.updateBolts(dt); this.updateGlobs(dt); updateShots(this, dt); this.updateParts(dt); this.updateBossFx(dt); this.updateWeather(dt);
     if (this.room.roof) this.updateBeams(dt);
     this.comboT -= dt; if (this.comboT <= 0 && this.combo) { this.combo = 0; }
     for (const t of this.tags) t.t -= dt; this.tags = this.tags.filter((t) => t.t > 0);
@@ -299,6 +304,7 @@ export class Game {
         if (bossSkin === 'conductor' && this.room.id === 'cab' && IMG['cs_cond_1']?.naturalWidth) { this.bossIntro = this.bossIntroLen = CI_LEN; e.st = 'walk'; this.bannerT = 0; }
         else { this.bossIntro = this.bossIntroLen = 2.6; sfx('bossRoar'); if (NEWBOSS.has(bossSkin)) voice(bossSkin, 'taunt'); } } }
     doorSpawn(this, e);
+    if (FLY.has(s.type)) { e.y = (HOVER[s.type] ?? 240) - 30; e.st = 'walk'; e.cool = rnd(1.2, 2.2); if (!this.flyHint) { this.flyHint = true; this.addTag('FLYERS: JUMP ATTACK OR UPPERCUT TO KNOCK THEM DOWN', 0); } }
     if (s.name === 'BODYGUARD') e.guardian = true;
     if (s.type === 'inspector') { this.target = e; this.targetT = 999; this.midIntro = 2.2; this.midBoss = e; sfx('whistle'); sfx('bossRoar'); e.x = this.cam + W - 120; e.st = 'idle'; e.cool = 1.4; }
     this.enemies.push(e);
@@ -685,7 +691,7 @@ export class Game {
   toRoof(e: Enemy) {
     const h = this.hero;
     this.room = CAB_ROOF; this.onRoof = true; this.gapX = 0; this.uncT = 0; this.darkT = 0; this.rival = null; this.rivalCd = 4;
-    this.enemies = [e]; this.props = []; this.items = []; this.parts = []; this.lights = []; this.bolts = []; this.globs = []; this.acid = []; this.pending = []; this.waves = []; this.fires = [];
+    this.enemies = [e]; this.props = []; this.items = []; this.parts = []; this.lights = []; this.bolts = []; this.globs = []; this.shots = []; this.acid = []; this.pending = []; this.waves = []; this.fires = [];
     this.locked = true; this.lockL = 0; this.lockR = this.room.width; this.cam = 0; this.wave = this.room.waves.length; this.beamT = 7; this.beamX = -1;
     this.tfx.cans = newCans(this.room);
     h.x = 300; h.z = 50; h.y = 0; h.vx = 0; h.vy = 0; h.face = 1; if (!this.god) h.hp = Math.max(1, h.hp - 10); this.setH('cine');
@@ -980,7 +986,8 @@ export class Game {
   }
   hitEnemy(e: Enemy, dmg: number, kb: number, lift: number, heavy: boolean, by: string) {
     const h = this.hero;
-    const airborne = e.st === 'air' || e.st === 'wall';
+    const airborne = e.st === 'air' || e.st === 'wall' || FLY.has(e.type) && e.y > 20;
+    if (FLY.has(e.type) && e.y > 60 && e.st !== 'air') { this.addTag('KNOCKED OUT OF THE SKY', 150); this.shake = Math.max(this.shake, 6); }
     if (e.st === 'dying' || e.st === 'fin' || e.away || e.st === 'dragc') return;
     if (e.st === 'xform') { this.sparks(e.x, this.fy(e.z) - 150, 4, '#c060ff'); sfx('clank'); this.addTag('NO EFFECT', 0); return; }
     if (e.type !== 'boss') voice('th', 'hurt', heavy ? 0.45 : 0.22, thRate(e));
@@ -1319,6 +1326,8 @@ export class Game {
     }
     const zone = (x: number) => clamp(x, (this.locked ? this.lockL : this.cam) - 120, (this.locked ? this.lockR : this.cam + W) + 120);
     const wallL = Math.max(this.gapX ? this.gapX + 10 : 0, this.locked ? this.lockL + 20 : 20), wallR = this.locked ? this.lockR - 20 : this.room.width - 20;
+    // the flyers have their own brain while they are up and fighting
+    if (FLY.has(e.type) && (e.st === 'idle' || e.st === 'walk' || e.st === 'aim' || e.st === 'atk' || e.st === 'wind' || e.st === 'enter')) { flyAI(this, e, dt); e.x = zone(e.x); e.z = clamp(e.z, 0, 100); return; }
     switch (e.st) {
       case 'enter': { e.face = dx > 0 ? 1 : -1; e.x += e.face * d.speed * 1.2 * dt; e.z += Math.sign(e.slot * 40 + 50 - e.z) * 40 * dt; if (e.x > wallL + 30 && e.x < wallR - 30) { e.st = 'idle'; e.t = 0; } break; }
       case 'idle': case 'walk': {
@@ -1359,6 +1368,7 @@ export class Game {
         if (e.cool <= 0 && may && h.st !== 'dead') {
           if (e.type === 'spitter' && Math.abs(dz) < 30 && Math.abs(dx) > 150 && Math.abs(dx) < 560) { e.st = 'aim'; e.t = 0; e.cool = rnd(1.8, 2.8) * (1 - 0.3 * this.fero); sfx('growl'); }
           else if (e.gun && e.ammo > 0 && Math.abs(dz) < 22 && Math.abs(dx) > 110 && Math.abs(dx) < 600) { e.st = 'aim'; e.t = 0; e.cool = rnd(0.9, 1.5) * (1 - 0.3 * this.fero); }
+          else if (wantsNeck(this, e)) { e.pat = 'neck'; e.st = 'wind'; e.t = 0; e.atkHit = false; sfx('growl'); }
           else if (inRange) { e.pat = this.pickPattern(e, dx); e.st = 'wind'; e.t = 0; e.atkHit = false; e.swipe = 0; e.mode = 0; if (Math.random() < 0.6) sfx('growl'); if (e.temper === 'circle') e.circleT = Math.min(e.circleT, 0); }
           else if (e.type === 'knife' && Math.abs(dx) < 300 && Math.abs(dz) < 16) { e.pat = this.pickPattern(e, dx); e.st = 'wind'; e.t = 0; e.atkHit = false; e.mode = 1; }
           else if ((e.type === 'brute' || e.type === 'cop' || e.temper === 'rush') && e.type !== 'spitter' && Math.abs(dx) < 360 && Math.abs(dx) > 120 && Math.abs(dz) < 14 && Math.random() < 0.015 + 0.025 * this.fero) { e.pat = 'charge'; e.st = 'wind'; e.t = 0; e.mode = 1; e.atkHit = false; }
@@ -1386,7 +1396,7 @@ export class Game {
       }
       case 'wind': {
         e.face = dx > 0 ? 1 : -1;
-        const pw: Record<string, number> = { combo3: 0.8, swipe: 1, frenzy: 0.8, bite: 1.25, lunge: 1, pounce: 0.9, smash: 1.4, charge: 1.3, grab: 0.9, pound: 1.3 };
+        const pw: Record<string, number> = { neck: 1.5, combo3: 0.8, swipe: 1, frenzy: 0.8, bite: 1.25, lunge: 1, pounce: 0.9, smash: 1.4, charge: 1.3, grab: 0.9, pound: 1.3 };
         const wt = d.wind * (pw[e.pat] || 1) * (1 - 0.35 * this.fero);
         if (e.t > wt) {
           e.st = 'atk'; e.t = 0; e.atkHit = false; sfx(e.type === 'brute' || e.pat === 'smash' ? 'swingH' : 'swing');
@@ -1398,6 +1408,7 @@ export class Game {
         break;
       }
       case 'atk': {
+        if (e.pat === 'neck') { neckAtk(this, e); break; }
         e.x += e.vx * dt; e.vx *= Math.pow(0.02, dt);
         if (e.pat === 'pounce') { e.vy += GRAV * dt; e.y = Math.max(0, e.y - e.vy * dt); e.vx *= 1 / Math.pow(0.02, dt); }
         const reach = d.reach * (e.pat === 'lunge' || e.pat === 'charge' ? 0.9 : 1);
@@ -1498,6 +1509,7 @@ export class Game {
         if (e.t > 0.8) { if (e.hp <= 0) this.startDying(e); else { e.st = 'idle'; e.t = 0; e.cool = 0.6; e.otg = 0; e.scooped = false; } } break; }
       case 'held': { if (this.hero.hold !== e && this.hero.pile !== e) { e.st = 'hurt'; e.t = 0; e.vx = 0; } break; }
       case 'dying': {
+        if (FLY.has(e.type)) flyFall(e, dt);
         if (e.type === 'boss' && bossSkin === 'conductor' && A.condDeath.frames.length >= 8) { this.condDeath(e, dt); break; }
         if (e.t > 0.5) { this.ash(e); e.gone = true; } break; }
       case 'leap': case 'land': case 'summon': case 'scream': case 'lever': case 'tired': case 'dgrab': case 'stuck': case 'xleap': case 'xwait': case 'xdive': case 'dragc': case 'xform': this.bossAI(e, dt); break;
@@ -1802,6 +1814,7 @@ export class Game {
       const g = c.createRadialGradient(x, y - 10, 2, x, y - 10, rr * 1.3); const fc = BOSS_INFO[bossSkin].fire; g.addColorStop(0, rgba(fc[0], 0.9)); g.addColorStop(0.5, rgba(fc[1], 0.6)); g.addColorStop(1, rgba(fc[2], 0)); c.fillStyle = g;
       c.beginPath(); c.ellipse(x, y - 10, rr * 1.3, 24 + 6 * Math.sin(this.time * 17 + f.x), 0, 0, 7); c.fill();
       for (let i = 0; i < 4; i++) { const fx = x + (i - 1.5) * rr * 0.5, fh = 40 + 22 * Math.sin(this.time * 13 + i * 2 + f.x); c.fillStyle = rgba(fc[1], 0.5); c.beginPath(); c.moveTo(fx - 12, y); c.quadraticCurveTo(fx, y - fh * 1.4, fx + 12, y); c.fill(); } c.restore(); }
+    drawShots(this, c, cam);
     // spitter bile: glowing green globs in flight
     for (const g of this.globs) { const x = g.x - cam, y = this.fy(g.z) - g.y; c.save(); c.globalCompositeOperation = 'lighter'; const gg = c.createRadialGradient(x, y, 0, x, y, 32); gg.addColorStop(0, 'rgba(220,255,120,0.95)'); gg.addColorStop(0.4, 'rgba(120,220,40,0.7)'); gg.addColorStop(1, 'rgba(60,140,0,0)'); c.fillStyle = gg; c.fillRect(x - 32, y - 32, 64, 64); c.restore();
       c.save(); c.fillStyle = '#5a9a10'; c.beginPath(); c.ellipse(x, y, 11, 9, Math.atan2(g.vy, g.vx), 0, 7); c.fill(); c.restore(); }
@@ -2255,6 +2268,16 @@ export class Game {
       case 'dying': i = d.die; break;
       case 'leap': i = 4; break; case 'land': i = 5; break; case 'summon': i = 3; break;
     }
+    // the flyers: wings beat (or rotors hum) while they hover, wind up, fire; the hostess's neck bite
+    if (FLY.has(e.type)) {
+      const flap = Math.floor(this.time * (e.type === 'crow' ? 9 : 4) + e.slot * 3) % 2;
+      if (e.st === 'walk' || e.st === 'idle' || e.st === 'enter' || e.st === 'getup') i = flap;
+      else if (e.st === 'aim') i = e.mode > 0 ? 3 : 2;
+      else if (e.st === 'atk') i = 7;
+      if (e.type === 'drone' && e.st === 'walk') rot = Math.sin(this.time * 3 + e.slot) * 0.06;
+    }
+    if (e.type === 'hostess' && e.st === 'wind') i = e.pat === 'neck' ? d.wind_f : d.idle;
+    if (e.type === 'hostess' && e.st === 'atk' && e.pat === 'neck' && A.hostessNeck.frames.length >= 2) { a = A.hostessNeck; i = e.t < 0.06 || e.t > 0.5 ? 0 : 1; }
     // elite brute: guard, dizzy and a spread of hurt poses (new sheet)
     const bx = A.bruteX; if (e.type === 'brute' && bx.frames.length >= 8) {
       if (e.st === 'guard') { a = bx; i = e.blockT > 0 ? 1 : 0; }
