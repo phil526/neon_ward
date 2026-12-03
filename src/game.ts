@@ -26,6 +26,7 @@ const NEWBOSS = new Set(['baron', 'abbot', 'kagami', 'fox']);
 const thRate = (e: { type: string }) => (e.type === 'spitter' || e.type === 'salary' ? 0.74 : e.type === 'brute' ? 0.82 : 0.95);
 import { S } from './settings';
 import { HERO } from './hero';
+import { SetState, newSets, updateSets, edgeAir, doorSpawn, drawSetsBack, drawSetsFront, drawBeamWarning } from './sets';
 import { TrainFx, drawWindows, windowLight, updateTrain, newCans, drawCans, drawStraps, sway } from './train';
 
 export const W = 960, H = 540;
@@ -42,7 +43,7 @@ const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 type Key = [() => Atlas, number, number];
 interface Move { anim: Key[]; fb: [() => Atlas, number]; start: number; act: number; rec: number; dmg: number; kb: number; lift: number; reach: number; lunge: number; heavy?: boolean; aoe?: number; spirit?: number; name: string; up?: number; bounce?: boolean; arc?: 'mid' | 'up' | 'down' | 'low' | 'thrust' | 'ring'; leg?: boolean; crumple?: boolean }
 export const MUZ_GUN: { rifle: [number, number]; pistol: [number, number] } = { rifle: [88, -173], pistol: [77, -178] };
-const RL = () => A.renLight, RH = () => A.renHeavy, RA = () => A.renAtk, RX = () => A.renMix, RF = () => A.renFin;
+const RL = () => A.renLight, RH = () => A.renHeavy, P4 = () => A.renH4a, K4 = () => A.renH4b, RA = () => A.renAtk, RX = () => A.renMix, RF = () => A.renFin;
 const M: Record<string, Move> = {
   // light string: jab, jab, cross, hook, knee, roundhouse (6 hits)
   jab: { anim: [[RL, 0, 0.035], [RL, 1, 0.13], [RL, 0, 9]], fb: [RA, 0], start: 0.035, act: 0.05, rec: 0.08, dmg: 5, kb: 25, lift: 0, reach: 92, lunge: 50, arc: 'thrust', name: 'jab' },
@@ -55,12 +56,12 @@ const M: Record<string, Move> = {
   knee: { anim: [[RL, 5, 0.04], [RL, 6, 0.18], [RL, 5, 9]], fb: [RA, 6], start: 0.05, act: 0.07, rec: 0.1, dmg: 8, kb: 30, lift: 200, reach: 80, lunge: 80, arc: 'up', name: 'knee', leg: true },
   round: { anim: [[RL, 6, 0.06], [RL, 7, 0.24], [RL, 6, 9]], fb: [RA, 4], start: 0.07, act: 0.08, rec: 0.2, dmg: 13, kb: 640, lift: 320, reach: 124, lunge: 110, heavy: true, arc: 'mid', name: 'round', leg: true },
   // heavy enders: which one comes out depends on how far into the string you are
-  hstraight: { anim: [[RH, 0, 0.14], [RH, 1, 0.34], [RH, 0, 9]], fb: [RA, 1], start: 0.14, act: 0.08, rec: 0.2, dmg: 15, kb: 720, lift: 140, reach: 112, lunge: 150, heavy: true, arc: 'thrust', name: 'hstraight' },
+  hstraight: { anim: [[P4, 0, 0.08], [P4, 1, 0.14], [P4, 2, 0.32], [P4, 3, 9]], fb: [RA, 1], start: 0.14, act: 0.08, rec: 0.2, dmg: 15, kb: 720, lift: 140, reach: 112, lunge: 150, heavy: true, arc: 'thrust', name: 'hstraight' },
   // the long light string finished with forward + heavy: a rising, burning uppercut that carries the fighter up with it
-  dragon: { anim: [[RH, 2, 0.06], [RH, 3, 9]], fb: [RA, 3], start: 0.06, act: 0.2, rec: 0.34, dmg: 17, kb: 70, lift: 1150, reach: 104, lunge: 180, heavy: true, arc: 'up', name: 'dragon', up: 330 },
-  upper: { anim: [[RH, 2, 0.07], [RH, 3, 0.3], [RH, 2, 9]], fb: [RA, 3], start: 0.07, act: 0.09, rec: 0.2, dmg: 12, kb: 40, lift: 820, reach: 90, lunge: 70, heavy: true, arc: 'up', name: 'upper', up: 230 },
-  hspin: { anim: [[RH, 4, 0.08], [RH, 4, 0.3], [RL, 6, 9]], fb: [RA, 4], start: 0.08, act: 0.09, rec: 0.2, dmg: 15, kb: 780, lift: 260, reach: 128, lunge: 120, heavy: true, arc: 'mid', name: 'hspin', leg: true },
-  haxe: { anim: [[RH, 5, 0.13], [RH, 6, 0.36], [RH, 6, 9]], fb: [RA, 4], start: 0.13, act: 0.08, rec: 0.22, dmg: 15, kb: 60, lift: 0, reach: 110, lunge: 70, heavy: true, arc: 'down', name: 'haxe', leg: true, up: 260, bounce: true },
+  dragon: { anim: [[P4, 4, 0.03], [P4, 5, 0.06], [P4, 6, 0.4], [P4, 7, 9]], fb: [RA, 3], start: 0.06, act: 0.2, rec: 0.34, dmg: 17, kb: 70, lift: 1150, reach: 104, lunge: 180, heavy: true, arc: 'up', name: 'dragon', up: 330 },
+  upper: { anim: [[P4, 4, 0.035], [P4, 5, 0.07], [P4, 6, 0.26], [P4, 7, 9]], fb: [RA, 3], start: 0.07, act: 0.09, rec: 0.2, dmg: 12, kb: 40, lift: 820, reach: 90, lunge: 70, heavy: true, arc: 'up', name: 'upper', up: 230 },
+  hspin: { anim: [[K4, 0, 0.04], [K4, 1, 0.08], [K4, 2, 0.3], [K4, 3, 9]], fb: [RA, 4], start: 0.08, act: 0.09, rec: 0.2, dmg: 15, kb: 780, lift: 260, reach: 128, lunge: 120, heavy: true, arc: 'mid', name: 'hspin', leg: true },
+  haxe: { anim: [[K4, 4, 0.065], [K4, 5, 0.13], [K4, 6, 0.17], [K4, 7, 9]], fb: [RA, 4], start: 0.13, act: 0.08, rec: 0.22, dmg: 15, kb: 60, lift: 0, reach: 110, lunge: 70, heavy: true, arc: 'down', name: 'haxe', leg: true, up: 260, bounce: true },
   // in the air
   fly: { anim: [[RA, 5, 9]], fb: [RA, 5], start: 0.02, act: 0.3, rec: 0.05, dmg: 12, kb: 460, lift: 260, reach: 110, lunge: 0, heavy: true, arc: 'thrust', name: 'fly', leg: true },
   dive: { anim: [[RH, 7, 9]], fb: [RA, 5], start: 0.04, act: 0.4, rec: 0.05, dmg: 15, kb: 120, lift: 0, reach: 104, lunge: 0, heavy: true, arc: 'down', name: 'dive', leg: true, bounce: true },
@@ -79,7 +80,7 @@ const M: Record<string, Move> = {
   whirl: { anim: [[RH, 4, 0.12], [RL, 7, 0.26], [RH, 4, 0.4], [RL, 6, 9]], fb: [RA, 4], start: 0.08, act: 0.26, rec: 0.22, dmg: 14, kb: 720, lift: 360, reach: 150, lunge: 40, heavy: true, name: 'whirl', leg: true, aoe: 150, arc: 'ring' },
   // ground hits on a downed enemy (stomp keeps them down, scoop re-launches them once)
   stomp: { anim: [[RL, 6, 0.08], [RF, 5, 9]], fb: [RA, 7], start: 0.08, act: 0.06, rec: 0.12, dmg: 8, kb: 0, lift: 0, reach: 96, lunge: 60, name: 'stomp', leg: true, arc: 'down' },
-  scoop: { anim: [[RH, 2, 0.07], [RH, 3, 9]], fb: [RA, 3], start: 0.07, act: 0.08, rec: 0.2, dmg: 6, kb: 40, lift: 760, reach: 104, lunge: 40, heavy: true, name: 'scoop', arc: 'up', up: 230 },
+  scoop: { anim: [[P4, 4, 0.035], [P4, 5, 0.07], [P4, 6, 0.26], [P4, 7, 9]], fb: [RA, 3], start: 0.07, act: 0.08, rec: 0.2, dmg: 6, kb: 40, lift: 760, reach: 104, lunge: 40, heavy: true, name: 'scoop', arc: 'up', up: 230 },
   // parry counter: a palm to the chest that comes out the instant the parry lands
   counter: { anim: [[RH, 0, 0.04], [RH, 1, 9]], fb: [RA, 1], start: 0.05, act: 0.08, rec: 0.16, dmg: 18, kb: 560, lift: 220, reach: 136, lunge: 260, heavy: true, name: 'counter', arc: 'thrust' },
   // grabs: knee to the gut while holding, then the throw
@@ -131,11 +132,13 @@ const ED: Record<EType, EDef> = {
   // possessed office workers: fast, flimsy, come in packs, swing their briefcases
   salary: { a: () => (A.salary.frames.length ? A.salary : A.punk), hp: 45, speed: 175, reach: 78, dmg: 7, wind: 0.3, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 80, w: () => A.salaryW },
   // bloated commuters that hang back and spit burning bile in an arc
+  // mid-boss of Car 2: a possessed ticket inspector with a giant brass ticket punch
+  inspector: { a: () => (A.inspector.frames.length ? A.inspector : A.brute), hp: 620, speed: 118, reach: 118, dmg: 15, wind: 0.42, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 3000, heavy: true, elite: true },
   spitter: { finish: true, a: () => (A.spitter.frames.length ? A.spitter : A.cop), hp: 95, speed: 70, reach: 70, dmg: 9, wind: 0.4, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 250, w: () => A.spitterW },
   boss: { a: bossSheet, hp: 900, speed: 110, reach: 190, dmg: 16, wind: 0.55, armor: 99, sc: 1, idle: 0, walk: [0, 1], atk: 2, wind_f: 0, hurt: 6, air: 4, wall: 6, down: 6, die: 7, score: 5000, heavy: true },
 };
 
-export type EState = 'enter' | 'idle' | 'walk' | 'wind' | 'atk' | 'hurt' | 'air' | 'wall' | 'down' | 'getup' | 'dying' | 'aim' | 'flip' | 'summon' | 'leap' | 'land' | 'guard' | 'fin' | 'hold' | 'held' | 'scream' | 'lever' | 'tired' | 'dgrab' | 'stuck' | 'xleap' | 'xwait' | 'xdive' | 'dragc';
+export type EState = 'enter' | 'idle' | 'walk' | 'wind' | 'atk' | 'hurt' | 'air' | 'wall' | 'down' | 'getup' | 'dying' | 'aim' | 'flip' | 'summon' | 'leap' | 'land' | 'guard' | 'fin' | 'hold' | 'held' | 'scream' | 'lever' | 'tired' | 'dgrab' | 'stuck' | 'xleap' | 'xwait' | 'xdive' | 'dragc' | 'xform';
 // the three ultimates per fighter, picked on the select screen
 export const ULTS: Record<'ren' | 'kyoko', string[]> = { ren: ['DEMON GATE', 'HELLHOUND STAMPEDE', 'BLACK SUN'], kyoko: ['CRIMSON REQUIEM', 'HUNDRED-PETAL SEAL', 'MOONLIGHT IAIDO'] };
 export const ULT_TIPS: Record<'ren' | 'kyoko', string[]> = {
@@ -147,7 +150,7 @@ interface Sup { t: number; kind: number; a: number; go: boolean; ended: boolean;
 export class Enemy {
   x = 0; z = 50; y = 0; vx = 0; vy = 0; vz = 0; face = -1; hp: number; max: number; st: EState = 'enter'; t = 0; d: EDef;
   hitT = 0; burnT = 0; cool = rnd(0.4, 1.4); hits = 0; armorHits = 0; gone = false; slot = rnd(-1, 1); spin = 0; rot = 0;
-  bounced = false; gb = false; gp = 3; dizzy = 0; blockT = 0; hurtF = 0; finT = 0; finCd = 0; pat = 'swipe'; swipe = 0; lastHitBy = ''; gun: boolean; ammo = 0; atkHit = false; flash = 0; jugg = 0; mode = 0; tx = 0; otg = 0; scooped = false; tauntT = 0; phase = 0; dgCd = 0; lvCd = 6; guardian = false; away = false; missed = false; diveX = 0; diveZ = 0; drawA: Atlas | null = null; drawI = 0; drawSc = 1;
+  bounced = false; gb = false; gbKick = 0; clawHp = 150; clawOff = 0; hitFront = true; xf = 0; gp = 3; dizzy = 0; blockT = 0; hurtF = 0; finT = 0; finCd = 0; pat = 'swipe'; swipe = 0; lastHitBy = ''; gun: boolean; ammo = 0; atkHit = false; flash = 0; jugg = 0; mode = 0; tx = 0; otg = 0; scooped = false; tauntT = 0; phase = 0; dgCd = 0; lvCd = 6; guardian = false; away = false; missed = false; diveX = 0; diveZ = 0; drawA: Atlas | null = null; drawI = 0; drawSc = 1;
   // how this one comes at you: rushers sprint straight in, circlers orbit for a few seconds then commit,
   // stalkers hang back while others attack but lose patience and come in anyway; gunmen walk in shooting
   temper: 'rush' | 'circle' | 'stalk' | 'gun' = 'stalk'; circleT = 0; ang = rnd(0, 6.28); spinDir = Math.random() < 0.5 ? -1 : 1; waitT = 0; patience = rnd(1.6, 3.2);
@@ -177,6 +180,8 @@ export class Hero {
   hold: Enemy | null = null; holdN = 0; kneeT = 0; airDash = false; adT = 0; wallK = false; pile: Enemy | null = null; parryAt = -9; lAt = -9; hAt = -9;
 }
 
+// the Conductor's entrance, in seconds: lights die and he walks in, four stills, the ticket, the split-screen card
+const CI_LEN = 10.8, CI_STILLS = 2.4, CI_TICKET = 5.6, CI_CARD = 7.6;
 export class Game {
   room!: Room; ri = 0; hero = new Hero(); enemies: Enemy[] = []; props: Prop[] = []; items: Item[] = []; parts: P[] = []; lights: Light[] = []; bolts: { x: number; z: number; y: number; dir: number; t: number; hit: Set<Enemy>; kyo?: boolean }[] = []; globs: { x: number; z: number; y: number; vx: number; vy: number; vz: number; t: number }[] = []; acid: { x: number; z: number; t: number; tick: number }[] = [];
   cam = 0; lockL = 0; lockR = 0; locked = false; wave = 0; pending: { s: Spawn; t: number }[] = []; time = 0; clock = 0;
@@ -188,12 +193,12 @@ export class Game {
   godSpirit = false; godGun: '' | 'pistol' | 'rifle' = ''; godPower = false; godGunT = 0;
   tfx: TrainFx = { time: 0, cam: 0, ri: 0, pass: 0, passDir: 1, nextPass: 6, burst: 0, wasOut: false, cans: [] };
   fin: { e: Enemy; t: number; kind: number; kyo?: boolean; qte?: { fill: number; n: number; rt: number } } | null = null; finGun: { kind: 'rifle' | 'pistol'; ammo: number } | null = null; finCount = 0; finZoom = 0;
-  ultNag = -9; lampHit = new Map<object, number>(); steamT = 0; stepT = 0; bossIntro = 0; bossSeen = false; rflash = 0; lurch = 0; lurchDir = 1; waves: { x: number; z: number; dir: number; t: number; hit: boolean }[] = []; fires: { x: number; z: number; t: number; life: number; tick: number }[] = []; fireT = 0;
+  ultNag = -9; lampHit = new Map<object, number>(); steamT = 0; stepT = 0; bossIntro = 0; bossIntroLen = 2.6; bossSeen = false; rflash = 0; lurch = 0; lurchDir = 1; waves: { x: number; z: number; dir: number; t: number; hit: boolean }[] = []; fires: { x: number; z: number; t: number; life: number; tick: number }[] = []; fireT = 0;
   // the Conductor's set pieces: the uncoupled gap, lights out, the windscreen drag to the roof, the rival train
   gapX = 0; uncT = 0; carBack = 0; edgeCd = 0; darkT = 0; darkCd = 0; drag: { t: number; e: Enemy } | null = null; dragFade = 0; onRoof = false; rival: { t: number; life: number } | null = null; rivalCd = 0;
   // OVA impact panels: on a big hit the background drops out for a flat colour burst with coloured speed lines
   panel: { t: number; life: number; x: number; y: number; c1: string; c2: string; seed: number } | null = null; panelCd = 0;
-  slow = 0; wflash = 0; sup: Sup | null = null; supFx = 0; pin = 0; pinT = 0; parries = 0;
+  sets: SetState = newSets(); slow = 0; lightsT = 0; wflash = 0; camKick = 0; impact = 0; midIntro = 0; midBoss: Enemy | null = null; sup: Sup | null = null; supFx = 0; pin = 0; pinT = 0; parries = 0;
   lc = document.createElement('canvas'); lx: CanvasRenderingContext2D; tc = document.createElement('canvas'); tx: CanvasRenderingContext2D;
   constructor() {
     this.lc.width = W; this.lc.height = H; this.lx = this.lc.getContext('2d')!;
@@ -204,7 +209,7 @@ export class Game {
   load(i: number) {
     this.ri = i; this.room = ROOMS[i]; bossSkin = (this.room.boss as BossSkin) || (heroOf(this.room) === 'kyo' ? 'matron' : 'conductor'); this.enemies = []; this.items = []; this.parts = []; this.lights = []; this.bolts = []; this.globs = []; this.acid = []; this.pending = [];
     this.props = this.room.props.map((p) => ({ ...p, hp: p.kind === 'drum' ? 20 : p.kind === 'crate' ? 24 : 14, gone: false, shake: 0 }));
-    this.wave = 0; this.locked = false; this.cam = 0; this.goT = 0; this.waves = []; this.fires = []; this.lurch = 0;
+    this.sets = newSets(); this.wave = 0; this.locked = false; this.cam = 0; this.goT = 0; this.waves = []; this.fires = []; this.lurch = 0;
     this.gapX = 0; this.uncT = 0; this.carBack = 0; this.darkT = 0; this.darkCd = 0; this.drag = null; this.dragFade = 0; this.onRoof = false; this.rival = null; this.rivalCd = 0;
     this.tfx.cans = newCans(this.room); this.tfx.pass = 0; this.tfx.nextPass = 5 + Math.random() * 4; this.tfx.wasOut = false; this.tfx.burst = 0;
     const h = this.hero; h.x = 120; h.z = 55; h.y = 0; h.vx = 0; h.vy = 0; h.face = 1; if (h.st !== 'cine') this.setH('idle');
@@ -222,11 +227,14 @@ export class Game {
     // parry slow motion: the world runs at a third of the speed for a moment
     if (this.slow > 0) { this.slow -= dt; dt *= 0.3; }
     if (this.panel) { this.panel.t += dt; if (this.panel.t > this.panel.life) this.panel = null; } this.panelCd -= dt;
-    this.wflash = Math.max(0, this.wflash - dt); this.supFx = Math.max(0, this.supFx - dt); this.pinT -= dt; if (this.pinT <= 0) this.pin = 0;
+    this.wflash = Math.max(0, this.wflash - dt); this.camKick *= Math.pow(0.0005, dt); this.impact = Math.max(0, this.impact - dt); this.lightsT = Math.max(0, this.lightsT - dt); this.supFx = Math.max(0, this.supFx - dt); this.pinT -= dt; if (this.pinT <= 0) this.pin = 0;
     this.time += dt;
     this.godTick(dt);
     this.rflash = Math.max(0, this.rflash - dt);
-    if (this.bossIntro > 0) { this.bossIntro -= dt; this.updateParts(dt); return; }
+    if (this.bossIntro > 0) {
+      if (this.bossIntroLen === CI_LEN) this.condIntro(dt, pad);
+      this.bossIntro -= dt; this.updateParts(dt); return; }
+    if (this.midIntro > 0) { this.midIntro -= dt; this.updateParts(dt); if (this.midIntro <= 0) this.addTag('TICKETS, PLEASE.', 0); return; }
     if (this.sup) { this.updateSuper(dt); this.updateParts(dt); for (const l of this.lights) l.t += dt; this.lights = this.lights.filter((l) => l.t < l.life); return; }
     if (this.freeze > 0) { this.freeze -= dt; this.updateParts(dt * 0.25); return; }
     if (!this.over && !this.cleared) this.clock += dt;
@@ -242,6 +250,7 @@ export class Game {
     this.updateHero(dt, pad);
     this.edgeCheck(dt);
     this.updateWaves(dt);
+    updateSets(this, dt);
     for (const e of this.enemies) this.updateEnemy(e, dt);
     this.enemies = this.enemies.filter((e) => !e.gone);
     this.updateItems(dt); this.updateBolts(dt); this.updateGlobs(dt); this.updateParts(dt); this.updateBossFx(dt); this.updateWeather(dt);
@@ -285,8 +294,13 @@ export class Game {
     const x = s.side === 'L' ? this.cam - 80 : s.side === 'T' ? this.hero.x + 200 : this.cam + W + 80;
     const e = new Enemy(s.type, s.name || s.type.toUpperCase(), x, z, !!s.gun);
     e.face = s.side === 'L' ? 1 : -1; e.st = 'enter'; e.t = 0;
-    if (s.type === 'boss') { e.x = this.room.width - 220; e.z = 50; e.st = 'idle'; this.target = e; this.targetT = 999; e.cool = 1.2; if (!this.bossSeen) { this.bossSeen = true; this.bossIntro = 2.6; sfx('bossRoar'); if (NEWBOSS.has(bossSkin)) voice(bossSkin, 'taunt'); } }
+    if (s.type === 'boss') { e.x = this.room.width - 220; e.z = 50; e.st = 'idle'; this.target = e; this.targetT = 999; e.cool = 1.2; if (!this.bossSeen) { this.bossSeen = true;
+        // the Conductor gets the full film treatment: lights die, the whistle, the stills, the ticket, the split-screen card
+        if (bossSkin === 'conductor' && this.room.id === 'cab' && IMG['cs_cond_1']?.naturalWidth) { this.bossIntro = this.bossIntroLen = CI_LEN; e.st = 'walk'; this.bannerT = 0; }
+        else { this.bossIntro = this.bossIntroLen = 2.6; sfx('bossRoar'); if (NEWBOSS.has(bossSkin)) voice(bossSkin, 'taunt'); } } }
+    doorSpawn(this, e);
     if (s.name === 'BODYGUARD') e.guardian = true;
+    if (s.type === 'inspector') { this.target = e; this.targetT = 999; this.midIntro = 2.2; this.midBoss = e; sfx('whistle'); sfx('bossRoar'); e.x = this.cam + W - 120; e.st = 'idle'; e.cool = 1.4; }
     this.enemies.push(e);
   }
 
@@ -413,6 +427,8 @@ export class Game {
         if (!e || e.st !== 'held') { h.hold = null; this.setH('idle'); break; }
         e.x = h.x + h.face * 60; e.z = h.z; e.face = -h.face; e.y = 0;
         const back = p.x * h.face < -0.5;
+        // up or down + heavy throws them into the depth of the scene: off the platform edge, out of an open door, off the roof
+        if (p.tauntP && Math.abs(p.y) > 0.5 && !back) { this.tossZ(p.y > 0 ? -1 : 1); break; }
         if ((p.tauntP || (p.attackP && back)) || (p.attackP && h.holdN >= 2)) { this.toss(back ? -h.face : h.face); break; }
         if (p.attackP) { h.holdN++; h.kneeT = 0.15; h.t = Math.min(h.t, 0.6); this.holdHit(e); if (h.st !== 'hold') break; }
         if (p.jumpP || h.t > 1.6) this.letGo();
@@ -627,6 +643,18 @@ export class Game {
     this.parts.push({ x: cx, y: cy, vx: 0, vy: 0, t: 0, life: 6, kind: 'crack', col: '#000', s: 60, r: 0, vr: 0 });
   }
   // ---------- phase 3: dragged through the windscreen and up onto the roof ----------
+  bossPhase(e: Enemy, want: number) {
+    const h = this.hero;
+    // phase 3 in the cab: he grabs Ren and smashes out through the windscreen, up onto the roof
+      if (want === 2 && bossSkin === 'conductor' && this.room.id === 'cab' && h.st !== 'dead') { e.phase = want; this.startDrag(e); return; }
+      e.phase = want; e.st = 'summon'; e.t = 0.4; e.atkHit = true; this.freeze = 0.3; this.shake = 22; this.rflash = 0.4; sfx('bossRoar');
+      // phase 2: he hauls the coupling pin, the cab tears free of the train and the back wall is gone
+      if (want === 1 && bossSkin === 'conductor' && this.room.id === 'cab' && !this.gapX) { this.uncT = 0.01; this.darkCd = 6; }
+      this.addTag(BOSS_INFO[bossSkin].phase[want - 1], 0);
+      this.light(e.x, this.fy(e.z) - 160, 500, BOSS_INFO[bossSkin].wave, 1.6, 0.8);
+      if (Math.abs(h.x - e.x) < 220) { this.hurtHero(4, Math.sign(h.x - e.x || 1), true); }
+      if (want === 2) this.fireT = 1;
+  }
   startDrag(e: Enemy) {
     const h = this.hero; if (h.hold) this.letGo(); h.grabBy = null; h.move = null;
     this.drag = { t: 0, e }; e.st = 'dragc'; e.t = 0; e.vx = 0; e.y = 0; this.darkT = 0; this.waves = []; this.lurch = 0;
@@ -685,6 +713,13 @@ export class Game {
     e.hp -= 8; e.lastHitBy = 'toss';
     h.face = dir; this.move(M.toss); this.setH('atk'); h.hitSet.clear(); h.queued = ''; h.seq = ''; h.chainT = 0;
     this.shake = Math.max(this.shake, 8); sfx('swingH'); this.addTag(behind ? 'BACK THROW' : 'THROW', 40);
+  }
+  tossZ(dz: number) {
+    const h = this.hero, e = h.hold; if (!e) return; h.hold = null;
+    e.st = 'air'; e.t = 0; e.bounced = false; e.otg = 0; e.y = 40; e.vx = h.face * 160; e.vy = -420; e.vz = dz * 210; e.spin = h.face * 7; e.jugg++;
+    e.hp -= 8; e.lastHitBy = 'toss';
+    this.move(M.toss); this.setH('atk'); h.hitSet.clear(); h.queued = ''; h.seq = ''; h.chainT = 0;
+    this.shake = Math.max(this.shake, 8); sfx('swingH'); this.addTag(dz < 0 ? 'THROW DOWN' : 'THROW BACK', 40);
   }
   letGo() {
     const h = this.hero, e = h.hold; h.hold = null; if (h.st === 'hold') this.setH('idle');
@@ -947,6 +982,7 @@ export class Game {
     const h = this.hero;
     const airborne = e.st === 'air' || e.st === 'wall';
     if (e.st === 'dying' || e.st === 'fin' || e.away || e.st === 'dragc') return;
+    if (e.st === 'xform') { this.sparks(e.x, this.fy(e.z) - 150, 4, '#c060ff'); sfx('clank'); this.addTag('NO EFFECT', 0); return; }
     if (e.type !== 'boss') voice('th', 'hurt', heavy ? 0.45 : 0.22, thRate(e));
     // elites (the big brutes) block: light hits bounce off the guard, a heavy or a worn-down guard breaks it
     const meleeHit = by in M || by === 'bump';
@@ -965,6 +1001,7 @@ export class Game {
     if (melee) { dmg *= 1 + 0.6 * charge; kb *= 1 + 0.2 * charge; }
     if (e.type === 'boss') {
       if (e.st === 'stuck') { dmg *= 1.6; this.sparks(e.x, this.fy(e.z) - 150, 5, '#ff7040'); }
+      if (e.clawOff > 0) dmg *= 1.5;
       if (e.st === 'tired') { dmg *= 2; this.addTag('WEAK SPOT', 40); this.sparks(e.x, this.fy(e.z) - 150, 6, '#ff7040'); }
       if (this.enemies.some((o) => o.guardian && o.alive)) { dmg *= 0.4; this.sparks(e.x - e.face * 30, this.fy(e.z) - 160, 4, '#ff3040'); this.addTag('GUARDED', 0); }
       if (e.st === 'tired' && heavy && e.y < 5) {
@@ -979,7 +1016,11 @@ export class Game {
     this.addCombo(1);
     h.spirit = Math.min(100, h.spirit + (by === 'gun' ? 0.6 : 2.6));
     const ix = e.x - Math.sign(kb || h.face) * 18, iy = this.fy(e.z) - e.y - 110 * (e.type === 'boss' ? 1.4 : 1);
-    if (by !== 'gun') { this.stars(ix, iy, heavy ? 7 : 4); this.freeze = heavy ? 0.085 : 0.045; this.shake = Math.max(this.shake, heavy ? 9 : 4); sfx(heavy ? 'hitH' : 'hit'); }
+    if (by !== 'gun') { this.stars(ix, iy, heavy ? 7 : 4); this.freeze = heavy ? 0.085 + Math.min(this.combo, 15) * 0.004 : 0.045; this.shake = Math.max(this.shake, heavy ? 9 : 4); sfx(heavy ? 'hitH' : 'hit'); }
+    // a combo ender lands hard: a longer freeze, the camera kicks with the blow and a two-frame red/black impact frame
+    const ender = heavy && melee && ENDERS.has(by) && e.type !== 'boss';
+    if (ender || (heavy && melee && e.type === 'boss' && ENDERS.has(by))) { this.freeze = 0.12 + Math.min(this.combo, 20) * 0.004; this.shake = Math.max(this.shake, 14); this.camKick = Math.sign(kb || h.face) * 18; this.impact = 0.075; }
+    if (ender && by !== 'haxe' && by !== 'hammer') { kb = Math.sign(kb || h.face) * Math.max(Math.abs(kb), 780); lift = Math.max(lift, 320); }
     else { this.sparks(ix, iy, 3, '#ffb040'); sfx('bullet'); }
     if (heavy) this.puff(ix, iy);
     if (heavy && by !== 'gun' && (ENDERS.has(by) || e.hp <= 0 || by === 'upper' || by === 'super' || by === 'dive')) this.panelAt(ix, iy, e.hp <= 0 || by === 'super' ? 'big' : 'hit');
@@ -994,6 +1035,16 @@ export class Game {
     // armour: big ones shrug off light hits
     const light = !heavy && !airborne;
     if (boss) {
+      // the Conductor's claw: hits from the front land on it; break it and it hangs limp for a few seconds
+      if (bossSkin === 'conductor' && melee) {
+        const front = Math.sign(h.x - e.x || 1) === e.face; e.hitFront = front;
+        if (front && e.clawOff <= 0 && e.st !== 'stuck' && e.hp > 0) {
+          e.clawHp -= dmg * 0.5; this.sparks(e.x + e.face * 90, this.fy(e.z) - 110, 3, '#ffb040');
+          if (e.clawHp <= 0) { e.clawOff = 6.5; e.clawHp = 150; this.addTag('CLAW BROKEN!', 500); sfx('clank'); sfx('glass'); this.shake = 14; this.freeze = 0.1; this.debris(e.x + e.face * 90, this.fy(e.z) - 100, 12, '#b08a40'); this.panelAt(e.x + e.face * 90, this.fy(e.z) - 110, 'big'); if (e.st === 'idle' || e.st === 'walk' || e.st === 'wind' || e.st === 'atk') { e.st = 'hurt'; e.t = -0.6; } }
+          // a light hit while he stands square on: he takes it on the brass
+          else if (!heavy && (e.st === 'idle' || e.st === 'walk') && Math.random() < 0.3) { e.blockT = 0.35; e.hp += dmg * 0.7; this.sparks(e.x + e.face * 60, this.fy(e.z) - 150, 6, '#ffd080'); sfx('clank'); this.addTag('GUARDED', 0); return; }
+        }
+      }
       if (e.hp <= 0) { if (e.finT > 0 || e.st === 'hurt' && e.dizzy > 0) { e.hp = 1; e.finT = Math.max(e.finT, 2); } else { this.killBoss(e); return; } }
       if (e.st === 'hurt' && e.t < 0) return;
       // a stuck claw holds him in place: he takes everything and can't be knocked out of it
@@ -1014,7 +1065,7 @@ export class Game {
       if (airborne && !heavy) { e.vx = Math.sign(kb || h.face) * 60; }
       e.spin = (Math.random() < 0.5 ? 1 : -1) * rnd(6, 11) * (Math.abs(e.vy) > 500 ? 1 : 0.4); e.jugg++;
       if (e.hp <= 0 && heavy && by !== 'gun') this.addTag('BRUTAL HIT', 75);
-      if (by === 'haxe' || by === 'dive') { e.gb = true; e.vy = airborne ? 760 : 120; e.vx = Math.sign(kb || h.face) * 40; if (!airborne) e.y = Math.max(e.y, 6); this.addTag(airborne ? 'SPIKE' : 'AXE KICK', 30); }
+      if (by === 'haxe' || by === 'dive' || by === 'hammer') { e.gb = true; e.gbKick = by === 'dive' ? 0 : Math.sign(kb || h.face); e.vy = airborne ? 760 : 120; e.vx = Math.sign(kb || h.face) * 40; if (!airborne) e.y = Math.max(e.y, 6); this.addTag(by === 'hammer' ? 'HAMMER' : airborne ? 'SPIKE' : 'AXE KICK', 30); }
       if (by === 'upper' && !airborne) this.addTag('LAUNCHER', 20);
     } else if (e.hp <= 0) {
       this.startDying(e);
@@ -1189,7 +1240,9 @@ export class Game {
     sfx('burn');
   }
   killBoss(e: Enemy) {
-    this.panelAt(e.x, this.fy(e.z) - 160, 'boss'); e.st = 'dying'; e.t = 0; this.score += 5000; this.bossDead = 4.5; this.freeze = 0.2; this.slow = 1.4; this.wflash = 0.14; this.rflash = 0.8; this.shake = 24; sfx('bossDie'); if (bossSkin === 'conductor') sfx('brake'); if (NEWBOSS.has(bossSkin)) voice(bossSkin, 'die'); if (this.room.id === 'r3_rift') this.addTag('THE COCOON BREAKS - MIO IS FREE', 0); if (this.room.id === 'k3_stone') this.addTag('THE STONE IS SEALED AGAIN', 0); this.addTag(BOSS_INFO[bossSkin].down, 1000);
+    this.panelAt(e.x, this.fy(e.z) - 160, 'boss'); e.st = 'dying'; e.t = 0; this.score += 5000; this.bossDead = 4.5; this.freeze = 0.2; this.slow = 1.4; this.wflash = 0.14; this.rflash = 0.8; this.shake = 24; sfx('bossDie'); if (bossSkin === 'conductor') sfx('brake');
+    // the Conductor dies slowly: a frozen frame, a stagger, the cap falls, the claw tears loose and crawls off
+    if (bossSkin === 'conductor' && A.condDeath.frames.length >= 8) { this.bossDead = 7.2; this.slow = 0; this.freeze = 0.55; this.impact = 0.5; e.vx = 0; e.vy = 0; e.y = 0; } if (NEWBOSS.has(bossSkin)) voice(bossSkin, 'die'); if (this.room.id === 'r3_rift') this.addTag('THE COCOON BREAKS - MIO IS FREE', 0); if (this.room.id === 'k3_stone') this.addTag('THE STONE IS SEALED AGAIN', 0); this.addTag(BOSS_INFO[bossSkin].down, 1000);
     this.fires = []; this.waves = [];
     for (let i = 0; i < 6; i++) this.light(e.x + rnd(-80, 80), this.fy(e.z) - rnd(40, 240), 300, [255, 90, 40], 1.2, 1.2 + i * 0.2);
     // his thralls burn away with him
@@ -1252,6 +1305,7 @@ export class Game {
       case 'knife': return far ? (r < 0.5 ? 'pounce' : 'lunge') : r < 0.35 + 0.3 * f ? 'frenzy' : 'swipe';
       case 'brute': return far ? 'charge' : r < 0.28 ? 'grab' : r < 0.5 ? 'pound' : 'swipe';
       case 'salary': return r < 0.3 + 0.3 * f ? 'frenzy' : 'swipe';
+      case 'inspector': return far ? (r < 0.6 ? 'lunge' : 'charge') : r < 0.25 ? 'bite' : r < 0.6 ? 'combo3' : 'smash';
     }
     return 'swipe';
   }
@@ -1354,7 +1408,7 @@ export class Game {
           const k = Math.floor(e.t / 0.32); if (k !== e.swipe) { e.swipe = k; e.atkHit = false; if (k < 3) { sfx('swingH'); e.x += e.face * 30; } }
           const ph = e.t % 0.32;
           if (!e.atkHit && touching && ph > 0.06 && ph < 0.16 && e.t < 0.96) { e.atkHit = true; e.missed = false; if (this.tryParry(e)) break; this.hurtHero(Math.round(d.dmg * (k === 2 ? 1.3 : 0.8)), e.face, k === 2); }
-          if (e.t > 1.05) { this.endAttack(e); if (e.missed && bossSkin === 'conductor') this.clawStuck(e); else { e.st = 'tired'; e.t = 0; } }
+          if (e.t > 1.05) { this.endAttack(e); if (e.type === 'boss') { if (e.missed && bossSkin === 'conductor') this.clawStuck(e); else { e.st = 'tired'; e.t = 0; } } }
           break;
         }
         if (e.pat === 'frenzy') {
@@ -1402,7 +1456,8 @@ export class Game {
           o.st = 'hurt'; o.t = -0.08; o.vx = e.vx * 0.5; e.vx *= 0.6; this.addTag('STAGGER', 10); this.stars(o.x, this.fy(o.z) - 150, 2); sfx('hit');
         } if (e.t > (e.type === 'boss' ? 0.3 : 0.38)) { e.st = 'idle'; e.t = 0; e.cool = Math.max(e.cool, 0.4); } break; }
       case 'air': {
-        e.vy += GRAV * (e.d.heavy ? 1.1 : 1) * dt; e.y -= e.vy * dt; e.x += e.vx * dt; e.rot += e.spin * dt;
+        e.vy += GRAV * (e.d.heavy ? 1.1 : 1) * dt; e.y -= e.vy * dt; e.x += e.vx * dt; e.rot += e.spin * dt; e.z += e.vz * dt;
+        if (e.type !== 'boss' && edgeAir(this, e)) break;
         const ceil = this.room.ceiling;
         if (ceil && e.y > ceil && e.vy < 0) { e.y = ceil; e.vy = 200; this.addTag('CEILING SMASH', 25); this.stars(e.x, this.fy(e.z) - e.y - 40, 4); sfx('wall'); this.shake = 8; this.debris(e.x, this.fy(e.z) - e.y - 60, 6, '#888'); }
         // over the uncoupled gap: thrown off the train onto the tracks
@@ -1424,9 +1479,10 @@ export class Game {
         for (const p of this.props) if (!p.gone && Math.abs(p.x - e.x) < 40 && Math.abs(p.z - e.z) < 20 && e.y < 60 && Math.abs(e.vx) > 200) this.hitProp(p, 40, Math.sign(e.vx));
         if (e.y <= 0 && e.vy > 0) {
           e.y = 0;
-          if (e.gb) { e.gb = false; e.vy = -560; e.vx *= 0.3; this.dust(e.x, e.z, 10); sfx('thud'); this.shake = Math.max(this.shake, 9); this.addTag('GROUND BOUNCE', 40); this.debris(e.x, this.fy(e.z), 6, '#888'); e.y = 1; }
+          if (e.gb && e.gbKick) { e.gb = false; e.vy = -520; e.vx = e.gbKick * 900; e.spin = e.gbKick * 11; e.gbKick = 0; e.bounced = true; this.dust(e.x, e.z, 14); sfx('thud'); sfx('burst'); this.shake = Math.max(this.shake, 13); this.freeze = 0.06; this.addTag('LAUNCH!', 80); this.debris(e.x, this.fy(e.z), 8, '#888'); e.y = 1; }
+          else if (e.gb) { e.gb = false; e.vy = -560; e.vx *= 0.3; this.dust(e.x, e.z, 10); sfx('thud'); this.shake = Math.max(this.shake, 9); this.addTag('GROUND BOUNCE', 40); this.debris(e.x, this.fy(e.z), 6, '#888'); e.y = 1; }
           else if (!e.bounced && e.vy > 500) { e.bounced = true; e.vy = -e.vy * 0.35; e.vx *= 0.5; this.dust(e.x, e.z, 8); sfx('thud'); this.shake = Math.max(this.shake, 5); }
-          else { e.st = 'down'; e.t = 0; e.rot = 0; e.vx = 0; this.dust(e.x, e.z, 10); sfx('thud'); if (e.hp <= 0) { this.startDying(e); } }
+          else { e.st = 'down'; e.t = 0; e.rot = 0; e.vx = Math.abs(e.vx) > 300 ? e.vx * 0.55 : 0; e.vz = 0; this.dust(e.x, e.z, 10); sfx('thud'); if (e.hp <= 0 && !e.vx) { this.startDying(e); } }
         }
         e.z = clamp(e.z, 0, 100);
         break;
@@ -1438,40 +1494,56 @@ export class Game {
         break;
       }
       case 'wall': { if (e.t > 0.28) { e.st = 'air'; e.t = 0; e.vy = 50; e.rot = 0; e.spin = 0; e.bounced = true; } break; }
-      case 'down': { if (e.t > 0.8) { if (e.hp <= 0) this.startDying(e); else { e.st = 'idle'; e.t = 0; e.cool = 0.6; e.otg = 0; e.scooped = false; } } break; }
+      case 'down': { if (e.vx) { e.x += e.vx * dt; e.vx *= Math.pow(0.015, dt); if (Math.random() < 0.5) this.dust(e.x, e.z, 1); if (Math.abs(e.vx) < 40) { e.vx = 0; if (e.hp <= 0) { this.startDying(e); break; } } }
+        if (e.t > 0.8) { if (e.hp <= 0) this.startDying(e); else { e.st = 'idle'; e.t = 0; e.cool = 0.6; e.otg = 0; e.scooped = false; } } break; }
       case 'held': { if (this.hero.hold !== e && this.hero.pile !== e) { e.st = 'hurt'; e.t = 0; e.vx = 0; } break; }
-      case 'dying': { if (e.t > 0.5) { this.ash(e); e.gone = true; } break; }
-      case 'leap': case 'land': case 'summon': case 'scream': case 'lever': case 'tired': case 'dgrab': case 'stuck': case 'xleap': case 'xwait': case 'xdive': case 'dragc': this.bossAI(e, dt); break;
+      case 'dying': {
+        if (e.type === 'boss' && bossSkin === 'conductor' && A.condDeath.frames.length >= 8) { this.condDeath(e, dt); break; }
+        if (e.t > 0.5) { this.ash(e); e.gone = true; } break; }
+      case 'leap': case 'land': case 'summon': case 'scream': case 'lever': case 'tired': case 'dgrab': case 'stuck': case 'xleap': case 'xwait': case 'xdive': case 'dragc': case 'xform': this.bossAI(e, dt); break;
     }
     if (e.st !== 'air' && e.st !== 'wall') e.x = e.st === 'enter' ? e.x : clamp(e.x, wallL - 40, wallR + 40);
     e.x = zone(e.x); e.z = clamp(e.z, 0, 100);
   }
+  condDeath(e: Enemy, dt: number) {
+    const t = e.t, t0 = t - dt, at = (k: number) => t0 < k && t >= k, fy = this.fy(e.z);
+    if (t > 0.9 && t < 1.7) e.x -= e.face * 70 * dt;
+    if (at(0.9)) { sfx('growl'); this.shake = 6; }
+    if (at(1.7)) { sfx('thud'); sfx('clank'); this.shake = 10; this.dust(e.x, e.z, 6); }
+    if (at(2.6)) { sfx('clank'); sfx('glass'); this.shake = 8; this.sparks(e.x + e.face * 70, fy - 110, 14, '#ffb040'); this.light(e.x + e.face * 70, fy - 110, 260, [255, 160, 60], 1.2, 0.4); }
+    if (at(3.2)) { sfx('burn'); this.addTag('THE CLAW CRAWLS AWAY...', 0); }
+    if (t > 3.2 && t < 4.9 && Math.random() < dt * 30) this.parts.push({ x: e.x + rnd(-60, 60), y: fy - rnd(10, 200), vx: rnd(-40, 40) - e.face * 60, vy: rnd(-160, -40), t: 0, life: rnd(0.6, 1.2), kind: 'puff', col: Math.random() < 0.5 ? '#ff6020' : '#3a2a2a', s: rnd(4, 10), r: 0, vr: 0 });
+    const cx = this.crawlX(e);
+    if (t > 3.2 && t < 5.0 && Math.floor(t * 8) !== Math.floor(t0 * 8)) { sfx('step'); this.sparks(cx, fy - 6, 1, '#ffb040'); }
+    if (at(5.0)) { sfx('burn'); this.light(cx, fy - 20, 220, [255, 110, 30], 1.4, 0.8); }
+    if (t > 5.0 && t < 5.8 && Math.random() < dt * 40) this.parts.push({ x: cx + rnd(-30, 30), y: fy - rnd(0, 40), vx: rnd(-30, 30), vy: rnd(-200, -60), t: 0, life: rnd(0.5, 1), kind: 'puff', col: Math.random() < 0.5 ? '#ff9030' : '#ffd060', s: rnd(3, 7), r: 0, vr: 0 });
+    if (at(5.8)) { this.lightsT = 1.1; sfx('chime'); this.addTag('THE LAST TRAIN STOPS', 0); }
+    if (t > 6.6) e.gone = true;
+  }
+  crawlX(e: Enemy) { return e.x + e.face * 60 - e.face * Math.max(0, Math.min(e.t, 5.0) - 3.2) * 110; }
   bossAI(e: Enemy, dt: number) {
     const h = this.hero, dx = h.x - e.x; if (e.st !== 'hold') e.face = dx > 0 ? 1 : -1;
     e.dgCd -= dt; e.lvCd -= dt;
+    if (e.clawOff > 0) { e.clawOff -= dt; if (Math.random() < dt * 6) { this.puff(e.x + e.face * 70, this.fy(e.z) - 60); this.sparks(e.x + e.face * 70, this.fy(e.z) - 60, 1, '#ff9040'); } if (e.clawOff <= 0) { sfx('bossRoar'); sfx('clank'); this.addTag('THE CLAW KNITS BACK', 0); this.shake = 8; } }
     // three phases: the coat splits at two thirds, the face cracks open at one third
     const want = e.hp < e.max * 0.33 ? 2 : e.hp < e.max * 0.66 ? 1 : 0;
     if (want > e.phase && (e.st === 'idle' || e.st === 'walk' || e.st === 'tired')) {
-      // phase 3 in the cab: he grabs Ren and smashes out through the windscreen, up onto the roof
-      if (want === 2 && bossSkin === 'conductor' && this.room.id === 'cab' && h.st !== 'dead') { e.phase = want; this.startDrag(e); return; }
-      e.phase = want; e.st = 'summon'; e.t = 0.4; e.atkHit = true; this.freeze = 0.3; this.shake = 22; this.rflash = 0.4; sfx('bossRoar');
-      // phase 2: he hauls the coupling pin, the cab tears free of the train and the back wall is gone
-      if (want === 1 && bossSkin === 'conductor' && this.room.id === 'cab' && !this.gapX) { this.uncT = 0.01; this.darkCd = 6; }
-      this.addTag(BOSS_INFO[bossSkin].phase[want - 1], 0);
-      this.light(e.x, this.fy(e.z) - 160, 500, BOSS_INFO[bossSkin].wave, 1.6, 0.8);
-      if (Math.abs(h.x - e.x) < 220) { this.hurtHero(4, Math.sign(h.x - e.x || 1), true); }
-      if (want === 2) this.fireT = 1;
-      return;
+      // the Conductor changes on screen first: the coat rips open, or the porcelain face cracks and burns
+      if (bossSkin === 'conductor' && A.condXform.frames.length >= 8) { e.st = 'xform'; e.t = 0; e.xf = want; e.vx = 0; e.atkHit = false; this.freeze = 0.12; this.shake = 10; sfx('bossRoar'); this.light(e.x, this.fy(e.z) - 160, 420, want === 1 ? [190, 60, 255] : [255, 70, 20], 1.2, 0.6); return; }
+      this.bossPhase(e, want); return;
     }
     switch (e.st) {
       case 'idle': case 'walk': {
         e.cool -= dt * (this.darkT > 0 ? 1.7 : 1);
         const want = h.x - e.face * 170; const mx = want - e.x; const mz = h.z - e.z;
+        if (e.st === 'walk' && bossSkin === 'conductor' && Math.random() < dt * 7) this.sparks(e.x + e.face * 105, this.fy(e.z) - 18, 2, '#ffb040');
         if (Math.abs(mx) > 20 || Math.abs(mz) > 8) { e.st = 'walk'; e.x += Math.sign(mx) * Math.min(Math.abs(mx), e.d.speed * dt); e.z += Math.sign(mz) * Math.min(Math.abs(mz), 70 * dt); } else e.st = 'idle';
         if (e.cool <= 0) {
           const r = Math.random(), ph = e.phase, near = Math.abs(dx) < 250 && Math.abs(mz) < 22;
           const thralls = this.enemies.filter((o) => o.alive && o.type !== 'boss').length;
-          if (e.hp < e.max * 0.2 && e.dgCd <= 0 && near) { e.st = 'dgrab'; e.t = 0; e.atkHit = false; e.dgCd = 12; sfx('bossRoar'); this.addTag('!!', 0); }
+          // no claw: he can only kick and bite
+          if (e.clawOff > 0 && near) { if (r < 0.6) { e.pat = 'swipe'; e.st = 'wind'; e.t = 0; e.atkHit = false; sfx('growl'); } else { e.st = 'dgrab'; e.t = 0.3; e.atkHit = false; } }
+          else if (e.hp < e.max * 0.2 && e.dgCd <= 0 && near) { e.st = 'dgrab'; e.t = 0; e.atkHit = false; e.dgCd = 12; sfx('bossRoar'); this.addTag('!!', 0); }
           else if (this.rival && !e.away && this.rival.t > 1.2 && this.rival.t < this.rival.life - 3.4 && r < 0.7) { e.st = 'xleap'; e.t = 0; e.atkHit = false; sfx('jump'); sfx('bossRoar'); }
           else if (near && r < 0.45) { if (NEWBOSS.has(bossSkin)) voice(bossSkin, 'atk', 0.5); e.pat = 'combo3'; e.st = 'wind'; e.t = 0; e.mode = 0; e.atkHit = false; e.swipe = -1; e.missed = true; sfx('growl'); }
           else if (r < 0.62) { e.st = 'scream'; e.t = 0; e.atkHit = false; }
@@ -1479,6 +1551,7 @@ export class Game {
           else if (thralls < 2 && r < 0.86) { e.st = 'summon'; e.t = 0; sfx('summon'); }
           else { e.st = 'leap'; e.t = 0; e.tx = h.x; e.vy = -900; e.atkHit = false; sfx('jump'); }
           e.cool = [rnd(1.4, 2.1), rnd(1.0, 1.6), rnd(0.7, 1.2)][ph];
+          if (bossSkin === 'conductor') sfx('glint');
         }
         break;
       }
@@ -1545,6 +1618,17 @@ export class Game {
         break;
       }
       case 'dragc': break;
+      case 'xform': {
+        e.vx = 0; const k = Math.min(3, Math.floor(e.t / 0.27)), pk = Math.min(3, Math.floor((e.t - dt) / 0.27));
+        if (k !== pk) {
+          const top = this.fy(e.z) - 150; this.shake = 6 + k * 4;
+          if (e.xf === 1) { sfx(k === 1 ? 'hitH' : 'growl'); for (let n = 0; n < 8; n++) this.parts.push({ x: e.x + rnd(-60, 60), y: top + rnd(-60, 80), vx: rnd(-420, 420), vy: rnd(-500, -80), t: 0, life: 1.2, kind: 'debris', col: n % 2 ? '#2a1a2a' : '#7a2aa0', s: rnd(4, 10), r: rnd(0, 6), vr: rnd(-12, 12), floor: this.fy(e.z) }); }
+          else { sfx(k === 1 ? 'glass' : 'hitH'); for (let n = 0; n < 8; n++) this.parts.push({ x: e.x + e.face * 10 + rnd(-20, 20), y: top - 70 + rnd(-20, 20), vx: rnd(-380, 380), vy: rnd(-520, -120), t: 0, life: 1.1, kind: 'glass', col: n % 2 ? '#f0ece0' : '#ff6020', s: rnd(3, 8), r: rnd(0, 6), vr: rnd(-14, 14), floor: this.fy(e.z) }); }
+          this.light(e.x, top, 300, e.xf === 1 ? [190, 60, 255] : [255, 80, 20], 0.8, 0.4);
+        }
+        if (e.t >= 1.1) { e.st = 'idle'; e.t = 0; this.bossPhase(e, e.xf); }
+        break;
+      }
       case 'leap': {
         e.vy += GRAV * dt; e.y -= e.vy * dt; e.x += (e.tx - e.x) * Math.min(1, dt * 2.2);
         if (e.y <= 0 && e.vy > 0) { e.y = 0; e.st = 'land'; e.t = 0; this.shake = 18; this.freeze = 0.06; sfx('slam'); this.dust(e.x, e.z, 18);
@@ -1667,7 +1751,7 @@ export class Game {
 
   // =================== drawing ===================
   draw(c: CanvasRenderingContext2D) {
-    const r = this.room, cam = Math.round(this.cam - this.shakeX);
+    const r = this.room, cam = Math.round(this.cam - this.shakeX - this.camKick);
     c.save(); c.translate(0, Math.round(this.shakeY));
     // the carriage rolls gently as the train sways
     if (r.train && S.shake) { const roll = sway(this.time) * 0.0045; c.translate(W / 2, H * 0.8); c.rotate(roll); c.scale(1.012, 1.012); c.translate(-W / 2, -H * 0.8); }
@@ -1675,6 +1759,7 @@ export class Game {
     if (this.finZoom > 0.01) { const f = this.fin, fx = f ? (f.e.x + this.hero.x) / 2 - cam : W / 2, fy2 = f ? this.fy(f.e.z) - 110 : H / 2, z = 1 + (f?.qte ? 0.5 : 0.2) * this.finZoom; c.translate(fx, fy2); c.scale(z, z); c.translate(-fx, -fy2); }
     this.drawBg(c, cam);
     if (this.gapX) this.drawGap(c, cam);
+    drawSetsBack(this, c, cam);
     if (this.rival) this.drawRival(c);
     for (const e of this.enemies) if (e.away) this.drawEnemy(c, e, cam);
     // where he's going to land: a red mark on the roof that follows Ren, then locks
@@ -1736,12 +1821,19 @@ export class Game {
     if (r.rain) this.drawRain(c, cam);
     if (this.darkT > 0) this.drawDarkGlow(c, cam);
     this.drawForeground(c, cam);
+    drawSetsFront(this, c); drawBeamWarning(this, c);
     c.restore();
     if (this.dragFade > 0) { c.fillStyle = `rgba(0,0,0,${Math.min(1, this.dragFade)})`; c.fillRect(0, 0, W, H); }
     // vignette
     const g = c.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.62); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.6)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
     if (this.rflash > 0) { c.fillStyle = `rgba(200,10,20,${0.4 * Math.min(1, this.rflash / 0.3)})`; c.fillRect(0, 0, W, H); }
-    if (this.bossIntro > 0) this.drawBossIntro(c, 2.6 - this.bossIntro);
+    // impact frame: for a blink the whole picture goes to hard black on red, like an OVA key hit
+    if (this.impact > 0) { c.save(); try { c.filter = 'grayscale(1) contrast(700%) brightness(1.4)'; c.drawImage(c.canvas, 0, 0, W, H); } catch { /* old Safari: no filter */ } c.filter = 'none';
+      c.globalCompositeOperation = 'multiply'; c.fillStyle = '#ff1a2a'; c.fillRect(0, 0, W, H); c.restore(); }
+    // the carriage lights stutter back on once he is gone
+    if (this.lightsT > 0) { const on = (Math.floor(this.time * 18) % 3 !== 0 || this.lightsT < 0.4) ? 1 : 0; c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = `rgba(255,236,200,${0.22 * on * Math.min(1, this.lightsT / 0.4)})`; c.fillRect(0, 0, W, H); c.restore(); }
+    if (this.bossIntro > 0) { if (this.bossIntroLen === CI_LEN) this.drawCondIntro(c, CI_LEN - this.bossIntro, cam); else this.drawBossIntro(c, 2.6 - this.bossIntro); }
+    if (this.midIntro > 0 && this.midBoss) this.drawMidIntro(c, 2.2 - this.midIntro, this.midBoss);
     if (this.bossDead > 0) { const k = Math.min(1, (4.5 - this.bossDead) * 2); const b = 58 * k; c.fillStyle = '#000'; c.fillRect(0, 0, W, b); c.fillRect(0, H - b, W, b); }
     if (this.wflash > 0) { c.fillStyle = `rgba(255,250,240,${0.32 * this.wflash / 0.14})`; c.fillRect(0, 0, W, H); }
     if (this.sup) { if (this.sup.go) this.drawUlt(c, this.sup); else this.drawSuper(c, this.sup.t); }
@@ -1791,6 +1883,99 @@ export class Game {
     c.restore();
   }
   // the Conductor's entrance: his face in a red band, name slammed in
+  // the mid-boss card: a thinner red band, his sprite large on one side, name and a line under it
+  drawMidIntro(c: CanvasRenderingContext2D, t: number, e: Enemy) {
+    c.save(); c.fillStyle = `rgba(6,0,2,${Math.min(0.6, t * 3)})`; c.fillRect(0, 0, W, H);
+    const bh = 150, by = H * 0.5 - bh / 2, slide = Math.min(1, t / 0.16), out = t > 1.95 ? (t - 1.95) / 0.25 : 0;
+    c.translate((1 - slide) * W - out * W * 1.2, 0);
+    c.beginPath(); c.moveTo(0, by + 12); c.lineTo(W, by - 12); c.lineTo(W, by + bh - 12); c.lineTo(0, by + bh + 12); c.closePath(); c.save(); c.clip();
+    c.fillStyle = '#12060e'; c.fillRect(0, by - 30, W, bh + 60);
+    c.globalCompositeOperation = 'lighter'; for (let k = 0; k < 10; k++) { const yy = by + ((k * 53) % bh), xx = W - ((k * 211 + t * 2000) % (W + 400)); c.fillStyle = 'rgba(255,190,60,0.22)'; c.fillRect(xx, yy, 160, 2); }
+    c.globalCompositeOperation = 'source-over';
+    const a = e.a; if (a.frames[2]) { c.save(); c.translate(W * 0.74, by + bh + 300); c.scale(2.1, 2.1); drawFrame(c, a, 2, 0, 0, false, 1, 0); c.restore(); }
+    c.restore();
+    c.strokeStyle = '#ffb030'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, by + 12); c.lineTo(W, by - 12); c.moveTo(0, by + bh + 12); c.lineTo(W, by + bh - 12); c.stroke();
+    const nk = clamp((t - 0.3) / 0.15, 0, 1); if (nk > 0) { const sc = 1 + (1 - nk) * 0.6;
+      c.save(); c.translate(60, by + bh / 2 + 10); c.scale(sc, sc); c.globalAlpha = nk; c.textAlign = 'left'; c.font = 'italic 700 46px Oswald, sans-serif'; c.lineWidth = 8; c.strokeStyle = '#000'; c.fillStyle = '#ffb030';
+      c.strokeText('THE INSPECTOR', 0, 0); c.fillText('THE INSPECTOR', 0, 0); c.font = '700 15px Oswald, sans-serif'; c.fillStyle = '#ff4a5a'; c.lineWidth = 4; c.strokeText('NO TICKET, NO RIDE', 4, 24); c.fillText('NO TICKET, NO RIDE', 4, 24); c.restore(); }
+    c.restore();
+  }
+  // music for the Conductor's entrance: silence until the card, then the theme slams in
+  introMusic(): 'hush' | 'boss' | null {
+    if (this.bossIntro <= 0 || this.bossIntroLen !== CI_LEN) return null;
+    return CI_LEN - this.bossIntro < CI_CARD ? 'hush' : 'boss';
+  }
+  condIntro(dt: number, pad: Pad) {
+    const T = CI_LEN - this.bossIntro, T0 = T - dt, at = (k: number) => T0 < k && T >= k;
+    const e = this.enemies.find((o) => o.type === 'boss'); const home = this.room.width - 220;
+    if (e) { if (T < CI_STILLS) { e.st = 'walk'; e.face = -1; e.x = home + 420 * (1 - Math.min(1, T / (CI_STILLS - 0.2))); } else if (e.st === 'walk') { e.x = home; e.st = 'idle'; } }
+    // the carriage lights die, front to back, with a click each
+    for (let k = 0; k < 6; k++) if (at(0.15 + k * 0.16)) { sfx('clank'); this.shake = 2; }
+    if (at(1.0) || at(1.55)) sfx('whistle');
+    for (let k = 0; k < 4; k++) if (at(1.75 + k * 0.17)) sfx('step');
+    if (at(CI_STILLS)) { sfx('slam'); }
+    if (at(CI_STILLS + 0.8)) { sfx('brake'); }
+    if (at(CI_STILLS + 1.6)) { sfx('glint'); }
+    if (at(CI_STILLS + 2.4)) { sfx('clank'); sfx('growl'); }
+    if (at(CI_TICKET + 1.2)) { sfx('glass'); sfx('hitH'); sfx('slam'); this.shake = 18; this.rflash = 0.35; }
+    if (at(CI_CARD)) { sfx('boom'); sfx('bossRoar'); this.rflash = 0.5; this.shake = 14; if (NEWBOSS.has(bossSkin)) voice(bossSkin, 'taunt'); }
+    // a press skips to the card, and once on the card, out of it
+    if (T > 0.8 && (pad.attackP || pad.jumpP)) { if (T < CI_CARD) this.bossIntro = CI_LEN - CI_CARD + 0.001; else if (T > CI_CARD + 0.8) this.bossIntro = Math.min(this.bossIntro, 0.25); }
+    if (this.bossIntro - dt <= 0 && e) { e.x = home; e.st = 'idle'; e.cool = 1.0; }
+  }
+  drawCondIntro(c: CanvasRenderingContext2D, T: number, cam: number) {
+    const e = this.enemies.find((o) => o.type === 'boss');
+    const typed = (txt: string, t0: number, x: number, y: number, size: number, col = '#ffffff') => { const n = Math.floor(clamp((T - t0) / 0.045, 0, txt.length)); if (n <= 0) return;
+      c.save(); c.font = `700 ${size}px Oswald, sans-serif`; c.textAlign = 'center'; c.lineWidth = 6; c.strokeStyle = '#000'; c.fillStyle = col; const s = txt.slice(0, n); c.strokeText(s, x, y); c.fillText(s, x, y); c.restore(); };
+    const still = (key: string, t0: number, t1: number, zoom = 0.06, dx = 0) => { const im = IMG[key]; if (!im?.naturalWidth) return; const k = clamp((T - t0) / (t1 - t0), 0, 1), z = 1 + zoom * k, w = W * z, h = w * im.naturalHeight / im.naturalWidth;
+      c.drawImage(im, (W - w) / 2 + dx * k, (H - h) / 2, w, h); const cut = clamp((T - t0) / 0.08, 0, 1); if (cut < 1) { c.fillStyle = `rgba(255,20,40,${0.5 * (1 - cut)})`; c.fillRect(0, 0, W, H); } };
+    c.save();
+    if (T < CI_STILLS) {
+      // darkness sweeps from his end of the carriage towards Ren; only his eyes show in it
+      const edge = W * (1.05 - clamp(T / 1.0, 0, 1) * 1.25), g = c.createLinearGradient(edge - 120, 0, edge + 60, 0);
+      g.addColorStop(0, 'rgba(2,0,4,0)'); g.addColorStop(1, 'rgba(2,0,4,0.9)'); c.fillStyle = g; c.fillRect(edge - 120, 0, W - edge + 120, H);
+      if (T > 0.2) { c.fillStyle = 'rgba(2,0,4,0.9)'; c.fillRect(edge + 60, 0, W, H); }
+      if (e && T > 0.7) { const ex = e.x - cam + 14, ey = this.fy(e.z) - 262, k = clamp((T - 0.7) / 0.3, 0, 1) * (0.75 + 0.25 * Math.sin(T * 30));
+        c.globalCompositeOperation = 'lighter'; for (const o of [-9, 9]) { const g2 = c.createRadialGradient(ex + o, ey, 0, ex + o, ey, 26); g2.addColorStop(0, `rgba(255,220,210,${k})`); g2.addColorStop(0.3, `rgba(255,30,40,${0.8 * k})`); g2.addColorStop(1, 'rgba(255,0,0,0)'); c.fillStyle = g2; c.fillRect(ex + o - 26, ey - 26, 52, 52); }
+        c.globalCompositeOperation = 'source-over'; }
+      if (T > 1.0 && T < 1.9) typed('* WHEEEET *', 1.0, W / 2, H - 60, 22, '#ff8a8a');
+    } else if (T < CI_CARD) {
+      c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+      const S = CI_STILLS;
+      if (T < S + 0.8) still('cs_cond_1', S, S + 0.8, 0.12);
+      else if (T < S + 1.6) still('cs_cond_2', S + 0.8, S + 1.6, 0.05, -20);
+      else if (T < S + 2.4) still('cs_cond_3', S + 1.6, S + 2.4, 0.1);
+      else if (T < CI_TICKET) still('cs_cond_4', S + 2.4, CI_TICKET, 0.06, 20);
+      else if (T < CI_TICKET + 1.2) { still('cs_cond_5', CI_TICKET, CI_TICKET + 1.2, 0.04); }
+      else { const sh = T < CI_TICKET + 1.45 ? (Math.random() - 0.5) * 16 : 0; c.translate(sh, sh * 0.5); still('cs_cond_6', CI_TICKET + 1.2, CI_CARD, 0.1); c.setTransform(1, 0, 0, 1, 0, 0); }
+      // letterbox
+      c.fillStyle = '#000'; c.fillRect(0, 0, W, 64); c.fillRect(0, H - 64, W, 64);
+      if (T > CI_TICKET + 0.35 && T < CI_TICKET + 1.2) typed('"TICKET."', CI_TICKET + 0.35, W / 2, H - 22, 30);
+    } else {
+      // split screen: Ren from the left, the Conductor from the right, red speed lines, a typed line under them
+      const t = T - CI_CARD, slide = clamp(t / 0.22, 0, 1), out = T > CI_LEN - 0.3 ? (T - (CI_LEN - 0.3)) / 0.3 : 0;
+      c.fillStyle = `rgba(4,0,2,${0.85 * (1 - out)})`; c.fillRect(0, 0, W, H);
+      const top = 70, bot = H - 90, mid = W / 2;
+      const half = (key: string, left: boolean, fy: number) => { const im = IMG[key]; c.save(); c.beginPath();
+        if (left) { c.moveTo(0, top); c.lineTo(mid + 50, top); c.lineTo(mid - 50, bot); c.lineTo(0, bot); } else { c.moveTo(mid + 58, top); c.lineTo(W, top); c.lineTo(W, bot); c.lineTo(mid - 42, bot); }
+        c.closePath(); c.clip(); c.fillStyle = left ? '#0a0818' : '#1a0206'; c.fillRect(0, top, W, bot - top);
+        const off = (1 - slide) * (left ? -W * 0.6 : W * 0.6) + (left ? -1 : 1) * out * W;
+        if (im?.naturalWidth) { const dw = W * 0.62 * (1 + t * 0.02), dh = dw * im.naturalHeight / im.naturalWidth; c.drawImage(im, (left ? mid * 0.5 : mid * 1.5) - dw / 2 + off, (top + bot) / 2 - dh * fy, dw, dh); }
+        c.globalCompositeOperation = 'lighter'; for (let k = 0; k < 10; k++) { const yy = top + ((k * 53) % (bot - top)), xx = ((k * 211 + t * 2600 * (left ? 1 : -1)) % (W + 400) + W + 400) % (W + 400) - 200; c.fillStyle = left ? 'rgba(80,90,255,0.28)' : 'rgba(255,30,50,0.3)'; c.fillRect(xx, yy, 170, 2); }
+        c.restore(); };
+      half(HERO.id === 'kyoko' ? 'op_k_face' : 'op_face', true, 0.45); half(BOSS_INFO[bossSkin].face, false, 0.42);
+      c.strokeStyle = '#ff2a40'; c.lineWidth = 5; c.beginPath(); c.moveTo(mid + 54, top - 10); c.lineTo(mid - 46, bot + 10); c.stroke();
+      c.strokeStyle = '#ffd23a'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, top); c.lineTo(W, top); c.moveTo(0, bot); c.lineTo(W, bot); c.stroke();
+      if (t < 0.12) { c.fillStyle = `rgba(255,20,40,${0.6 * (1 - t / 0.12)})`; c.fillRect(0, 0, W, H); }
+      const nk = clamp((t - 0.25) / 0.15, 0, 1); if (nk > 0) { c.save(); c.globalAlpha = nk * (1 - out); c.font = 'italic 700 40px Oswald, sans-serif'; c.lineWidth = 7; c.strokeStyle = '#000';
+        c.textAlign = 'left'; c.fillStyle = '#e8e0ff'; c.strokeText(HERO.name, 24, bot - 16); c.fillText(HERO.name, 24, bot - 16);
+        c.textAlign = 'right'; c.fillStyle = '#ff2a40'; const bi = BOSS_INFO[bossSkin]; c.strokeText(bi.name, W - 24, top + 46); c.fillText(bi.name, W - 24, top + 46);
+        c.font = '700 14px Oswald, sans-serif'; c.lineWidth = 4; c.fillStyle = '#ffd23a'; c.strokeText(bi.sub, W - 26, top + 66); c.fillText(bi.sub, W - 26, top + 66);
+        c.font = 'italic 700 72px Oswald, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#ffd23a'; c.lineWidth = 9; c.strokeText('VS', mid + 4, (top + bot) / 2 + 24); c.fillText('VS', mid + 4, (top + bot) / 2 + 24); c.restore(); }
+      if (out <= 0) typed('LAST STOP, PASSENGER. EVERYBODY OFF.', CI_CARD + 0.6, W / 2, H - 40, 22, '#ffb0b0');
+    }
+    c.restore();
+  }
   drawBossIntro(c: CanvasRenderingContext2D, t: number) {
     c.save(); c.fillStyle = `rgba(6,0,2,${Math.min(0.75, t * 3)})`; c.fillRect(0, 0, W, H);
     const bh = 210, by = H * 0.5 - bh / 2 - 10, slide = Math.min(1, t / 0.18), out = t > 2.35 ? (t - 2.35) / 0.25 : 0;
@@ -2042,13 +2227,14 @@ export class Game {
     switch (e.st) {
       case 'enter': case 'walk': { const wa = d.w?.(); if (wa && wa.frames.length >= 4 && !(e.type === 'cop' && a !== A.cop)) { a = wa; i = Math.floor(this.time * 7 + e.slot * 3) % 4; } else i = d.walk[Math.floor(this.time * 6 + e.slot * 3) % d.walk.length]; break; }
       case 'idle': i = e.tauntT > 0 && Math.floor(this.time * 6) % 2 ? d.wind_f : d.idle; break;
-      case 'wind': i = e.type === 'brute' ? (e.pat === 'charge' ? 3 : 2) : e.type === 'knife' ? 0 : d.idle;
+      case 'wind': i = e.type === 'brute' ? (e.pat === 'charge' ? 3 : 2) : e.type === 'knife' ? 0 : e.type === 'inspector' ? 2 : d.idle;
         if (e.type === 'brute' && A.bruteX.frames.length >= 8 && (e.pat === 'grab' || e.pat === 'pound')) { a = A.bruteX; i = e.pat === 'grab' ? 6 : 7; }
         if (A.zombA.frames.length >= 8) { if (e.type === 'cop' && e.pat === 'smash' && isCop) { a = A.zombA; i = 5; } if (e.type === 'punk' && e.pat === 'bite') { a = A.zombA; i = 0; } }
         break;
-      case 'hold': i = d.atk; if (A.zombA.frames.length >= 8 && e.type === 'punk') { a = A.zombA; i = 1; } break;
+      case 'hold': i = e.type === 'inspector' ? (Math.floor(e.t * 8) % 2 ? 3 : 2) : d.atk; if (A.zombA.frames.length >= 8 && e.type === 'punk') { a = A.zombA; i = 1; } break;
       case 'atk': {
         i = e.type === 'brute' ? (e.pat === 'charge' ? 3 : 0) : d.atk;
+        if (e.type === 'inspector' && e.pat === 'combo3') i = e.t % 0.32 < 0.1 ? 2 : 3;
         const Z = A.zombA.frames.length >= 8 ? A.zombA : null;
         if (e.type === 'brute' && A.bruteX.frames.length >= 8 && (e.pat === 'grab' || e.pat === 'pound')) { a = A.bruteX; i = e.pat === 'grab' ? 6 : (e.t < 0.05 ? 7 : 3); if (e.pat === 'pound' && e.t >= 0.05) { a = e.a; i = 0; } }
         if (Z) {
@@ -2087,9 +2273,33 @@ export class Game {
     }
     if (e.type === 'boss') {
       if (bossSkin === 'conductor' && e.phase === 1 && A.boss2.frames.length >= 8) a = A.boss2; if (bossSkin === 'conductor' && e.phase === 2 && A.boss3.frames.length >= 8) a = A.boss3;
+      // the first form walks with a heavy 6-frame stride and breathes when he stands (new sheet)
+      const CW = A.condWalk; if (bossSkin === 'conductor' && e.phase === 0 && CW.frames.length >= 8) { if (e.st === 'walk') { a = CW; i = Math.floor(this.time * 7.5) % 6; } else if (e.st === 'idle') { a = CW; i = 6 + Math.floor(this.time * 1.4) % 2; } }
       if (e.st === 'wind' || e.st === 'lever') i = 0; if (e.st === 'atk' || e.st === 'dgrab' && e.t > 0.55 || e.st === 'hold') i = 2; if (e.st === 'hurt' || e.st === 'tired') i = 6; if (e.st === 'dying') i = 7; if (e.st === 'scream') i = 3; if (e.st === 'dgrab' && e.t <= 0.55) i = 3;
       if (e.st === 'atk' && e.pat === 'combo3') i = e.t % 0.32 < 0.1 ? 0 : 2;
       if (e.st === 'stuck') { i = 2; rot = Math.sin(this.time * 22) * 0.025; }
+      // first form: real wind-up, strike and follow-through frames for every attack (new sheet)
+      const CA = A.condAtk; if (bossSkin === 'conductor' && e.phase === 0 && CA.frames.length >= 8 && e.st !== 'fin') {
+        if (e.st === 'wind') { a = CA; i = e.t < 0.22 ? 7 : 0; }
+        else if (e.st === 'atk' && e.pat === 'combo3') { const ph = e.t % 0.32; a = CA; i = ph < 0.06 ? 0 : ph < 0.17 ? 1 : 2; }
+        else if (e.st === 'scream' || e.st === 'summon') { a = CA; i = e.t < 0.2 ? 7 : 3; }
+        else if (e.st === 'dgrab') { a = CA; i = e.t <= 0.55 ? 7 : 1; }
+        else if (e.st === 'leap' && e.vy < -500) { a = CA; i = 6; }
+        else if (e.st === 'land' && e.t < 0.35) { a = CA; i = 4; }
+        else if (e.st === 'lever') { a = CA; i = e.t < 0.5 ? 5 : 4; }
+        else if (e.st === 'stuck') { a = CA; i = 1; }
+      }
+      // first form: reactions (front / behind / guard / stun) and fighting on with a broken claw (new sheet)
+      const CR = A.condReact; if (bossSkin === 'conductor' && e.phase === 0 && CR.frames.length >= 8 && e.st !== 'fin' && e.st !== 'dying') {
+        if (e.clawOff > 0 && (e.st === 'idle' || e.st === 'walk' || e.st === 'tired')) { a = CR; i = 4; if (e.st === 'walk') rot = Math.sin(this.time * 9) * 0.03; }
+        else if (e.clawOff > 0 && (e.st === 'wind' || e.st === 'atk')) { a = CR; i = 5; }
+        else if (e.clawOff > 0 && (e.st === 'dgrab' || e.st === 'hold')) { a = CR; i = 6; }
+        else if (e.st === 'hurt') { a = CR; i = e.dizzy > 0 ? 3 : e.hitFront ? 0 : 1; }
+        else if (e.st === 'tired') { a = CR; i = 3; }
+        else if (e.blockT > 0 && (e.st === 'idle' || e.st === 'walk')) { a = CR; i = 2; }
+      }
+      if (e.st === 'xform' && A.condXform.frames.length >= 8) { a = A.condXform; i = (e.xf - 1) * 4 + Math.min(3, Math.floor(e.t / 0.27)); }
+      if (e.st === 'dying' && bossSkin === 'conductor' && A.condDeath.frames.length >= 8) { a = A.condDeath; i = e.t < 0.9 ? 0 : e.t < 1.7 ? 1 : e.t < 2.6 ? 2 : e.t < 3.2 ? 3 : 7; }
       if (e.st === 'dragc') i = 2;
       if (e.st === 'xleap' || e.st === 'xdive') i = 4; if (e.st === 'xwait') i = e.t > 1.0 && e.t < 1.5 ? 3 : 0;
       if (e.st === 'fin' && this.fin?.qte) { const q = this.fin.qte; a = e.phase === 2 && A.boss3.frames.length >= 8 ? A.boss3 : e.a; i = 2; finA = q.rt < 0 ? 1 : Math.max(0, 1 - (this.fin.t - q.rt - 1.0) / 0.7); if (q.rt < 0) rot = Math.sin(this.time * 50) * 0.02 * (0.3 + q.fill); }
@@ -2103,7 +2313,8 @@ export class Game {
     else if (e.st === 'wind') { tint = '#ff3030'; tA = Math.min(0.3, e.t * 0.9); }   // a steady red build-up, no strobing
     else { const l = this.litBy(e.x, this.fy(e.z) - 100); if (l) { tint = l[0]; tA = l[1]; } }
     const jit = e.hitT > 0 ? Math.sin(e.hitT * 90) * 4 * (e.hitT / 0.12) : 0;   // a quick shudder that dies away
-    const alpha = e.st === 'dying' ? Math.max(0, 1 - e.t * 1.6) : e.st === 'fin' ? Math.max(0, finA) : 1;
+    const cDie = e.st === 'dying' && a === A.condDeath; if (cDie) { tint = e.t > 3.2 ? '#ff5010' : undefined; tA = e.t > 3.2 ? Math.min(0.5, (e.t - 3.2) * 0.4) : 0; }
+    const alpha = cDie ? (e.t < 4.2 ? 1 : Math.max(0, 1 - (e.t - 4.2) / 0.7)) : e.st === 'dying' ? Math.max(0, 1 - e.t * 1.6) : e.st === 'fin' ? Math.max(0, finA) : 1;
     if (e.type === 'boss' && !tint && e.phase > 0 && a === A.boss) { tint = e.phase === 2 ? '#ff2020' : '#b030ff'; tA = 0.18 + 0.08 * Math.sin(this.time * 6); }
     // across on the other train: smaller, further off, in its window light
     let esc = e.type === 'boss' && a === A.brute ? 1.4 : 1, ey = y;
@@ -2118,9 +2329,17 @@ export class Game {
       c.restore(); }
     if (e.st === 'fin' && this.fin?.qte && this.fin.qte.rt >= 0) this.drawArmless(c, e, a, i, x + jit, ey, finA);
     else this.sprite(c, a, i, x + jit, ey, f, { tint, tintA: tA, rot, alpha, sc: esc });
+    // the claw, on its own, dragging itself away from him and burning out
+    if (cDie && e.t > 3.2 && e.t < 5.8) { const dir = -e.face, k = e.t < 5.0 ? 4 + (Math.floor(e.t * 8) % 2) : 6;
+      this.sprite(c, A.condDeath, k, this.crawlX(e) - cam, ey, dir > 0, { alpha: e.t < 5.3 ? 1 : Math.max(0, 1 - (e.t - 5.3) / 0.5), sc: esc }); }
     // colour split on a hit: cyan and red ghosts tear apart for a moment
     if (haze && e.hitT > 0) { const k = Math.min(1, e.hitT / 0.12), o = 6 * k; c.save(); c.globalCompositeOperation = 'lighter';
       this.sprite(c, a, i, x + jit - o, ey, f, { tint: '#00d8ff', tintA: 1, rot, alpha: 0.32 * k, sc: esc }); this.sprite(c, a, i, x + jit + o, ey - 1, f, { tint: '#ff1040', tintA: 1, rot, alpha: 0.32 * k, sc: esc }); c.restore(); }
+    // the tell: his eyes blaze red for a beat before every big move
+    if (e.type === 'boss' && bossSkin === 'conductor' && ((e.st === 'wind' || e.st === 'scream' || e.st === 'summon') && e.t < 0.3 || e.st === 'dgrab' && e.t < 0.55 || e.st === 'leap' && e.vy < -500)) {
+      const ex = x - e.face * 14, ey2 = ey - 262 * esc, k = 0.7 + 0.3 * Math.sin(this.time * 40); c.save(); c.globalCompositeOperation = 'lighter';
+      const g = c.createRadialGradient(ex, ey2, 0, ex, ey2, 60); g.addColorStop(0, `rgba(255,230,220,${k})`); g.addColorStop(0.25, `rgba(255,40,40,${0.8 * k})`); g.addColorStop(1, 'rgba(255,0,0,0)'); c.fillStyle = g; c.fillRect(ex - 60, ey2 - 60, 120, 120);
+      c.fillStyle = `rgba(255,60,50,${0.6 * k})`; c.fillRect(ex - 70, ey2 - 1.5, 140, 3); c.restore(); }
     // the weak spot: a burning heart that shows in his chest after a big attack
     if (e.type === 'boss' && (e.st === 'tired' || e.st === 'stuck' || e.st === 'hurt' && e.dizzy > 0)) { const hx = x - e.face * 6, hy = y - 150, pu = 1 + 0.25 * Math.sin(this.time * 12);
       c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(hx, hy, 0, hx, hy, 34 * pu); g.addColorStop(0, 'rgba(255,240,180,0.95)'); g.addColorStop(0.35, 'rgba(255,90,40,0.7)'); g.addColorStop(1, 'rgba(255,0,40,0)'); c.fillStyle = g; c.fillRect(hx - 40, hy - 40, 80, 80); c.restore(); }

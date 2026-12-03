@@ -6,7 +6,7 @@ import { ROOMS, KYO_START, heroOf, stageStart, STAGE_NAME } from './level';
 import { ready, IMG, A, drawFrame } from './assets';
 import { drawIntro, introLen, shotAt, setIntro } from './intro';
 import { setHero, HERO, idleOf, pickSheet } from './hero';
-import { sfx, music, unlock, recCount } from './audio';
+import { sfx, music, stopMusic, unlock, recCount } from './audio';
 import { S, saveSettings, DIFFS } from './settings';
 
 const cv = document.getElementById('game') as HTMLCanvasElement; const c = cv.getContext('2d')!;
@@ -271,7 +271,8 @@ function step(dt: number) {
     case 'play': {
       if (pad.startP) { scene = 'pause'; menuI = 0; sfx('menuMove'); break; }
       game.update(dt, pad);
-      if (game.room.exit.kind === 'boss' && game.bossIntro <= 0 && game.enemies.some((e) => e.type === 'boss')) music('boss');
+      const im = game.introMusic(); if (im === 'hush') stopMusic(); else if (im === 'boss') music('boss');
+      else if (game.room.exit.kind === 'boss' && game.bossIntro <= 0 && game.enemies.some((e) => e.type === 'boss')) music('boss');
       if (game.over) { scene = 'over'; st = 0; }
       if (game.cleared) { scene = 'clear'; st = 0; music('menu'); }
       break;
@@ -300,7 +301,7 @@ function render() {
     case 'card': drawCard(st); break;
     case 'into': drawInto(st); break;
     case 'play': case 'pause': case 'over': case 'clear': {
-      game.draw(c); hud(game);
+      game.draw(c); if (!game.introMusic()) hud(game);
       if (game.fade > 0) { c.fillStyle = `rgba(0,0,0,${game.fade})`; c.fillRect(0, 0, W, H); }
       if (scene === 'pause') { c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(0, 0, W, H); c.textAlign = 'center'; c.font = '64px Bangers, Impact'; c.fillStyle = '#ffd23a'; c.fillText('PAUSED', W / 2, 190);
         c.font = '700 26px Oswald'; ['RESUME', 'GOD MODE' + (godOn() ? ' (ON)' : '') + '  ▸', 'QUIT TO TITLE'].forEach((t, i) => { c.fillStyle = i === menuI ? '#fff' : '#9080b0'; c.fillText((i === menuI ? '▶ ' : '') + t, W / 2, 260 + i * 44); }); c.textAlign = 'left'; }

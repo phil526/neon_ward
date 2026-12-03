@@ -1,5 +1,5 @@
 // Stage 1: LAST TRAIN TO KUROZAKI. Rooms run left to right only; every exit is ahead of the player.
-export type EType = 'punk' | 'brute' | 'knife' | 'cop' | 'boss' | 'salary' | 'spitter';
+export type EType = 'punk' | 'brute' | 'knife' | 'cop' | 'boss' | 'salary' | 'spitter' | 'inspector';
 export interface Spawn { type: EType; side: 'L' | 'R' | 'T'; z?: number; delay?: number; name?: string; gun?: boolean }
 export interface Wave { at: number; spawns: Spawn[] }
 export interface PropDef { kind: 'crate' | 'boxes' | 'drum'; x: number; z: number; item?: 'rifle' | 'pistol' | 'bento' | 'coffee' }
@@ -90,7 +90,8 @@ export const ROOMS: Room[] = [
     waves: [
       { at: 250, spawns: [{ type: 'knife', side: 'R', name: 'HOLLOW' }, { type: 'knife', side: 'L', delay: 0.6, name: 'WISP' }, { type: 'punk', side: 'R', delay: 1, name: 'VEX' }] },
       { at: 1000, spawns: [{ type: 'cop', side: 'R', name: 'WARDEN', gun: true }, { type: 'cop', side: 'R', delay: 0.4, name: 'WARDEN', gun: true }, { type: 'punk', side: 'L', delay: 0.8, name: 'GRIT' }, { type: 'brute', side: 'R', delay: 1.8, name: 'GOLEM' }, { type: 'spitter', side: 'L', delay: 2.6, name: 'BLOATER' }] },
-      { at: 1600, spawns: [{ type: 'punk', side: 'R', name: 'SPIKE' }, { type: 'punk', side: 'L', delay: 0.2, name: 'JINX' }, { type: 'knife', side: 'R', delay: 0.8, name: 'WISP' }, { type: 'punk', side: 'R', delay: 1.6, name: 'SKAB' }, { type: 'punk', side: 'L', delay: 2.2, name: 'RAZOR' }] },
+      // the mid-boss: the possessed ticket inspector walks the length of the dark car, then his passengers join in
+      { at: 1600, spawns: [{ type: 'inspector', side: 'R', name: 'THE INSPECTOR' }, { type: 'punk', side: 'L', delay: 5, name: 'JINX' }, { type: 'knife', side: 'R', delay: 9, name: 'WISP' }, { type: 'punk', side: 'L', delay: 13, name: 'RAZOR' }] },
     ],
     props: [{ kind: 'crate', x: 860, z: 40, item: 'pistol' }, { kind: 'drum', x: 1300, z: 70 }, { kind: 'crate', x: 1820, z: 60, item: 'pistol' }],
     exit: { kind: 'ladder', label: 'UP THE LADDER TO THE ROOF' },
