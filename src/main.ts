@@ -4,7 +4,7 @@ import { skinButtons } from './buttons';
 import { Game, W, H, applyHeroMoves, ULTS, ULT_TIPS, STYLE_RANKS, STYLE_AT } from './game';
 import { ROOMS, KYO_START, heroOf, stageStart, STAGE_NAME } from './level';
 import { ready, IMG, A, drawFrame } from './assets';
-import { drawIntro, introLen, shotAt, setIntro } from './intro';
+import { drawIntro, introLen, shotAt, setIntro, STAGE_CS, csLen, drawStageCs } from './intro';
 import { setHero, HERO, idleOf, pickSheet } from './hero';
 import { sfx, music, stopMusic, unlock, recCount } from './audio';
 import { S, saveSettings, DIFFS } from './settings';
@@ -15,7 +15,10 @@ const touchEl = document.getElementById('touch')!;
 function fit() { const k = Math.min(innerWidth / W, innerHeight / H); cv.style.width = W * k + 'px'; cv.style.height = H * k + 'px'; }
 addEventListener('resize', fit); fit();
 
-type Scene = 'title' | 'select' | 'intro' | 'into' | 'play' | 'pause' | 'over' | 'clear' | 'card' | 'god' | 'moves';
+type Scene = 'title' | 'select' | 'intro' | 'into' | 'play' | 'pause' | 'over' | 'clear' | 'card' | 'god' | 'moves' | 'cs';
+let csKey = '';
+// the story cutscene for the stage just loaded, then its title card
+function toStage() { const r = game.room, k = heroOf(r) + (r.act || 1); if (STAGE_CS[k] && STAGE_CS[k].every((s) => !s.img || IMG[s.img])) { csKey = k; introT = 0; scene = 'cs'; st = 0; music('menu'); return; } scene = 'card'; cardNext = 'play'; st = 0; sfx('boom'); music('menu'); }
 let cardNext: Scene = 'play';
 let scene: Scene = 'title'; let st = 0; let game = new Game(); let menuI = 0; let introT = 0;
 const pad: Pad = blankPad();
@@ -58,8 +61,8 @@ function godChange(i: number, d: number) {
 function godGo() {
   const [hh] = GOD_STAGES[G.stage], rm = godRooms()[G.room]; if (!rm) return;
   unlock(); S.hero = hh === 'kyo' ? 'kyoko' : 'ren'; saveSettings(); setHero(S.hero); applyHeroMoves(S.hero);
-  game = new Game(); applyGod(game); game.load(rm[1]);
-  scene = 'card'; cardNext = 'play'; st = 0; sfx('menuOk'); sfx('boom'); music('menu');
+  game = new Game(); applyGod(game); game.load(rm[1]); sfx('menuOk');
+  if (G.room === 0) toStage(); else { scene = 'card'; cardNext = 'play'; st = 0; sfx('boom'); music('menu'); }
 }
 function godActivate(i: number) {
   if (i <= 5) { godChange(i, 1); return; }
@@ -276,6 +279,7 @@ function step(dt: number) {
     case 'title': titleUpdate(); music('menu'); break;
     case 'select': selectUpdate(); music('menu'); break;
     case 'god': godUpdate(); if (godFrom === 'title') music('menu'); break;
+    case 'cs': introT += dt; if (introT >= csLen(csKey) || (st > 0.4 && (pad.startP || pad.attackP))) { scene = 'card'; cardNext = 'play'; st = 0; sfx('boom'); } break;
     case 'intro': { const was = shotAt(introT); introT += dt; const now = shotAt(introT); if (now !== was && now.fx === 'title') sfx('boom'); if (now !== was && (now.img === 'op_arrive' || now.img === 'op_k_gate')) sfx('engine'); } if (introT >= introLen() || pad.startP || pad.attackP) { scene = 'card'; cardNext = 'into'; st = 0; sfx('boom'); } break;
     case 'into': if (st > 1.8 || (st > 0.4 && ok())) { scene = 'play'; game.hero.st = 'idle'; music('fight'); game.started = true; } break;
     case 'play': {
@@ -362,6 +366,7 @@ function render() {
     case 'select': drawSelect(); break;
     case 'god': drawGod(); break;
     case 'intro': drawIntro(c, introT); break;
+    case 'cs': drawStageCs(c, csKey, introT); break;
     case 'card': drawCard(st); break;
     case 'into': drawInto(st); break;
     case 'play': case 'pause': case 'over': case 'clear': case 'moves': {
@@ -382,7 +387,7 @@ function nextStage(): boolean {
   // a stage whose painted plates aren't in yet stays locked (the clear screen goes back to the title)
   if (!IMG[ROOMS[ri].bg[0]]) return false;
   const o = game; game = new Game(); applyGod(game); game.load(ri); game.score = o.score; game.hero.lives = o.hero.lives; game.hero.spirit = o.hero.spirit;
-  scene = 'card'; cardNext = 'play'; st = 0; sfx('boom'); music('menu'); return true;
+  toStage(); return true;
 }
 const stageTag = () => { const r = game.room, k = heroOf(r) + (r.act || 1); return `STAGE ${r.act || 1}: ${STAGE_NAME[k] || ''}`; };
 const STAGE_SUB: Record<string, string> = {
@@ -391,8 +396,8 @@ const STAGE_SUB: Record<string, string> = {
 };
 const STAGE_END: Record<string, string> = {
   ren1: '"Mio\'s further in. The ward\'s only getting started."  - TO BE CONTINUED', ren2: '"The serpent spoke of a rift. That\'s where she is."  - NEXT: THE RIFT',
-  ren3: '"I told you I\'d come for you, Mio."  - THE END', kyo1: '"The Matron was a symptom. The Ministry is the disease."  - NEXT: MINISTRY DOWN',
-  kyo2: '"Kagami opened the gates. Only the shrine can close them."  - NEXT: THOUSAND GATES', kyo3: '"The seal holds. For now."  - THE END',
+  ren3: '"I told you I\'d come for you, Mio." But the rift is still open.  - TO BE CONTINUED', kyo1: '"The Matron was a symptom. The Ministry is the disease."  - NEXT: MINISTRY DOWN',
+  kyo2: '"Kagami opened the gates. Only the shrine can close them."  - NEXT: THOUSAND GATES', kyo3: '"The seal holds. For now."  - TO BE CONTINUED',
 };
 // the OVA episode card: the stage's own painted plate behind a red slash, big brush lettering
 function drawCard(t: number) {
