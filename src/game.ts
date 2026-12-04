@@ -12,7 +12,7 @@ const fxCache = new Map<string, HTMLCanvasElement>();
 const REN_FIRE: [Rgb, Rgb, Rgb] = [[255, 225, 255], [190, 70, 255], [90, 0, 170]], KYO_FIRE: [Rgb, Rgb, Rgb] = [[255, 235, 235], [255, 50, 90], [150, 0, 30]];
 const SUPFX = 0.9, POSE_LEN = 1.3;
 // where each painted cut-in's eyes/action sit (fraction of the height), so the band crop frames them
-const CUT_FY: Record<string, number> = { ult_r0: 0.45, ult_r1: 0.42, ult_r2: 0.49, ult_k0: 0.47, ult_k1: 0.45 };
+const CUT_FY: Record<string, number> = { ult_r0: 0.45, ult_r1: 0.42, ult_r2: 0.49, ult_k0: 0.47, ult_k1: 0.45, ult_k2: 0.56 };
 function fxSheet(name: string, pal?: [Rgb, Rgb, Rgb]): CanvasImageSource | null {
   const im = IMG[name]; if (!im || !im.naturalWidth) return null; if (!pal || pal === HELL) return im;
   const key = name + ':' + pal.join('|'); const got = fxCache.get(key); if (got) return got;
@@ -1077,7 +1077,7 @@ export class Game {
       for (const d of sp.hounds!) {
         const x = d.x - cam, y = this.fy(d.z) - 58; if (x < -200 || x > W + 200) continue;
         // the painted hound: an 8-frame run cycle of a hound made of fire
-        if (drawFx(c, 'fx_hound', Math.floor(this.time * 20 + d.z), x, this.fy(d.z) + 10, 150 + (d.z % 3) * 12, 1, undefined, d.dir < 0)) { c.globalCompositeOperation = 'lighter'; continue; }
+        if (drawFx(c, 'fx_hound', Math.floor(this.time * 20 + d.z), x, this.fy(d.z) + 10, 150 + (d.z % 3) * 12, 1, undefined, d.dir < 0, true)) { c.globalCompositeOperation = 'lighter'; continue; }
         c.save(); c.translate(x, y); c.scale(d.dir, 1);
         // a hound of red flame: long body, head low, jaws open, two hot eyes
         const g = c.createLinearGradient(-150, 0, 40, 0); g.addColorStop(0, 'rgba(255,40,0,0)'); g.addColorStop(0.6, 'rgba(255,60,10,0.75)'); g.addColorStop(1, 'rgba(255,190,80,0.95)');
