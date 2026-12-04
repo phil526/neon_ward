@@ -973,7 +973,7 @@ export class Game {
     const sp = this.sup!, h = this.hero; sp.t += dt;
     if (sp.kind > 0) { if (sp.t >= 1.05) { if (!sp.go) { sp.go = true; this.ultStart(sp); } sp.a += dt; this.ultAct(sp, dt); } return; }
     if (sp.t >= 1.05) {
-      this.sup = null; this.supFx = SUPFX; this.ultPose = POSE_LEN; this.setH('idle'); h.inv = 0.8;
+      this.sup = null; this.supFx = SUPFX; this.ultPose = POSE_LEN + SUPFX; this.setH('idle'); h.inv = 0.8;
       this.shake = 24; this.freeze = 0.12; sfx('slam'); sfx('hitH'); sfx('burst');
       for (let k = 0; k < 5; k++) this.light(this.cam + W * (0.1 + k * 0.2), H * 0.45, 380, [200, 60, 255], 1.0, 0.6);
       for (const e of this.enemies) {
@@ -1111,11 +1111,11 @@ export class Game {
       tg.forEach((e, i) => {
         if (i < sp.boomI!) return; const k = clamp((a - i * 0.03) / 0.4, 0, 1), ex = e.x - cam, ey = this.fy(e.z) - e.y - 130;
         const x = hx + (ex - hx) * k, y = hy + (ey - hy) * k - Math.sin(k * Math.PI) * 60;
-        if (drawCell(c, 'fx_charm', i % 4, x, y, 46, k < 1 ? this.time * 12 + i : 0.2)) return;
+        if (drawCell(c, 'fx_charm', i % 4, x, y, 72, k < 1 ? this.time * 12 + i : 0.2)) return;
         c.save(); c.translate(x, y); c.rotate(k < 1 ? this.time * 12 + i : 0.2); c.fillStyle = '#f4ecd8'; c.fillRect(-7, -14, 14, 28); c.fillStyle = '#c0101a'; c.fillRect(-4, -10, 8, 3); c.fillRect(-1, -8, 2, 16); c.restore();
       });
       if (IMG.fx_charm?.naturalWidth) for (const b of sp.booms!) { const k = Math.min(1, b.t / 0.7); if (k >= 1) continue; const x = b.x - cam;
-        for (let q = 0; q < 9; q++) { const an = q * 0.7 + b.x * 0.01, d = 30 + 150 * Math.sqrt(k); drawCell(c, 'fx_charm', 4 + (q % 4), x + Math.cos(an) * d, b.y + Math.sin(an) * d * 0.7 + k * 40, 26, an + k * 6, 1 - k * k); } }
+        for (let q = 0; q < 9; q++) { const an = q * 0.7 + b.x * 0.01, d = 30 + 150 * Math.sqrt(k); drawCell(c, 'fx_charm', 4 + (q % 4), x + Math.cos(an) * d, b.y + Math.sin(an) * d * 0.7 + k * 40, 44, an + k * 6, 1 - k * k); } }
       c.globalCompositeOperation = 'lighter';
       for (const b of sp.booms!) { const k = Math.min(1, b.t / 0.45), x = b.x - cam; c.globalAlpha = 1 - k; c.strokeStyle = '#bfe6ff'; c.lineWidth = 4; c.beginPath(); c.arc(x, b.y, 30 + 90 * k, 0, 7); c.stroke(); c.lineWidth = 2; c.beginPath(); c.arc(x, b.y, 18 + 60 * k, 0, 7); c.stroke();
         // a kuji grid (five across, four down) inside the ring
@@ -2131,11 +2131,12 @@ export class Game {
   // the cut-in: the world darkens, a band slides across with the fighter's eyes and the move's name
   // after an ultimate: the hero's painted closing pose in a band (walking away from the smoke), sliding through
   drawPose(c: CanvasRenderingContext2D, t: number) {
+    if (t < 0) return; // waits for the spirit flourish to finish
     const im = IMG[HERO.id === 'kyoko' ? 'ult_end_kyo' : 'ult_end_ren']; if (!im?.naturalWidth) return;
     const bh = 170, by = H * 0.5 - bh / 2 + 40, inn = Math.min(1, t / 0.16), out = t > POSE_LEN - 0.22 ? (t - (POSE_LEN - 0.22)) / 0.22 : 0;
     c.save(); c.translate(-(1 - inn) * W + out * W * 1.2, 0);
     c.beginPath(); c.moveTo(0, by - 14); c.lineTo(W, by + 14); c.lineTo(W, by + bh + 14); c.lineTo(0, by + bh - 14); c.closePath(); c.save(); c.clip();
-    c.fillStyle = '#000'; c.fillRect(0, by - 20, W, bh + 40); drawBand(c, im, by - 14, bh + 28, 1.04 + t * 0.05, 0.45); c.restore();
+    c.fillStyle = '#000'; c.fillRect(0, by - 20, W, bh + 40); drawBand(c, im, by - 14, bh + 28, 1.04 + t * 0.05, 0.38); c.restore();
     c.strokeStyle = '#ffd23a'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, by - 14); c.lineTo(W, by + 14); c.moveTo(0, by + bh - 14); c.lineTo(W, by + bh + 14); c.stroke();
     c.restore();
   }
