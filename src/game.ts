@@ -857,7 +857,7 @@ export class Game {
       for (let k = 0; k < 2; k++) if (Math.random() < 0.7) this.parts.push({ x: rnd(10, this.gapX - 10), y: H - rnd(0, 20), vx: rnd(-260, 60), vy: -rnd(260, 620), t: 0, life: rnd(0.3, 0.6), kind: 'spark', col: Math.random() < 0.5 ? '#ffb040' : '#ffe080', s: 2, r: 0, vr: 0 });
     }
     // lights out: in phase 2 the cab goes black now and then; only his eyes and claw show
-    if (boss && (bossSkin !== 'conductor' || this.room.id === 'cab') && boss.phase >= 1 && !this.onRoof) {
+    if (boss && bossSkin === 'conductor' && this.room.id === 'cab' && boss.phase >= 1 && !this.onRoof) {
       if (this.darkT > 0) { this.darkT -= dt; if (this.darkT <= 0) { sfx('clank'); this.addTag('LIGHTS BACK', 0); } }
       else { this.darkCd -= dt; if (this.darkCd <= 0 && (boss.st === 'idle' || boss.st === 'walk')) { this.darkT = 5; this.darkCd = 13; sfx('clank'); sfx('warn'); this.addTag('LIGHTS OUT', 0); } }
     } else this.darkT = 0;
@@ -894,7 +894,6 @@ export class Game {
       e.phase = want; e.st = 'summon'; e.t = 0.4; e.atkHit = true; this.freeze = 0.3; this.shake = 22; this.rflash = 0.4; sfx('bossRoar');
       // phase 2: he hauls the coupling pin, the cab tears free of the train and the back wall is gone
       if (want === 1 && bossSkin === 'conductor' && this.room.id === 'cab' && !this.gapX) { this.uncT = 0.01; this.darkCd = 6; }
-      if (want === 1 && bossSkin !== 'conductor') this.darkCd = 7;
       this.addTag(BOSS_INFO[bossSkin].phase[want - 1], 0);
       this.light(e.x, this.fy(e.z) - 160, 500, BOSS_INFO[bossSkin].wave, 1.6, 0.8);
       if (Math.abs(h.x - e.x) < 220) { this.hurtHero(4, Math.sign(h.x - e.x || 1), true); }
@@ -2353,7 +2352,7 @@ export class Game {
   // music for the Conductor's entrance: silence until the card, then the theme slams in
   introMusic(): 'hush' | 'boss' | null {
     if (this.bossIntro <= 0 || this.bossIntroLen !== CI_LEN) return null;
-    return CI_LEN - this.bossIntro < CI_CARD ? 'hush' : 'boss';
+    return 'boss';
   }
   condIntro(dt: number, pad: Pad) {
     const T = CI_LEN - this.bossIntro, T0 = T - dt, at = (k: number) => T0 < k && T >= k;
