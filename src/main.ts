@@ -1,10 +1,10 @@
 // NEON WARD (working title): the opening drive, then Stage 1 - LAST TRAIN TO KUROZAKI.
 import { pollInput, initTouch, touch, blankPad, Pad, XBOX, applyDpad } from './input';
 import { skinButtons } from './buttons';
-import { Game, W, H, applyHeroMoves, ULTS, ULT_TIPS, STYLE_RANKS, STYLE_AT } from './game';
+import { Game, W, H, bossTheme, applyHeroMoves, ULTS, ULT_TIPS, STYLE_RANKS, STYLE_AT } from './game';
 import { ROOMS, KYO_START, heroOf, stageStart, STAGE_NAME } from './level';
 import { ready, IMG, A, drawFrame, imgsReady, PACK } from './assets';
-import { drawIntro, introLen, shotAt, setIntro, STAGE_CS, csLen, drawStageCs } from './intro';
+import { drawIntro, introLen, shotAt, setIntro, STAGE_CS, csLen, drawStageCs, preloadVids, stopVids } from './intro';
 import { setHero, HERO, idleOf, pickSheet } from './hero';
 import { sfx, music, stopMusic, unlock, recCount, musState } from './audio';
 import { S, saveSettings, DIFFS } from './settings';
@@ -18,7 +18,7 @@ addEventListener('resize', fit); fit();
 type Scene = 'title' | 'select' | 'intro' | 'into' | 'play' | 'pause' | 'over' | 'clear' | 'card' | 'god' | 'moves' | 'cs';
 let csKey = '';
 // the story cutscene for the stage just loaded, then its title card
-function toStage() { const r = game.room, k = heroOf(r) + (r.act || 1); if (STAGE_CS[k] && STAGE_CS[k].every((s) => !s.img || IMG[s.img])) { csKey = k; introT = 0; scene = 'cs'; st = 0; music('menu'); return; } scene = 'card'; cardNext = 'play'; st = 0; sfx('boom'); music('menu'); }
+function toStage() { const r = game.room, k = heroOf(r) + (r.act || 1); if ((r.act || 1) === 6) preloadVids('end_' + heroOf(r)); if (STAGE_CS[k] && STAGE_CS[k].every((s) => !s.img || IMG[s.img])) { csKey = k; introT = 0; scene = 'cs'; st = 0; music('menu'); return; } scene = 'card'; cardNext = 'play'; st = 0; sfx('boom'); music('menu'); }
 let cardNext: Scene = 'play';
 // stage packs (stages 4-6) stream in after boot: the card holds until the room's pictures are here
 const roomLoaded = () => imgsReady([...game.room.bg, ...ROOMS.filter((r) => heroOf(r) === heroOf(game.room) && (r.act || 1) === (game.room.act || 1)).flatMap((r) => r.bg)], PACK);
@@ -285,14 +285,14 @@ function step(dt: number) {
     case 'title': titleUpdate(); music('menu'); break;
     case 'select': selectUpdate(); music('menu'); break;
     case 'god': godUpdate(); if (godFrom === 'title') music('menu'); break;
-    case 'cs': introT += dt; if (introT >= csLen(csKey) || (st > 0.4 && (pad.startP || pad.attackP))) { if (csKey.startsWith('end_')) { scene = 'title'; menuI = 0; st = 0; music('menu'); break; } scene = 'card'; cardNext = 'play'; st = 0; sfx('boom'); } break;
+    case 'cs': introT += dt; if (introT >= csLen(csKey) || (st > 0.4 && (pad.startP || pad.attackP))) { stopVids(); if (csKey.startsWith('end_')) { scene = 'title'; menuI = 0; st = 0; music('menu'); break; } scene = 'card'; cardNext = 'play'; st = 0; sfx('boom'); } break;
     case 'intro': { const was = shotAt(introT); introT += dt; const now = shotAt(introT); if (now !== was && now.fx === 'title') sfx('boom'); if (now !== was && (now.img === 'op_arrive' || now.img === 'op_k_gate')) sfx('engine'); } if (introT >= introLen() || pad.startP || pad.attackP) { scene = 'card'; cardNext = 'into'; st = 0; sfx('boom'); } break;
     case 'into': if (st > 1.8 || (st > 0.4 && ok())) { scene = 'play'; game.hero.st = 'idle'; music('fight'); game.started = true; } break;
     case 'play': {
       if (pad.startP) { scene = 'pause'; menuI = 0; sfx('menuMove'); break; }
       game.update(dt, pad);
-      const im = game.introMusic(); if (im === 'hush') stopMusic(); else if (im === 'boss') music('boss');
-      else if (game.room.exit.kind === 'boss' && game.enemies.some((e) => e.type === 'boss')) music('boss');
+      const im = game.introMusic(); if (im === 'hush') stopMusic(); else if (im === 'boss') music(bossTheme());
+      else if (game.room.exit.kind === 'boss' && game.enemies.some((e) => e.type === 'boss')) music(bossTheme());
       if (game.over) { scene = 'over'; st = 0; }
       if (game.cleared) { scene = 'clear'; st = 0; music('menu'); }
       break;
@@ -308,7 +308,7 @@ function step(dt: number) {
     case 'moves': if (st > 0.2 && (ok() || pad.specialP || pausePick >= 0)) { pausePick = -1; scene = 'pause'; sfx('menuMove'); } break;
     case 'over': if (st > 1.5 && ok()) { // continue from this room
       const ri = game.ri, sc = game.score; game = new Game(); applyGod(game); game.load(ri); game.score = sc; scene = 'play'; music('fight'); } break;
-    case 'clear': if (st > 3 && ok()) { if (!nextStage()) { const k = 'end_' + heroOf(game.room); if ((game.room.act || 1) === 6 && STAGE_CS[k] && STAGE_CS[k].every((s) => !s.img || IMG[s.img])) { csKey = k; introT = 0; scene = 'cs'; st = 0; music('ova'); } else { scene = 'title'; menuI = 0; } } } break;
+    case 'clear': if (st > 3 && ok()) { if (!nextStage()) { const k = 'end_' + heroOf(game.room); if ((game.room.act || 1) === 6 && STAGE_CS[k] && STAGE_CS[k].every((s) => !s.img || IMG[s.img])) { preloadVids(k); csKey = k; introT = 0; scene = 'cs'; st = 0; music('ova'); } else { scene = 'title'; menuI = 0; } } } break;
     case 'card': { if ((st > 3.4 || (st > 0.8 && ok())) && roomLoaded()) { scene = cardNext; st = 0; if (cardNext === 'play') { game.started = true; music('fight'); } } break; }
   }
 }

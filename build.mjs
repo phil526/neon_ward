@@ -36,4 +36,6 @@ if (fs.existsSync('audio/out')) { fs.rmSync('dist/audio', { recursive: true, for
 // the recorded OVA score (v26) streams from music/ next to the page
 if (fs.existsSync('music')) { fs.rmSync('dist/music', { recursive: true, force: true }); fs.cpSync('music', 'dist/music', { recursive: true }); }
 // GitHub Pages copy at the repo root: same page, reading the processed audio straight from audio/out/
+// v35 ending clips (MAGI-2) stream from video/ next to the page
+if (fs.existsSync('video')) { fs.rmSync('dist/video', { recursive: true, force: true }); fs.cpSync('video', 'dist/video', { recursive: true }); }
 fs.writeFileSync('index.html', html.replace('<script>', () => "<script>window.__AUDIO_BASE='audio/out/';</script>\n<script>"));
