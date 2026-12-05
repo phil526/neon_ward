@@ -4,3 +4,5 @@ dist/
 __pycache__/
 kf_*.png
 assets/audio/music_raw/
+art/music_raw/
+art/video_raw/

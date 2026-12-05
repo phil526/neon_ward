@@ -2,7 +2,7 @@
 import { IMG } from './assets';
 import { W, H } from './game';
 
-interface Shot { img: string; dur: number; z0: number; z1: number; x0: number; x1: number; y0: number; y1: number; fx?: 'lamps' | 'streaks' | 'face' | 'glow' | 'tape' | 'rain' | 'photo' | 'gate' | 'title' | 'tide'; text?: string; who?: string; credit?: [string, string]; cpos?: 'tl' | 'bl' | 'tr' | 'br' | 'c'; crop?: [number, number, number, number] }
+interface Shot { img: string; dur: number; z0: number; z1: number; x0: number; x1: number; y0: number; y1: number; fx?: 'lamps' | 'streaks' | 'face' | 'glow' | 'tape' | 'rain' | 'photo' | 'gate' | 'title' | 'tide'; text?: string; who?: string; credit?: [string, string]; cpos?: 'tl' | 'bl' | 'tr' | 'br' | 'c'; crop?: [number, number, number, number]; vid?: string }
 // OVA opening titles: slow pans, credits fading in over the pictures, a title card, then the arrival
 export const SHOTS_REN: Shot[] = [
   { img: 'op_garage', dur: 4.4, z0: 1.18, z1: 1.04, x0: 0, x1: 0, y0: 0.04, y1: 0, fx: 'lamps', credit: ['NEON WARD PROJECT', 'presents'], cpos: 'c' },
@@ -48,17 +48,18 @@ export const STAGE_CS: Record<string, Shot[]> = {
     { img: 'op_k_face', dur: 4.4, z0: 1.04, z1: 1.14, x0: 0.02, x1: -0.02, y0: 0, y1: 0, fx: 'face', text: 'Orders can burn. We tear her out first.', who: 'KYOKO' },
   ],
   // the ending, after the Last Passenger falls (one per fighter), then back to the title
+  // endings: the MAGI-2 clip (15 s) runs under the first three captions and holds its last frame for THE END; stills are the fallback
   end_ren: [
-    { img: 'cs_f_end', dur: 4.4, z0: 1.16, z1: 1.03, x0: 0, x1: 0, y0: -0.03, y1: 0.02, fx: 'glow', text: 'The gates closed one by one. By sunrise the ward was quiet for the first time in six months.', who: 'REN' },
-    { img: 'cs_f_end', dur: 4.4, z0: 1.7, z1: 1.82, x0: 0.2, x1: 0.22, y0: 0.03, y1: 0.03, fx: 'glow', text: 'Mio woke up on the platform and asked me what day it was.', who: 'REN' },
-    { img: 'op_face', dur: 4.4, z0: 1.02, z1: 1.12, x0: 0, x1: 0.02, y0: 0.02, y1: -0.02, fx: 'face', text: 'Kyoko was gone before the army came. She left her card. The word Ministry was crossed out.', who: 'REN' },
-    { img: 'cs_f_end', dur: 4.4, z0: 1.02, z1: 1.16, x0: 0, x1: 0, y0: 0.02, y1: -0.02, fx: 'glow', text: '', credit: ['THE END', 'thank you for playing NEON WARD'], cpos: 'c' },
+    { vid: 'end_ren', img: 'cs_f_end', dur: 5, z0: 1.16, z1: 1.03, x0: 0, x1: 0, y0: -0.03, y1: 0.02, fx: 'glow', text: 'The gates closed one by one. By sunrise the ward was quiet for the first time in six months.', who: 'REN' },
+    { vid: 'end_ren', img: 'cs_f_end', dur: 5, z0: 1.7, z1: 1.82, x0: 0.2, x1: 0.22, y0: 0.03, y1: 0.03, fx: 'glow', text: 'Mio woke up on the platform and asked me what day it was.', who: 'REN' },
+    { vid: 'end_ren', img: 'op_face', dur: 5.2, z0: 1.02, z1: 1.12, x0: 0, x1: 0.02, y0: 0.02, y1: -0.02, fx: 'face', text: 'Kyoko was gone before the army came. She left her card. The word Ministry was crossed out.', who: 'REN' },
+    { vid: 'end_ren', img: 'cs_f_end', dur: 4.6, z0: 1.02, z1: 1.16, x0: 0, x1: 0, y0: 0.02, y1: -0.02, fx: 'glow', text: '', credit: ['THE END', 'thank you for playing NEON WARD'], cpos: 'c' },
   ],
   end_kyo: [
-    { img: 'cs_f_end', dur: 4.4, z0: 1.16, z1: 1.03, x0: 0, x1: 0, y0: -0.03, y1: 0.02, fx: 'glow', text: 'The gates closed one by one. By sunrise the ward was quiet for the first time in six months.', who: 'KYOKO' },
-    { img: 'cs_f_end', dur: 4.4, z0: 1.7, z1: 1.82, x0: 0.2, x1: 0.22, y0: 0.03, y1: 0.03, fx: 'glow', text: 'The girl walked home with the detective. Nobody from the Ministry came to collect her.', who: 'KYOKO' },
-    { img: 'op_k_face', dur: 4.4, z0: 1.04, z1: 1.14, x0: 0.02, x1: -0.02, y0: 0, y1: 0, fx: 'face', text: 'I wrote the report. One line. Case closed.', who: 'KYOKO' },
-    { img: 'cs_f_end', dur: 4.4, z0: 1.02, z1: 1.16, x0: 0, x1: 0, y0: 0.02, y1: -0.02, fx: 'glow', text: '', credit: ['THE END', 'thank you for playing NEON WARD'], cpos: 'c' },
+    { vid: 'end_kyo', img: 'cs_f_end', dur: 5, z0: 1.16, z1: 1.03, x0: 0, x1: 0, y0: -0.03, y1: 0.02, fx: 'glow', text: 'The gates closed one by one. By sunrise the ward was quiet for the first time in six months.', who: 'KYOKO' },
+    { vid: 'end_kyo', img: 'cs_f_end', dur: 5, z0: 1.7, z1: 1.82, x0: 0.2, x1: 0.22, y0: 0.03, y1: 0.03, fx: 'glow', text: 'The girl walked home with the detective. Nobody from the Ministry came to collect her.', who: 'KYOKO' },
+    { vid: 'end_kyo', img: 'op_k_face', dur: 5.2, z0: 1.04, z1: 1.14, x0: 0.02, x1: -0.02, y0: 0, y1: 0, fx: 'face', text: 'I wrote the report. One line. Case closed.', who: 'KYOKO' },
+    { vid: 'end_kyo', img: 'cs_f_end', dur: 4.6, z0: 1.02, z1: 1.16, x0: 0, x1: 0, y0: 0.02, y1: -0.02, fx: 'glow', text: '', credit: ['THE END', 'thank you for playing NEON WARD'], cpos: 'c' },
   ],
   ren4: [
     { img: 'cs_r4_proc', dur: 4.6, z0: 1.16, z1: 1.03, x0: 0, x1: 0, y0: -0.03, y1: 0.02, fx: 'glow', text: 'For one night Mio was safe. Then the dancers came, and she walked out with them like she was dreaming.', who: 'REN' },
@@ -118,6 +119,25 @@ export const STAGE_CS: Record<string, Shot[]> = {
   ],
 };
 export const csLen = (k: string) => (STAGE_CS[k] || []).reduce((a, s) => a + s.dur, 0);
+// v35 (Philip 5 Dec: animated endings made with MAGI-2): a shot with vid plays video/<vid>.mp4 (muted, the OVA score keeps playing),
+// in step with the cutscene clock across every shot that shares the clip; until the clip can play, the shot's still is shown instead
+const VIDS: Record<string, HTMLVideoElement> = {};
+function vidFor(n: string) {
+  let v = VIDS[n];
+  if (!v) { v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.setAttribute('playsinline', ''); v.src = (((window as any).__VIDEO_BASE as string | undefined) ?? 'video/') + n + '.mp4'; VIDS[n] = v; try { v.load(); } catch { /* */ } }
+  return v;
+}
+export function preloadVids(k: string) { for (const s of STAGE_CS[k] || []) if (s.vid) vidFor(s.vid); }
+export function stopVids() { for (const n in VIDS) { const v = VIDS[n]; if (!v.paused) v.pause(); } }
+function vidTime(s: Shot, t: number) { let acc = 0; for (const o of SHOTS) { if (o.vid === s.vid) return t - acc; acc += o.dur; } return 0; }
+function drawVid(c: CanvasRenderingContext2D, s: Shot, t: number) {
+  const v = vidFor(s.vid as string); if (v.readyState < 2 || !v.videoWidth || v.error) return false;
+  const vt = Math.max(0, vidTime(s, t)), d = v.duration || 0;
+  if (d && vt < d - 0.08) { if (Math.abs(v.currentTime - vt) > 0.5) { try { v.currentTime = vt; } catch { /* */ } } if (v.paused) v.play().catch(() => { /* */ }); }
+  else if (!v.paused) v.pause();
+  const sc = Math.max(W / v.videoWidth, H / v.videoHeight), iw = v.videoWidth * sc, ih = v.videoHeight * sc;
+  c.drawImage(v, (W - iw) / 2, (H - ih) / 2, iw, ih); return true;
+}
 export function drawStageCs(c: CanvasRenderingContext2D, k: string, t: number) { const keep = SHOTS; SHOTS = STAGE_CS[k] || keep; try { drawIntro(c, t); } finally { SHOTS = keep; } }
 export let SHOTS = SHOTS_REN; let subtitle = 'L A S T   T R A I N   T O   K U R O Z A K I';
 export function setIntro(id: 'ren' | 'kyoko') { SHOTS = id === 'kyoko' ? SHOTS_KYO : SHOTS_REN; subtitle = id === 'kyoko' ? 'Q U A R A N T I N E   L I N E' : 'L A S T   T R A I N   T O   K U R O Z A K I'; }
@@ -164,6 +184,7 @@ export function drawIntro(c: CanvasRenderingContext2D, t: number) {
 }
 function drawShot(c: CanvasRenderingContext2D, s: Shot, lt: number, t: number) {
   const im = IMG[s.img]; const e = lt < 0.5 ? 2 * lt * lt : 1 - Math.pow(-2 * lt + 2, 2) / 2;
+  if (s.vid && drawVid(c, s, t)) return;
   const z = s.z0 + (s.z1 - s.z0) * e, ox = (s.x0 + (s.x1 - s.x0) * e) * W, oy = (s.y0 + (s.y1 - s.y0) * e) * H;
   c.save(); c.translate(W / 2 + ox, H / 2 + oy); c.scale(z, z);
   let iw = W, ih = H;

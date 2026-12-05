@@ -3,6 +3,8 @@ import { A, Atlas, IMG, drawFrame, tipOf } from './assets';
 import { ROOMS, Room, EType, Spawn, PropDef, stageOf, heroOf, CAB_ROOF, BACK_Y } from './level';
 type BossSkin = 'conductor' | 'matron' | 'baron' | 'abbot' | 'kagami' | 'fox' | 'madam' | 'hag' | 'anchor' | 'director' | 'lastpass';
 let bossSkin: BossSkin = 'conductor';
+// v35 (Philip 5 Dec: "spend the credits" on boss music): every boss has its own recorded theme, music/boss_<skin>.mp3; the Conductor keeps boss.mp3
+export const bossTheme = () => (bossSkin === 'conductor' ? 'boss' : 'boss_' + bossSkin);
 type Rgb = [number, number, number];
 interface BossInfo { fy?: number; name: string; sub: string; face: string; down: string; wave: Rgb; fire: [Rgb, Rgb, Rgb]; minions: [EType, string][]; phase: [string, string] }
 const HELL: [Rgb, Rgb, Rgb] = [[255, 220, 120], [255, 110, 20], [255, 40, 0]];

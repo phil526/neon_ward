@@ -240,6 +240,8 @@ SONGS.drive = SONGS.ova;
 // streamed through an <audio> element into the mix. If a file can't load, the synth score below plays instead.
 const REC_MUS = 0.85;
 const MFILE: Record<string, string> = { menu: 'menu', fight: 'fight', boss: 'boss', ova: 'ova', drive: 'ova' };
+// v35: one recorded theme per boss (falls back to the synth boss song if a file can't load)
+for (const b of ['matron', 'baron', 'abbot', 'kagami', 'fox', 'madam', 'hag', 'anchor', 'director', 'lastpass']) { MFILE['boss_' + b] = 'boss_' + b; SONGS['boss_' + b] = SONGS.boss; }
 let musFail = false; const musEls: Record<string, HTMLAudioElement> = {}; let curEl: HTMLAudioElement | null = null;
 const musBase = () => ((window as any).__MUSIC_BASE as string | undefined) ?? 'music/';
 function startFile(name: string) {
