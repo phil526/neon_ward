@@ -1,5 +1,5 @@
 // Stage 1: LAST TRAIN TO KUROZAKI. Rooms run left to right only; every exit is ahead of the player.
-export type EType = 'punk' | 'brute' | 'knife' | 'cop' | 'boss' | 'salary' | 'spitter' | 'inspector' | 'collector' | 'diver' | 'major' | 'gatekeeper' | 'crow' | 'lantern' | 'drone' | 'hostess' | 'nurse' | 'doctor' | 'soldier' | 'dancer' | 'taiko' | 'drowned' | 'worker' | 'camera' | 'boom' | 'agent' | 'hazmat';
+export type EType = 'punk' | 'brute' | 'knife' | 'cop' | 'boss' | 'salary' | 'spitter' | 'inspector' | 'collector' | 'diver' | 'major' | 'gatekeeper' | 'crow' | 'lantern' | 'drone' | 'hostess' | 'nurse' | 'doctor' | 'soldier' | 'dancer' | 'taiko' | 'drowned' | 'worker' | 'camera' | 'boom' | 'agent' | 'hazmat' | 'passenger' | 'porter' | 'rival';
 export interface Spawn { type: EType; side: 'L' | 'R' | 'T'; z?: number; delay?: number; name?: string; gun?: boolean }
 export interface Wave { at: number; spawns: Spawn[] }
 export interface PropDef { kind: 'crate' | 'boxes' | 'drum'; x: number; z: number; item?: 'rifle' | 'pistol' | 'bento' | 'coffee' }
@@ -467,6 +467,46 @@ export const ROOMS: Room[] = [
     exit: { kind: 'boss', label: '' },
   },
 ];
+// ---------------- Stage 6, shared: THE LAST STOP (the crater, the ghost platform, the end of the line) ----------------
+// both fighters play the same three rooms; each hero gets a copy so the stage runs on from their own stage 5
+function finale(hero: 'ren' | 'kyo'): Room[] {
+  const p = hero === 'ren' ? 'r6_' : 'k6_', rival = hero === 'ren' ? 'KYOKO SHIBA' : 'REN ASAGIRI';
+  return [
+    {
+      id: p + 'crater', stage: hero, act: 6, title: 'THE LAST STOP - THE CRATER', bg: ['bg_f_crater'], bgFallback: ['#04060a', '#10201a'],
+      width: 2166, floorTop: 396, floorBot: 532, dark: 0.36, tint: [4, 10, 8], mirror: 'odd',
+      lamps: [...both([180, 560, 920], 90, 220, [140, 255, 200], 0.3), ...both([380, 760], 200, 160, [255, 80, 60], 0.25)],
+      waves: [
+        { at: 150, spawns: [{ type: 'passenger', side: 'R', name: 'PALE PASSENGER' }, { type: 'passenger', side: 'R', delay: 0.3, name: 'PALE PASSENGER' }, { type: 'passenger', side: 'L', delay: 0.8, name: 'PALE PASSENGER' }, { type: 'punk', side: 'L', delay: 1.4, name: 'THRALL' }, { type: 'passenger', side: 'R', delay: 1.8, name: 'PALE PASSENGER' }] },
+        { at: 800, spawns: [{ type: 'porter', side: 'R', name: 'BAGGAGE PORTER' }, { type: 'passenger', side: 'L', delay: 0.6, name: 'PALE PASSENGER' }, { type: 'passenger', side: 'L', delay: 0.9, name: 'PALE PASSENGER' }, { type: 'dancer', side: 'R', delay: 1.6, name: 'MASKED DANCER' }, { type: 'drowned', side: 'L', delay: 2.2, name: 'DROWNED DIVER' }] },
+        { at: 1500, spawns: [{ type: 'porter', side: 'R', name: 'BAGGAGE PORTER' }, { type: 'passenger', side: 'L', delay: 0.4, name: 'PALE PASSENGER' }, { type: 'passenger', side: 'R', delay: 0.8, name: 'PALE PASSENGER' }, { type: 'agent', side: 'L', delay: 1.4, name: 'MINISTRY AGENT' }, { type: 'camera', side: 'R', delay: 2.0, name: 'CAMERAMAN' }, { type: 'passenger', side: 'L', delay: 2.4, name: 'PALE PASSENGER' }] },
+      ],
+      props: [{ kind: 'boxes', x: 520, z: 70, item: 'bento' }, { kind: 'crate', x: 1050, z: 35, item: 'pistol' }, { kind: 'drum', x: 1400, z: 75 }, { kind: 'boxes', x: 1880, z: 50, item: 'coffee' }],
+      exit: { kind: 'door', label: 'ON TO THE LAST PLATFORM' },
+    },
+    {
+      id: p + 'platform', stage: hero, act: 6, title: 'THE LAST STOP - THE LAST PLATFORM', bg: ['bg_f_platform'], bgFallback: ['#04080a', '#102018'],
+      width: 2166, floorTop: 398, floorBot: 532, dark: 0.4, tint: [4, 10, 8], mirror: 'odd', demon: 1700,
+      lamps: [...both([150, 500, 860], 70, 200, [160, 255, 210], 0.35), ...both([320, 690], 250, 130, [255, 220, 160], 0.2)],
+      waves: [
+        { at: 200, spawns: [{ type: 'passenger', side: 'R', name: 'PALE PASSENGER' }, { type: 'passenger', side: 'L', delay: 0.4, name: 'PALE PASSENGER' }, { type: 'porter', side: 'R', delay: 1.0, name: 'BAGGAGE PORTER' }, { type: 'passenger', side: 'L', delay: 1.4, name: 'PALE PASSENGER' }, { type: 'passenger', side: 'R', delay: 1.8, name: 'PALE PASSENGER' }] },
+        { at: 950, spawns: [{ type: 'rival', side: 'R', name: rival }] },
+        { at: 1600, spawns: [{ type: 'porter', side: 'R', name: 'BAGGAGE PORTER' }, { type: 'porter', side: 'L', delay: 0.8, name: 'BAGGAGE PORTER' }, { type: 'passenger', side: 'R', delay: 1.2, name: 'PALE PASSENGER' }, { type: 'passenger', side: 'L', delay: 1.5, name: 'PALE PASSENGER' }, { type: 'hazmat', side: 'R', delay: 2.0, name: 'CLEANER' }, { type: 'taiko', side: 'L', delay: 2.6, name: 'TAIKO DRUMMER' }] },
+      ],
+      props: [{ kind: 'crate', x: 600, z: 40, item: 'rifle' }, { kind: 'boxes', x: 1300, z: 70, item: 'bento' }, { kind: 'drum', x: 1800, z: 75 }],
+      exit: { kind: 'stairs', label: 'DOWN TO THE END OF THE LINE' },
+    },
+    {
+      id: p + 'last', stage: hero, act: 6, boss: 'lastpass', title: 'THE LAST PASSENGER', bg: ['bg_f_last'], bgFallback: ['#040608', '#10181a'],
+      width: 1083, floorTop: 396, floorBot: 532, dark: 0.4, tint: [4, 10, 8], demon: 0,
+      lamps: [{ x: 140, y: 140, r: 220, col: [160, 255, 210], flick: 0.2 }, { x: 940, y: 140, r: 220, col: [160, 255, 210], flick: 0.2 }, { x: 540, y: 160, r: 380, col: [200, 255, 230], flick: 0.3 }],
+      waves: [{ at: 0, spawns: [{ type: 'boss', side: 'R', name: 'THE LAST PASSENGER' }] }],
+      props: [{ kind: 'drum', x: 200, z: 75 }, { kind: 'boxes', x: 880, z: 70, item: 'bento' }],
+      exit: { kind: 'boss', label: '' },
+    },
+  ];
+}
+ROOMS.push(...finale('ren'), ...finale('kyo'));
 // phase 3 of the Conductor: he drags Ren out through the windscreen onto the roof of the runaway cab (not a room you walk into)
 export const CAB_ROOF: Room = {
   id: 'cabroof', title: 'THE ROOF - LAST STOP', bg: ['bg_roof'], bgFallback: ['#06040a', '#1a0a14'],

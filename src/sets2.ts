@@ -15,7 +15,7 @@ const W = 960, H = 540;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const free = (e: Enemy) => e.alive && e.type !== 'boss' && e.st !== 'dying' && e.st !== 'fin' && e.st !== 'held' && !e.away;
-export const MIDS = new Set(['inspector', 'collector', 'diver', 'major', 'gatekeeper']);
+export const MIDS = new Set(['inspector', 'collector', 'diver', 'major', 'gatekeeper', 'rival']);
 
 // ---- the pachinko flood ----
 const FLOOD_T = 1.25;                       // seconds for the front to roll from the machines to the front of the hall

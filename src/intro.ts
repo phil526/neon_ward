@@ -30,6 +30,36 @@ export const SHOTS_KYO: Shot[] = [
 // v22: a short story cutscene before each later stage (stage 1 has the opening): where the hunt goes next, who waits there
 const PAN = (img: string, dur: number, text: string, who: string): Shot => ({ img, dur, z0: 1.2, z1: 1.32, x0: -0.12, x1: 0.12, y0: 0.02, y1: 0, text, who });
 export const STAGE_CS: Record<string, Shot[]> = {
+  // stage 6 (shared): THE LAST STOP. Each fighter sees the other one waiting for them.
+  ren6: [
+    { img: 'cs_f_crater', dur: 4.4, z0: 1.16, z1: 1.03, x0: 0, x1: 0, y0: -0.03, y1: 0.02, fx: 'gate', text: 'Every line in the ward ends here, in a crater where Kurozaki Terminal used to be. Somebody was already standing at the edge.', who: 'REN' },
+    PAN('bg_f_platform', 3.8, 'The last train is waiting at the platform. Doors open. Lights on. Nobody aboard.', 'REN'),
+    { img: 'cs_f_standoff', dur: 4.4, z0: 1.02, z1: 1.16, x0: 0, x1: 0, y0: 0.02, y1: -0.02, fx: 'streaks', text: 'And somebody got here before me. The Ministry\'s exorcist.', who: 'REN', credit: ['KYOKO SHIBA', 'ministry exorcist'], cpos: 'tr' },
+    { img: 'face_lastpass', dur: 4.4, z0: 1.04, z1: 1.14, x0: 0.02, x1: -0.02, y0: 0, y1: 0, fx: 'glow', text: 'The train fed it every soul in the ward. Now it wants the one it was built for.', who: 'REN', credit: ['THE LAST PASSENGER', 'end of the line'], cpos: 'bl' },
+    { img: 'cs_f_vessel', dur: 4.4, z0: 1.02, z1: 1.16, x0: 0, x1: 0, y0: 0.02, y1: -0.02, fx: 'gate', text: 'Mio. Asleep inside it, like its beating heart.', who: 'REN' },
+    { img: 'op_face', dur: 4.4, z0: 1.02, z1: 1.12, x0: 0, x1: 0.02, y0: 0.02, y1: -0.02, fx: 'face', text: 'End of the line. For you. Not for her.', who: 'REN' },
+  ],
+  kyo6: [
+    { img: 'cs_f_crater', dur: 4.4, z0: 1.16, z1: 1.03, x0: 0, x1: 0, y0: -0.03, y1: 0.02, fx: 'gate', text: 'The file, the pipes, the trains. Every road in the ward ends in this crater.', who: 'KYOKO' },
+    PAN('bg_f_platform', 3.8, 'The last train sits at the platform with its doors open, waiting to leave.', 'KYOKO'),
+    { img: 'cs_f_standoff', dur: 4.4, z0: 1.02, z1: 1.16, x0: 0, x1: 0, y0: 0.02, y1: -0.02, fx: 'streaks', text: 'And a private eye who doesn\'t know when to go home.', who: 'KYOKO', credit: ['REN ASAGIRI', 'private eye'], cpos: 'tr' },
+    { img: 'face_lastpass', dur: 4.4, z0: 1.04, z1: 1.14, x0: 0.02, x1: -0.02, y0: 0, y1: 0, fx: 'glow', text: 'The Ministry called it the Last Passenger. They built the train to feed it.', who: 'KYOKO', credit: ['THE LAST PASSENGER', 'end of the line'], cpos: 'bl' },
+    { img: 'cs_f_vessel', dur: 4.4, z0: 1.02, z1: 1.16, x0: 0, x1: 0, y0: 0.02, y1: -0.02, fx: 'gate', text: 'The girl is its vessel. Seal it, and she goes with it. Orders.', who: 'KYOKO' },
+    { img: 'op_k_face', dur: 4.4, z0: 1.04, z1: 1.14, x0: 0.02, x1: -0.02, y0: 0, y1: 0, fx: 'face', text: 'Orders can burn. We tear her out first.', who: 'KYOKO' },
+  ],
+  // the ending, after the Last Passenger falls (one per fighter), then back to the title
+  end_ren: [
+    { img: 'cs_f_end', dur: 4.4, z0: 1.16, z1: 1.03, x0: 0, x1: 0, y0: -0.03, y1: 0.02, fx: 'glow', text: 'The gates closed one by one. By sunrise the ward was quiet for the first time in six months.', who: 'REN' },
+    { img: 'cs_f_end', dur: 4.4, z0: 1.7, z1: 1.82, x0: 0.2, x1: 0.22, y0: 0.03, y1: 0.03, fx: 'glow', text: 'Mio woke up on the platform and asked me what day it was.', who: 'REN' },
+    { img: 'op_face', dur: 4.4, z0: 1.02, z1: 1.12, x0: 0, x1: 0.02, y0: 0.02, y1: -0.02, fx: 'face', text: 'Kyoko was gone before the army came. She left her card. The word Ministry was crossed out.', who: 'REN' },
+    { img: 'cs_f_end', dur: 4.4, z0: 1.02, z1: 1.16, x0: 0, x1: 0, y0: 0.02, y1: -0.02, fx: 'glow', text: '', credit: ['THE END', 'thank you for playing NEON WARD'], cpos: 'c' },
+  ],
+  end_kyo: [
+    { img: 'cs_f_end', dur: 4.4, z0: 1.16, z1: 1.03, x0: 0, x1: 0, y0: -0.03, y1: 0.02, fx: 'glow', text: 'The gates closed one by one. By sunrise the ward was quiet for the first time in six months.', who: 'KYOKO' },
+    { img: 'cs_f_end', dur: 4.4, z0: 1.7, z1: 1.82, x0: 0.2, x1: 0.22, y0: 0.03, y1: 0.03, fx: 'glow', text: 'The girl walked home with the detective. Nobody from the Ministry came to collect her.', who: 'KYOKO' },
+    { img: 'op_k_face', dur: 4.4, z0: 1.04, z1: 1.14, x0: 0.02, x1: -0.02, y0: 0, y1: 0, fx: 'face', text: 'I wrote the report. One line. Case closed.', who: 'KYOKO' },
+    { img: 'cs_f_end', dur: 4.4, z0: 1.02, z1: 1.16, x0: 0, x1: 0, y0: 0.02, y1: -0.02, fx: 'glow', text: '', credit: ['THE END', 'thank you for playing NEON WARD'], cpos: 'c' },
+  ],
   ren4: [
     { img: 'cs_r4_proc', dur: 4.6, z0: 1.16, z1: 1.03, x0: 0, x1: 0, y0: -0.03, y1: 0.02, fx: 'glow', text: 'For one night Mio was safe. Then the dancers came, and she walked out with them like she was dreaming.', who: 'REN' },
     PAN('bg_r4_row', 3.8, 'Red Lantern Row. Before the quake it sold dreams by the hour.', 'REN'),

@@ -1,7 +1,7 @@
 // The fight: Ren, the possessed, props, guns, juggles, wall slams, combo counter, lighting.
 import { A, Atlas, IMG, drawFrame, tipOf } from './assets';
 import { ROOMS, Room, EType, Spawn, PropDef, stageOf, heroOf, CAB_ROOF, BACK_Y } from './level';
-type BossSkin = 'conductor' | 'matron' | 'baron' | 'abbot' | 'kagami' | 'fox' | 'madam' | 'hag' | 'anchor' | 'director';
+type BossSkin = 'conductor' | 'matron' | 'baron' | 'abbot' | 'kagami' | 'fox' | 'madam' | 'hag' | 'anchor' | 'director' | 'lastpass';
 let bossSkin: BossSkin = 'conductor';
 type Rgb = [number, number, number];
 interface BossInfo { fy?: number; name: string; sub: string; face: string; down: string; wave: Rgb; fire: [Rgb, Rgb, Rgb]; minions: [EType, string][]; phase: [string, string] }
@@ -62,6 +62,7 @@ const BOSS_INFO: Record<BossSkin, BossInfo> = {
   kagami: { name: 'DR. KAGAMI', sub: 'HEAD OF THE GATE PROJECT', face: 'face_kagami', fy: 0.3, down: 'KAGAMI DOWN', wave: [120, 230, 255], fire: [[220, 250, 255], [90, 200, 255], [20, 80, 200]], minions: [['soldier', 'SOLDIER'], ['brute', 'SPECIMEN'], ['knife', 'REFLECTION']], phase: ['PHASE 2: THROUGH THE LOOKING GLASS', 'PHASE 3: SHATTERED'] },
   madam: { name: 'THE MADAM', sub: 'OF A HUNDRED MASKS', face: 'face_madam', fy: 0.3, down: 'THE MASK BREAKS', wave: [255, 50, 70], fire: [[255, 220, 220], [255, 60, 80], [120, 0, 30]], minions: [['dancer', 'MASKED DANCER'], ['taiko', 'TAIKO DRUMMER'], ['hostess', 'LONG-NECK HOSTESS']], phase: ['PHASE 2: A HUNDRED FACES', 'PHASE 3: NO FACE AT ALL'] },
   hag: { name: 'THE RIVER HAG', sub: 'MOTHER OF THE DROWNED', face: 'face_hag', fy: 0.3, down: 'THE RIVER RUNS DRY', wave: [80, 200, 255], fire: [[220, 250, 255], [80, 200, 255], [0, 60, 160]], minions: [['drowned', 'DROWNED DIVER'], ['worker', 'FLOOD WORKER'], ['salary', 'DROWNED']], phase: ['PHASE 2: THE WATER RISES', 'PHASE 3: UNDERTOW'] },
+  lastpass: { name: 'THE LAST PASSENGER', sub: 'END OF THE LINE', face: 'face_lastpass', fy: 0.3, down: 'LAST STOP', wave: [140, 255, 200], fire: [[230, 255, 240], [120, 240, 190], [20, 90, 70]], minions: [['passenger', 'PALE PASSENGER'], ['porter', 'BAGGAGE PORTER'], ['passenger', 'PALE PASSENGER']], phase: ['PHASE 2: ALL ABOARD', 'PHASE 3: END OF THE LINE'] },
   director: { name: 'THE DIRECTOR', sub: 'HEAD OF THE MINISTRY', face: 'face_director', fy: 0.3, down: 'CASE CLOSED', wave: [255, 70, 60], fire: [[255, 240, 220], [255, 80, 60], [120, 0, 20]], minions: [['agent', 'MINISTRY AGENT'], ['hazmat', 'CLEANER'], ['salary', 'CLERK']], phase: ['PHASE 2: EMERGENCY SESSION', 'PHASE 3: THE FINAL STAMP'] },
   anchor: { name: 'THE ANCHORMAN', sub: 'THE LAST BROADCAST', face: 'face_anchor', fy: 0.3, down: 'OFF THE AIR', wave: [140, 190, 255], fire: [[240, 245, 255], [140, 180, 255], [40, 60, 160]], minions: [['camera', 'CAMERAMAN'], ['boom', 'BOOM OPERATOR'], ['salary', 'STUDIO AUDIENCE']], phase: ['PHASE 2: WE INTERRUPT THIS BROADCAST', 'PHASE 3: DEAD AIR'] },
   fox: { name: 'THE FOX PRIESTESS', sub: 'GUARDIAN OF THE THOUSAND GATES', face: 'face_fox', fy: 0.33, down: 'PRIESTESS DOWN', wave: [90, 160, 255], fire: [[220, 240, 255], [80, 150, 255], [30, 40, 200]], minions: [['knife', 'FOX MAIDEN'], ['punk', 'SHRINE KEEPER'], ['spitter', 'BLOATER']], phase: ['PHASE 2: THREE TAILS', 'PHASE 3: NINE TAILS'] },
@@ -70,10 +71,10 @@ const hexOf = (c: number[]) => '#' + c.map((v) => Math.max(0, Math.min(255, v | 
 const rgba = (c: Rgb, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const hex = (c: Rgb) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
 // each boss's sheet (same 8-frame layout as the Conductor's), falling back to his when it is missing
-const bossSheet = (): Atlas => { const k = ({ matron: 'matron', baron: 'baron', abbot: 'abbot', kagami: 'kagami', fox: 'fox', madam: 'madam', hag: 'hag', anchor: 'anchor', director: 'director' } as Record<string, string>)[bossSkin]; const a = k ? (A as unknown as Record<string, Atlas>)[k] : null; return a && a.frames.length >= 8 ? a : A.boss.frames.length ? A.boss : A.brute; };
+const bossSheet = (): Atlas => { const k = ({ matron: 'matron', baron: 'baron', abbot: 'abbot', kagami: 'kagami', fox: 'fox', madam: 'madam', hag: 'hag', anchor: 'anchor', director: 'director', lastpass: 'lastpass' } as Record<string, string>)[bossSkin]; const a = k ? (A as unknown as Record<string, Atlas>)[k] : null; return a && a.frames.length >= 8 ? a : A.boss.frames.length ? A.boss : A.brute; };
 import { Pad, blankPad } from './input';
 import { sfx, voice, hush } from './audio';
-import { FLY, HOVER, flyAI, flyFall, updateShots, drawShots, neckAtk, wantsNeck, throwMasks, throwWater, throwStatic, throwSeals, type Shot } from './foes';
+import { FLY, HOVER, flyAI, flyFall, updateShots, drawShots, neckAtk, wantsNeck, throwMasks, throwWater, throwStatic, throwSeals, throwTrains, type Shot } from './foes';
 const hv = () => (HERO.id === 'kyoko' ? 'kyo' : 'ren');
 const NEWBOSS = new Set(['baron', 'abbot', 'kagami', 'fox']);
 const SHE = new Set(['matron', 'fox', 'madam', 'hag']);
@@ -236,6 +237,8 @@ const MID_INFO: Record<string, [string, string, string]> = {
   major: ['MAJOR HAGANE', 'QUARANTINE IS ABSOLUTE', 'NOBODY LEAVES THE ZONE.'],
   gatekeeper: ['THE GATEKEEPER', 'NONE PASS THE THOUSAND GATES', 'TURN BACK, MORTAL.'],
 };
+// the finale's rival is the other fighter: what the card says depends on who you are playing
+const midInfo = (t: string): [string, string, string] => t === 'rival' ? (hv() === 'kyo' ? ['REN ASAGIRI', 'PRIVATE EYE. GOT HERE FIRST.', 'GO HOME, SHIBA. SHE\'S MY CLIENT\'S DAUGHTER.'] : ['KYOKO SHIBA', 'MINISTRY EXORCIST. NO EXCEPTIONS.', 'THE GIRL IS SEALED WITH IT, ASAGIRI. ORDERS.']) : MID_INFO[t] ?? MID_INFO.inspector;
 const ED: Record<EType, EDef> = {
   punk: { a: () => A.punk, hp: 70, speed: 150, reach: 74, dmg: 8, wind: 0.34, armor: 0, sc: 1, idle: 0, walk: [0, 1], atk: 2, wind_f: 0, hurt: 3, air: 4, wall: 5, down: 6, die: 7, score: 100, w: () => A.punkW },
   brute: { a: () => A.brute, hp: 210, speed: 92, reach: 92, dmg: 18, wind: 0.6, armor: 0, sc: 1, idle: 0, walk: [0, 1], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 400, heavy: true, elite: true, w: () => A.bruteW },
@@ -270,6 +273,11 @@ const ED: Record<EType, EDef> = {
   // Kyoko's stage 5 (Ministry Tower): agents rush in with crackling stun batons; cleaners in hazmat suits spray clouds of grey gas
   agent: { a: () => A.agent, hp: 110, speed: 200, reach: 104, dmg: 12, wind: 0.34, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 320 },
   hazmat: { a: () => A.hazmat, hp: 170, speed: 95, reach: 150, dmg: 13, wind: 0.6, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 400 },
+  // the finale (THE LAST STOP): pale passengers off the last train come in crowds, quick and flimsy; baggage porters swing a tower of suitcases
+  passenger: { a: () => A.passenger, hp: 50, speed: 190, reach: 82, dmg: 8, wind: 0.3, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 140 },
+  porter: { a: () => A.porter, hp: 230, speed: 85, reach: 118, dmg: 18, wind: 0.64, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 460, heavy: true, elite: true },
+  // the finale's mid-boss: the other fighter, drawn from their own sheets (Ren meets Kyoko, Kyoko meets Ren)
+  rival: { a: () => (hv() === 'kyo' ? A.rivalRen : A.rivalKyo), hp: 950, speed: 150, reach: 122, dmg: 15, wind: 0.36, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 6000, heavy: true, elite: true },
   boom: { a: () => A.boom, hp: 90, speed: 175, reach: 150, dmg: 11, wind: 0.38, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 300 },
   taiko: { a: () => A.taiko, hp: 190, speed: 95, reach: 104, dmg: 16, wind: 0.6, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 420, heavy: true, elite: true },
   boss: { a: bossSheet, hp: 900, speed: 110, reach: 190, dmg: 16, wind: 0.55, armor: 99, sc: 1, idle: 0, walk: [0, 1], atk: 2, wind_f: 0, hurt: 6, air: 4, wall: 6, down: 6, die: 7, score: 5000, heavy: true },
@@ -336,6 +344,8 @@ export class Game {
   ultNag = -9; lampHit = new Map<object, number>(); steamT = 0; stepT = 0; bossIntro = 0; bossIntroLen = 2.6; bossSeen = false; rflash = 0; lurch = 0; lurchDir = 1; waves: { x: number; z: number; dir: number; t: number; hit: boolean }[] = []; fires: { x: number; z: number; t: number; life: number; tick: number }[] = []; fireT = 0;
   // the Conductor's set pieces: the uncoupled gap, lights out, the windscreen drag to the roof, the rival train
   gapX = 0; uncT = 0; carBack = 0; edgeCd = 0; darkT = 0; darkCd = 0; drag: { t: number; e: Enemy } | null = null; dragFade = 0; onRoof = false; rival: { t: number; life: number } | null = null; rivalCd = 0;
+  // the finale: the other fighter leaps in now and then and hits the Last Passenger
+  ally: { t: number; x0: number; x1: number; z: number; s: number; hit: boolean } | null = null; allyCd = 8;
   // OVA impact panels: on a big hit the background drops out for a flat colour burst with coloured speed lines
   panel: { t: number; life: number; x: number; y: number; c1: string; c2: string; seed: number } | null = null; panelCd = 0;
   sets: SetState = newSets(); slow = 0; lightsT = 0; flyHint = false; wflash = 0; camKick = 0; impact = 0; midIntro = 0; midBoss: Enemy | null = null; sup: Sup | null = null; supFx = 0; ultPose = 0; pin = 0; pinT = 0; parries = 0;
@@ -359,6 +369,7 @@ export class Game {
     this.tfx.cans = newCans(this.room); this.tfx.pass = 0; this.tfx.nextPass = 5 + Math.random() * 4; this.tfx.wasOut = false; this.tfx.burst = 0;
     const h = this.hero; h.x = 120; h.z = 55; h.y = 0; h.vx = 0; h.vy = 0; h.face = 1; if (h.st !== 'cine') this.setH('idle');
     this.banner = this.room.title; this.bannerT = 2.2; this.beamT = 3.5; this.beamX = -1;
+    this.ally = null; this.allyCd = 8; if (bossSkin === 'lastpass') this.fireT = 5;
   }
   // the furthest back anyone may stand at world x: a little in front of the floor's back edge, and in front of the
   // painted furniture that pokes out onto the floor (BACK_Y, per picture, mirrored like the picture is)
@@ -396,7 +407,7 @@ export class Game {
     if (this.bossIntro > 0) {
       if (this.bossIntroLen === CI_LEN) this.condIntro(dt, pad);
       this.bossIntro -= dt; this.updateParts(dt); return; }
-    if (this.midIntro > 0) { this.midIntro -= dt; this.updateParts(dt); if (this.midIntro <= 0) this.addTag(MID_INFO[this.midBoss?.type ?? 'inspector']?.[2] ?? '', 0); return; }
+    if (this.midIntro > 0) { this.midIntro -= dt; this.updateParts(dt); if (this.midIntro <= 0) this.addTag(midInfo(this.midBoss?.type ?? 'inspector')[2], 0); return; }
     if (this.sup) { this.updateSuper(dt); this.updateParts(dt); for (const l of this.lights) l.t += dt; this.lights = this.lights.filter((l) => l.t < l.life); return; }
     if (this.freeze > 0) { this.freeze -= dt; this.updateParts(dt * 0.25); return; }
     if (!this.over && !this.cleared) this.clock += dt;
@@ -832,9 +843,11 @@ export class Game {
       }
       if (Math.random() < 0.5) this.parts.push({ x: this.cam + rnd(0, W), y: this.fy(rnd(0, 100)), vx: this.lurchDir * 300, vy: -rnd(20, 80), t: 0, life: 0.4, kind: 'spark', col: '#ffb040', s: 2, r: 0, vr: 0 });
     }
+    this.updateAlly(dt);
     // phase 3: fire spreads over the cab floor, the safe ground shrinks
     if (this.fireT > 0 && this.enemies.some((e) => e.type === 'boss' && e.alive)) {
       this.fireT -= dt;
+      if (this.fireT <= 0 && bossSkin === 'lastpass') { const b = this.enemies.find((e) => e.type === 'boss' && e.alive && e.st !== 'dying'); if (b && (b.st === 'idle' || b.st === 'walk')) { throwTrains(this, b, 1 + (b.phase || 0)); this.fireT = 3.4 - 0.5 * (b.phase || 0); } else this.fireT = 0.25; }
       if (this.fireT <= 0 && bossSkin === 'director') { const b = this.enemies.find((e) => e.type === 'boss' && e.alive && e.st !== 'dying'); if (b && (b.st === 'idle' || b.st === 'walk')) { throwSeals(this, b, 2 + (b.phase || 0)); this.fireT = 2.6 - 0.4 * (b.phase || 0); } else this.fireT = 0.25; }
       if (this.fireT <= 0 && bossSkin === 'anchor') { const b = this.enemies.find((e) => e.type === 'boss' && e.alive && e.st !== 'dying'); if (b && (b.st === 'idle' || b.st === 'walk')) { throwStatic(this, b, 1 + (b.phase || 0)); this.fireT = 2.2 - 0.35 * (b.phase || 0); } else this.fireT = 0.25; }
       if (this.fireT <= 0 && bossSkin === 'hag') { const b = this.enemies.find((e) => e.type === 'boss' && e.alive && e.st !== 'dying'); if (b && (b.st === 'idle' || b.st === 'walk')) { throwWater(this, b, 2 + (b.phase || 0)); this.fireT = 2.4 - 0.35 * (b.phase || 0); } else this.fireT = 0.25; }
@@ -897,6 +910,34 @@ export class Game {
     this.parts.push({ x: cx, y: cy, vx: 0, vy: 0, t: 0, life: 6, kind: 'crack', col: '#000', s: 60, r: 0, vr: 0 });
   }
   // ---------- phase 3: dragged through the windscreen and up onto the roof ----------
+  // the partner assist (stage 6 boss): from the far side, a leap in, one heavy kick into the Last Passenger, a leap back out
+  updateAlly(dt: number) {
+    if (bossSkin !== 'lastpass' || this.bossIntro > 0) return;
+    const b = this.enemies.find((e) => e.type === 'boss' && e.alive && e.st !== 'dying');
+    const al = this.ally;
+    if (!al) {
+      if (!b || this.hero.st === 'dead') return;
+      this.allyCd -= dt; if (this.allyCd > 0) return;
+      this.allyCd = rnd(6.5, 8.5);
+      const s = this.hero.x < b.x ? 1 : -1, x0 = s > 0 ? this.cam + W + 80 : this.cam - 80;
+      this.ally = { t: 0, x0, x1: b.x + s * 95, z: b.z, s, hit: false }; sfx('whoosh');
+      this.addTag(hv() === 'kyo' ? 'REN: HEADS UP!' : 'KYOKO: MOVE!', 0); return;
+    }
+    al.t += dt;
+    if (b && al.t < 0.45) { al.x1 = b.x + al.s * 95; al.z += (b.z - al.z) * Math.min(1, dt * 6); }
+    if (!al.hit && al.t >= 0.55) {
+      al.hit = true;
+      if (b && Math.abs(b.x - al.x1) < 140) { this.hitEnemy(b, 45, -al.s * 160, 0, true, 'blast'); this.sparks(b.x + al.s * 40, this.fy(b.z) - 160, 10, hv() === 'kyo' ? '#d060ff' : '#ff4070'); this.shake = Math.max(this.shake, 10); this.freeze = Math.max(this.freeze, 0.06); sfx('hitH'); this.addTag('TEAM UP', 150); }
+    }
+    if (al.t > 1.3) this.ally = null;
+  }
+  // where the partner is and which frame: [x, y above the floor, frame]
+  allyPose(): [number, number, number] | null {
+    const al = this.ally; if (!al) return null; const t = al.t;
+    if (t < 0.45) { const p = t / 0.45; return [al.x0 + (al.x1 - al.x0) * p, Math.sin(p * Math.PI) * 170, 8]; }
+    if (t < 0.8) return [al.x1, 0, t < 0.5 ? 10 : 9];
+    const p = (t - 0.8) / 0.5; return [al.x1 + (al.x0 - al.x1) * p, Math.sin(p * Math.PI) * 190, 8];
+  }
   bossPhase(e: Enemy, want: number) {
     const h = this.hero;
     // phase 3 in the cab: he grabs Ren and smashes out through the windscreen, up onto the roof
@@ -907,7 +948,7 @@ export class Game {
       this.addTag(BOSS_INFO[bossSkin].phase[want - 1], 0);
       this.light(e.x, this.fy(e.z) - 160, 500, BOSS_INFO[bossSkin].wave, 1.6, 0.8);
       if (Math.abs(h.x - e.x) < 220) { this.hurtHero(4, Math.sign(h.x - e.x || 1), true); }
-      if (want === 2 || (want === 1 && (bossSkin === 'madam' || bossSkin === 'hag' || bossSkin === 'anchor' || bossSkin === 'director'))) this.fireT = 1;
+      if (want === 2 || (want === 1 && (bossSkin === 'madam' || bossSkin === 'hag' || bossSkin === 'anchor' || bossSkin === 'director' || bossSkin === 'lastpass'))) this.fireT = 1;
   }
   startDrag(e: Enemy) {
     const h = this.hero; if (h.hold) this.letGo(); h.grabBy = null; h.move = null;
@@ -1629,6 +1670,7 @@ export class Game {
   startDying(e: Enemy) {
     if (e.st === 'dying') return;
     e.st = 'dying'; e.t = 0; e.y = 0; e.burnT = 0.5; this.kills++;
+    if (e.type === 'rival') { e.burnT = 0; this.addTag(hv() === 'kyo' ? 'REN: OKAY. OKAY. WE DO THIS TOGETHER.' : 'KYOKO: ...FINE. WE END THIS TOGETHER.', 0); }
     this.score += Math.round(e.d.score * Math.max(1, Math.floor(this.combo / 10)) * (1 + 0.25 * this.styleRank));
     if (e.lastHitBy === 'gun' && this.combo >= 5) this.addTag('GUN COMBO', 50);
     sfx('burn');
@@ -1708,6 +1750,9 @@ export class Game {
       case 'worker': return far ? 'charge' : r < 0.6 ? 'smash' : 'swipe';
       case 'camera': return far ? 'charge' : r < 0.5 ? 'smash' : 'swipe';
       case 'agent': return far ? 'lunge' : r < 0.5 ? 'frenzy' : 'swipe';
+      case 'passenger': return far ? 'lunge' : r < 0.5 ? 'bite' : 'swipe';
+      case 'porter': return far ? 'charge' : r < 0.65 ? 'smash' : 'swipe';
+      case 'rival': return far ? (r < 0.6 ? 'lunge' : 'charge') : r < 0.45 ? 'combo3' : r < 0.75 ? 'swipe' : 'smash';
       case 'hazmat': return far ? 'charge' : r < 0.6 ? 'smash' : 'swipe';
       case 'boom': return far ? 'lunge' : r < 0.6 ? 'swipe' : 'frenzy';
       case 'taiko': return far ? 'pound' : r < 0.55 ? 'pound' : 'smash';
@@ -1815,6 +1860,8 @@ export class Game {
           if (e.type === 'camera') { this.light(e.x + e.face * 50, this.fy(e.z) - 140, 420, [255, 255, 255], 2.2, 0.25); if (Math.abs(this.hero.x - e.x) < 320 && (this.hero.x - e.x) * e.face > 0) this.wflash = Math.max(this.wflash, 0.06); sfx('clank'); for (let q = 0; q < 8; q++) this.parts.push({ x: e.x + e.face * 50, y: this.fy(e.z) - 140, vx: e.face * rnd(80, 320), vy: rnd(-120, 120), t: 0, life: rnd(0.2, 0.4), kind: 'spark', col: '#ffffff', s: 2, r: 0, vr: 0 }); }
           if (e.type === 'boom') sfx('whoosh');
           if (e.type === 'agent') { sfx('whoosh'); this.light(e.x + e.face * 60, this.fy(e.z) - 110, 200, [150, 200, 255], 1.2, 0.15); for (let q = 0; q < 8; q++) this.parts.push({ x: e.x + e.face * 60, y: this.fy(e.z) - 110, vx: e.face * rnd(60, 260), vy: rnd(-140, 140), t: 0, life: rnd(0.15, 0.3), kind: 'spark', col: q % 2 ? '#ffffff' : '#8ac8ff', s: 2, r: 0, vr: 0 }); }
+          if (e.type === 'porter') { this.shake = Math.max(this.shake, 6); this.dust(e.x + e.face * 90, e.z, 5); }
+          if (e.type === 'passenger') for (let q = 0; q < 6; q++) this.parts.push({ x: e.x + e.face * rnd(20, 70), y: this.fy(e.z) - rnd(80, 150), vx: e.face * rnd(40, 140), vy: rnd(-60, 10), t: 0, life: rnd(0.3, 0.6), kind: 'puff', col: q % 2 ? '#bfffe4' : '#e8fff4', s: rnd(4, 8), r: 0, vr: 0 });
           if (e.type === 'hazmat') { sfx('burn'); for (let q = 0; q < 16; q++) this.parts.push({ x: e.x + e.face * rnd(40, 150), y: this.fy(e.z) - rnd(70, 130), vx: e.face * rnd(60, 220), vy: rnd(-60, 20), t: 0, life: rnd(0.6, 1.1), kind: 'puff', col: q % 3 ? '#9aa890' : '#d8e0c8', s: rnd(6, 12), r: 0, vr: 0 }); }
           if (e.type === 'dancer') { sfx('whoosh'); for (let q = 0; q < 8; q++) this.parts.push({ x: e.x + rnd(-30, 30), y: this.fy(e.z) - rnd(60, 150), vx: -e.face * rnd(40, 160), vy: rnd(-80, 40), t: 0, life: rnd(0.5, 0.9), kind: 'puff', col: q % 2 ? '#ffb8c8' : '#ff4060', s: rnd(3, 6), r: 0, vr: 0 }); }
           if (e.pat === 'charge') e.vx = e.face * (e.type === 'brute' ? 560 : 520);
@@ -1929,6 +1976,7 @@ export class Game {
       case 'dying': {
         if (FLY.has(e.type)) flyFall(e, dt);
         if (e.type === 'boss' && bossSkin === 'conductor' && A.condDeath.frames.length >= 8) { this.condDeath(e, dt); break; }
+        if (e.type === 'rival') { if (e.t > 1.8) e.gone = true; break; }
         if (e.t > 0.5) { this.ash(e); e.gone = true; } break; }
       case 'leap': case 'land': case 'summon': case 'scream': case 'lever': case 'tired': case 'dgrab': case 'stuck': case 'xleap': case 'xwait': case 'xdive': case 'dragc': case 'xform': this.bossAI(e, dt); break;
     }
@@ -2216,6 +2264,7 @@ export class Game {
     for (const p of this.props) if (!p.gone) shadow(p.x, p.z, 40);
     for (const it of this.items) shadow(it.x, it.z, 18);
     ents.push({ y: this.fy(h.z), f: () => this.drawHero(c, cam) });
+    { const pz = this.allyPose(), al = this.ally; if (pz && al) { const pa = hv() === 'kyo' ? A.rivalRen : A.rivalKyo, [px, py, pf] = pz; ents.push({ y: this.fy(al.z), f: () => { const fy = this.fy(al.z); c.save(); c.globalAlpha = 0.35; c.fillStyle = '#000'; c.beginPath(); c.ellipse(px - cam, fy, 46, 10, 0, 0, 7); c.fill(); c.restore(); this.sprite(c, pa, pa.frames[pf] ? pf : 0, px - cam, fy - py, al.t < 0.8 ? al.s < 0 : al.s > 0, { tint: hv() === 'kyo' ? '#a050ff' : '#ff3060', tintA: 0.12 }); } }); } }
     for (const e of this.enemies) if (!e.away) ents.push({ y: this.fy(e.z) + (e.st === 'dying' ? 0.1 : 0), f: () => this.drawEnemy(c, e, cam) });
     for (const p of this.props) if (!p.gone) ents.push({ y: this.fy(p.z), f: () => this.drawProp(c, p, cam) });
       else if (p.kind === 'crate' && A.props.frames[7]) ents.push({ y: this.fy(p.z) - 1, f: () => this.sprite(c, A.props, 7, p.x - cam, this.fy(p.z), true) });
@@ -2363,7 +2412,7 @@ export class Game {
     c.strokeStyle = '#ffb030'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, by + 12); c.lineTo(W, by - 12); c.moveTo(0, by + bh + 12); c.lineTo(W, by + bh - 12); c.stroke();
     const nk = clamp((t - 0.3) / 0.15, 0, 1); if (nk > 0) { const sc = 1 + (1 - nk) * 0.6;
       c.save(); c.translate(60, by + bh / 2 + 10); c.scale(sc, sc); c.globalAlpha = nk; c.textAlign = 'left'; c.font = 'italic 700 46px Oswald, sans-serif'; c.lineWidth = 8; c.strokeStyle = '#000'; c.fillStyle = '#ffb030';
-      const [nm, ln] = MID_INFO[e.type] ?? MID_INFO.inspector;
+      const [nm, ln] = midInfo(e.type);
       c.strokeText(nm, 0, 0); c.fillText(nm, 0, 0); c.font = '700 15px Oswald, sans-serif'; c.fillStyle = '#ff4a5a'; c.lineWidth = 4; c.strokeText(ln, 4, 24); c.fillText(ln, 4, 24); c.restore(); }
     c.restore();
   }
@@ -2804,14 +2853,14 @@ export class Game {
     let tint: string | undefined, tA = 0;
     // shot: a hard fire-orange strobe (on/off ~14 times a second) while the bullets keep landing
     if (e.burnT > 0 && e.st !== 'dying') { if (Math.floor(this.time * 28) % 2 === 0) { tint = '#ff8a20'; tA = 0.9; } }
-    else if (e.st === 'dying') { tint = '#ff7a1a'; tA = 0.35 + 0.3 * Math.sin(e.t * 40); }
+    else if (e.st === 'dying' && e.type !== 'rival') { tint = '#ff7a1a'; tA = 0.35 + 0.3 * Math.sin(e.t * 40); }
     if (tint) { /* shot strobe or dying */ }
     else if (e.flash > 0 && e.burnT <= 0) { tint = '#fff4dc'; tA = 0.38 * Math.min(1, e.flash / 0.06); }
     else if (e.st === 'wind') { tint = '#ff3030'; tA = Math.min(0.3, e.t * 0.9); }   // a steady red build-up, no strobing
     else { const l = this.litBy(e.x, this.fy(e.z) - 100); if (l) { tint = l[0]; tA = l[1]; } }
     const jit = e.hitT > 0 ? Math.sin(e.hitT * 90) * 4 * (e.hitT / 0.12) : 0;   // a quick shudder that dies away
     const cDie = e.st === 'dying' && a === A.condDeath; if (cDie) { tint = e.t > 3.2 ? '#ff5010' : undefined; tA = e.t > 3.2 ? Math.min(0.5, (e.t - 3.2) * 0.4) : 0; }
-    const alpha = cDie ? (e.t < 4.2 ? 1 : Math.max(0, 1 - (e.t - 4.2) / 0.7)) : e.st === 'dying' ? Math.max(0, 1 - e.t * 1.6) : e.st === 'fin' ? Math.max(0, finA) : 1;
+    const alpha = cDie ? (e.t < 4.2 ? 1 : Math.max(0, 1 - (e.t - 4.2) / 0.7)) : e.st === 'dying' ? (e.type === 'rival' ? Math.max(0, 1 - Math.max(0, e.t - 1.2) / 0.6) : Math.max(0, 1 - e.t * 1.6)) : e.st === 'fin' ? Math.max(0, finA) : 1;
     if (e.type === 'boss' && !tint && e.phase > 0 && a === A.boss) { tint = e.phase === 2 ? '#ff2020' : '#b030ff'; tA = 0.18 + 0.08 * Math.sin(this.time * 6); }
     // across on the other train: smaller, further off, in its window light
     let esc = e.type === 'boss' && a === A.brute ? 1.4 : 1, ey = y;

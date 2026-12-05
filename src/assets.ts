@@ -88,6 +88,11 @@ import boomP from '../assets/ext/sprites/boom.png'; import boomJ from '../assets
 import directorP from '../assets/ext/sprites/director.png'; import directorJ from '../assets/ext/sprites/director.json';
 import agentP from '../assets/ext/sprites/agent.png'; import agentJ from '../assets/ext/sprites/agent.json';
 import hazmatP from '../assets/ext/sprites/hazmat.png'; import hazmatJ from '../assets/ext/sprites/hazmat.json';
+import lastpassP from '../assets/ext/sprites/lastpass.png'; import lastpassJ from '../assets/ext/sprites/lastpass.json';
+import passengerP from '../assets/ext/sprites/passenger.png'; import passengerJ from '../assets/ext/sprites/passenger.json';
+import porterP from '../assets/ext/sprites/porter.png'; import porterJ from '../assets/ext/sprites/porter.json';
+import rivalRenP from '../assets/ext/sprites/rival_ren.png'; import rivalRenJ from '../assets/ext/sprites/rival_ren.json';
+import rivalKyoP from '../assets/ext/sprites/rival_kyo.png'; import rivalKyoJ from '../assets/ext/sprites/rival_kyo.json';
 export interface Atlas { img: HTMLImageElement; frames: Frame[]; faceRight: boolean }
 
 const img = (src: string) => { const i = new Image(); i.src = src; return i; };
@@ -106,6 +111,11 @@ export const A = {
   director: atlas(directorP, directorJ, false),
   agent: atlas(agentP, agentJ, false),
   hazmat: atlas(hazmatP, hazmatJ, false),
+  lastpass: atlas(lastpassP, lastpassJ, false),
+  passenger: atlas(passengerP, passengerJ, false),
+  porter: atlas(porterP, porterJ, false),
+  rivalRen: atlas(rivalRenP, rivalRenJ, true),
+  rivalKyo: atlas(rivalKyoP, rivalKyoJ, true),
   fox: atlas(foxP, foxJ, false),
   kagami: atlas(kagamiP, kagamiJ, false),
   abbot: atlas(abbotP, abbotJ, false),
@@ -158,7 +168,7 @@ export const A = {
   kyoGun: atlas(kyoGunP, kyoGunJ, true),
   kyoHg: atlas(kyoHgP, kyoHgJ, true),
 };
-export const PACK: Atlas[] = [A.madam, A.dancer, A.taiko, A.hag, A.drowned, A.worker, A.anchor, A.camera, A.boom, A.director, A.agent, A.hazmat];
+export const PACK: Atlas[] = [A.madam, A.dancer, A.taiko, A.hag, A.drowned, A.worker, A.anchor, A.camera, A.boom, A.director, A.agent, A.hazmat, A.lastpass, A.passenger, A.porter, A.rivalRen, A.rivalKyo];
 export const IMG: Record<string, HTMLImageElement> = {};
 for (const [k, v] of Object.entries(BG as Record<string, string>)) IMG[k] = img(v);
 

@@ -68,6 +68,10 @@ else:
 rowlist, start = [], 0
 for c in cuts + [len(comps) - 1]:
     rowlist.append(comps[start:c + 1]); start = c + 1
+# --rowsplit Y1[,Y2..]: rows split at these picture y values (centre of each piece), for sheets whose wisps and papers fool the gap search
+if '--rowsplit' in args:
+    ys = [float(v) - y0 for v in args[args.index('--rowsplit') + 1].split(',')]
+    rowlist = [[c for c in comps if sum(c['cy'] > y for y in ys) == r] for r in range(rows)]
 frames = []
 for ri, row in enumerate(rowlist):
     want = counts[ri]
