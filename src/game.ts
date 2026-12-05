@@ -1,7 +1,7 @@
 // The fight: Ren, the possessed, props, guns, juggles, wall slams, combo counter, lighting.
 import { A, Atlas, IMG, drawFrame, tipOf } from './assets';
 import { ROOMS, Room, EType, Spawn, PropDef, stageOf, heroOf, CAB_ROOF, BACK_Y } from './level';
-type BossSkin = 'conductor' | 'matron' | 'baron' | 'abbot' | 'kagami' | 'fox' | 'madam';
+type BossSkin = 'conductor' | 'matron' | 'baron' | 'abbot' | 'kagami' | 'fox' | 'madam' | 'hag';
 let bossSkin: BossSkin = 'conductor';
 type Rgb = [number, number, number];
 interface BossInfo { fy?: number; name: string; sub: string; face: string; down: string; wave: Rgb; fire: [Rgb, Rgb, Rgb]; minions: [EType, string][]; phase: [string, string] }
@@ -61,18 +61,20 @@ const BOSS_INFO: Record<BossSkin, BossInfo> = {
   abbot: { name: 'THE ABBOT', sub: 'KEEPER OF THE RIFT', face: 'face_abbot', fy: 0.3, down: 'THE ABBOT FALLS', wave: [255, 200, 80], fire: [[255, 240, 190], [255, 180, 40], [200, 60, 0]], minions: [['knife', 'ACOLYTE'], ['brute', 'TEMPLE GUARD'], ['spitter', 'BLOATER']], phase: ['PHASE 2: THE RIFT OPENS', 'PHASE 3: THE THOUSAND EYES'] },
   kagami: { name: 'DR. KAGAMI', sub: 'HEAD OF THE GATE PROJECT', face: 'face_kagami', fy: 0.3, down: 'KAGAMI DOWN', wave: [120, 230, 255], fire: [[220, 250, 255], [90, 200, 255], [20, 80, 200]], minions: [['soldier', 'SOLDIER'], ['brute', 'SPECIMEN'], ['knife', 'REFLECTION']], phase: ['PHASE 2: THROUGH THE LOOKING GLASS', 'PHASE 3: SHATTERED'] },
   madam: { name: 'THE MADAM', sub: 'OF A HUNDRED MASKS', face: 'face_madam', fy: 0.3, down: 'THE MASK BREAKS', wave: [255, 50, 70], fire: [[255, 220, 220], [255, 60, 80], [120, 0, 30]], minions: [['dancer', 'MASKED DANCER'], ['taiko', 'TAIKO DRUMMER'], ['hostess', 'LONG-NECK HOSTESS']], phase: ['PHASE 2: A HUNDRED FACES', 'PHASE 3: NO FACE AT ALL'] },
+  hag: { name: 'THE RIVER HAG', sub: 'MOTHER OF THE DROWNED', face: 'face_hag', fy: 0.3, down: 'THE RIVER RUNS DRY', wave: [80, 200, 255], fire: [[220, 250, 255], [80, 200, 255], [0, 60, 160]], minions: [['drowned', 'DROWNED DIVER'], ['worker', 'FLOOD WORKER'], ['salary', 'DROWNED']], phase: ['PHASE 2: THE WATER RISES', 'PHASE 3: UNDERTOW'] },
   fox: { name: 'THE FOX PRIESTESS', sub: 'GUARDIAN OF THE THOUSAND GATES', face: 'face_fox', fy: 0.33, down: 'PRIESTESS DOWN', wave: [90, 160, 255], fire: [[220, 240, 255], [80, 150, 255], [30, 40, 200]], minions: [['knife', 'FOX MAIDEN'], ['punk', 'SHRINE KEEPER'], ['spitter', 'BLOATER']], phase: ['PHASE 2: THREE TAILS', 'PHASE 3: NINE TAILS'] },
 };
 const hexOf = (c: number[]) => '#' + c.map((v) => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0')).join('');
 const rgba = (c: Rgb, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const hex = (c: Rgb) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
 // each boss's sheet (same 8-frame layout as the Conductor's), falling back to his when it is missing
-const bossSheet = (): Atlas => { const k = ({ matron: 'matron', baron: 'baron', abbot: 'abbot', kagami: 'kagami', fox: 'fox', madam: 'madam' } as Record<string, string>)[bossSkin]; const a = k ? (A as unknown as Record<string, Atlas>)[k] : null; return a && a.frames.length >= 8 ? a : A.boss.frames.length ? A.boss : A.brute; };
+const bossSheet = (): Atlas => { const k = ({ matron: 'matron', baron: 'baron', abbot: 'abbot', kagami: 'kagami', fox: 'fox', madam: 'madam', hag: 'hag' } as Record<string, string>)[bossSkin]; const a = k ? (A as unknown as Record<string, Atlas>)[k] : null; return a && a.frames.length >= 8 ? a : A.boss.frames.length ? A.boss : A.brute; };
 import { Pad, blankPad } from './input';
 import { sfx, voice, hush } from './audio';
-import { FLY, HOVER, flyAI, flyFall, updateShots, drawShots, neckAtk, wantsNeck, throwMasks, type Shot } from './foes';
+import { FLY, HOVER, flyAI, flyFall, updateShots, drawShots, neckAtk, wantsNeck, throwMasks, throwWater, type Shot } from './foes';
 const hv = () => (HERO.id === 'kyoko' ? 'kyo' : 'ren');
 const NEWBOSS = new Set(['baron', 'abbot', 'kagami', 'fox']);
+const SHE = new Set(['matron', 'fox', 'madam', 'hag']);
 const thRate = (e: { type: string }) => (e.type === 'spitter' || e.type === 'salary' ? 0.74 : e.type === 'brute' ? 0.82 : 0.95);
 import { S } from './settings';
 import { HERO } from './hero';
@@ -258,6 +260,9 @@ const ED: Record<EType, EDef> = {
   spitter: { finish: true, a: () => (A.spitter.frames.length ? A.spitter : A.cop), hp: 95, speed: 70, reach: 70, dmg: 9, wind: 0.4, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 250, w: () => A.spitterW },
   // stage 4 (Red Lantern Row): the masked geisha dancers spin in with bladed fans; the festival taiko drummers beat the floor into shockwaves
   dancer: { a: () => A.dancer, hp: 70, speed: 215, reach: 100, dmg: 10, wind: 0.3, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 250 },
+  // Kyoko's stage 4 (the Floodworks): drowned rescue divers lunge out of the water; bloated flood workers swing pipe wrenches
+  drowned: { a: () => A.drowned, hp: 75, speed: 205, reach: 100, dmg: 10, wind: 0.32, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 260 },
+  worker: { a: () => A.worker, hp: 200, speed: 90, reach: 112, dmg: 17, wind: 0.62, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 430, heavy: true, elite: true },
   taiko: { a: () => A.taiko, hp: 190, speed: 95, reach: 104, dmg: 16, wind: 0.6, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 420, heavy: true, elite: true },
   boss: { a: bossSheet, hp: 900, speed: 110, reach: 190, dmg: 16, wind: 0.55, armor: 99, sc: 1, idle: 0, walk: [0, 1], atk: 2, wind_f: 0, hurt: 6, air: 4, wall: 6, down: 6, die: 7, score: 5000, heavy: true },
 };
@@ -822,6 +827,7 @@ export class Game {
     // phase 3: fire spreads over the cab floor, the safe ground shrinks
     if (this.fireT > 0 && this.enemies.some((e) => e.type === 'boss' && e.alive)) {
       this.fireT -= dt;
+      if (this.fireT <= 0 && bossSkin === 'hag') { const b = this.enemies.find((e) => e.type === 'boss' && e.alive && e.st !== 'dying'); if (b && (b.st === 'idle' || b.st === 'walk')) { throwWater(this, b, 2 + (b.phase || 0)); this.fireT = 2.4 - 0.35 * (b.phase || 0); } else this.fireT = 0.25; }
       if (this.fireT <= 0 && bossSkin === 'madam') { const b = this.enemies.find((e) => e.type === 'boss' && e.alive && e.st !== 'dying'); if (b && (b.st === 'idle' || b.st === 'walk')) { throwMasks(this, b, 3 + (b.phase || 0)); this.fireT = 2.6 - 0.4 * (b.phase || 0); } else if (!b || (b.phase || 0) < 2) this.fireT = 0.25; }
       if (this.fireT <= 0 && bossSkin === 'matron') { this.fireT = 1.6; if (this.acid.length < 6) { this.acid.push({ x: clamp(h.x + rnd(-320, 320), this.cam + 80, this.cam + W - 80), z: rnd(10, 90), t: 0, tick: 0 }); sfx('burn'); } }
       if (this.fireT <= 0) { this.fireT = 2.4; if (this.fires.length < 5) { const x = clamp(h.x + rnd(-320, 320), this.cam + 80, this.cam + W - 80); this.fires.push({ x, z: rnd(10, 90), t: 0, life: rnd(7, 10), tick: 0 }); sfx('burn'); } }
@@ -851,7 +857,7 @@ export class Game {
       for (let k = 0; k < 2; k++) if (Math.random() < 0.7) this.parts.push({ x: rnd(10, this.gapX - 10), y: H - rnd(0, 20), vx: rnd(-260, 60), vy: -rnd(260, 620), t: 0, life: rnd(0.3, 0.6), kind: 'spark', col: Math.random() < 0.5 ? '#ffb040' : '#ffe080', s: 2, r: 0, vr: 0 });
     }
     // lights out: in phase 2 the cab goes black now and then; only his eyes and claw show
-    if (boss && bossSkin === 'conductor' && this.room.id === 'cab' && boss.phase >= 1) {
+    if (boss && (bossSkin !== 'conductor' || this.room.id === 'cab') && boss.phase >= 1 && !this.onRoof) {
       if (this.darkT > 0) { this.darkT -= dt; if (this.darkT <= 0) { sfx('clank'); this.addTag('LIGHTS BACK', 0); } }
       else { this.darkCd -= dt; if (this.darkCd <= 0 && (boss.st === 'idle' || boss.st === 'walk')) { this.darkT = 5; this.darkCd = 13; sfx('clank'); sfx('warn'); this.addTag('LIGHTS OUT', 0); } }
     } else this.darkT = 0;
@@ -875,7 +881,7 @@ export class Game {
     for (let i = 0; i < 20; i++) this.parts.push({ x: this.gapX - rnd(0, 60), y: this.fy(e.z) - rnd(0, 60), vx: rnd(-400, 100), vy: -rnd(100, 500), t: 0, life: 0.6, kind: 'spark', col: '#ffd060', s: 2, r: 0, vr: 0 });
   }
   clawStuck(e: Enemy) {
-    e.st = 'stuck'; e.t = 0; e.vx = 0; this.addTag('CLAW STUCK!', 0); sfx('clank'); sfx('wall'); this.shake = 12; this.freeze = 0.06;
+    e.st = 'stuck'; e.t = 0; e.vx = 0; this.addTag(bossSkin === 'conductor' ? 'CLAW STUCK!' : 'STUCK FAST!', 0); sfx('clank'); sfx('wall'); this.shake = 12; this.freeze = 0.06;
     const cx = e.x + e.face * 150, cy = this.fy(e.z) - 150;
     this.debris(cx, cy, 12, '#7a6a6a'); this.sparks(cx, cy, 10, '#ffb040');
     this.parts.push({ x: cx, y: cy, vx: 0, vy: 0, t: 0, life: 6, kind: 'crack', col: '#000', s: 60, r: 0, vr: 0 });
@@ -888,10 +894,11 @@ export class Game {
       e.phase = want; e.st = 'summon'; e.t = 0.4; e.atkHit = true; this.freeze = 0.3; this.shake = 22; this.rflash = 0.4; sfx('bossRoar');
       // phase 2: he hauls the coupling pin, the cab tears free of the train and the back wall is gone
       if (want === 1 && bossSkin === 'conductor' && this.room.id === 'cab' && !this.gapX) { this.uncT = 0.01; this.darkCd = 6; }
+      if (want === 1 && bossSkin !== 'conductor') this.darkCd = 7;
       this.addTag(BOSS_INFO[bossSkin].phase[want - 1], 0);
       this.light(e.x, this.fy(e.z) - 160, 500, BOSS_INFO[bossSkin].wave, 1.6, 0.8);
       if (Math.abs(h.x - e.x) < 220) { this.hurtHero(4, Math.sign(h.x - e.x || 1), true); }
-      if (want === 2 || (want === 1 && bossSkin === 'madam')) this.fireT = 1;
+      if (want === 2 || (want === 1 && (bossSkin === 'madam' || bossSkin === 'hag'))) this.fireT = 1;
   }
   startDrag(e: Enemy) {
     const h = this.hero; if (h.hold) this.letGo(); h.grabBy = null; h.move = null;
@@ -1404,11 +1411,11 @@ export class Game {
     const light = !heavy && !airborne;
     if (boss) {
       // the Conductor's claw: hits from the front land on it; break it and it hangs limp for a few seconds
-      if (bossSkin === 'conductor' && melee) {
+      if (melee) {
         const front = Math.sign(h.x - e.x || 1) === e.face; e.hitFront = front;
         if (front && e.clawOff <= 0 && e.st !== 'stuck' && e.hp > 0) {
           e.clawHp -= dmg * 0.5; this.sparks(e.x + e.face * 90, this.fy(e.z) - 110, 3, '#ffb040');
-          if (e.clawHp <= 0) { e.clawOff = 6.5; e.clawHp = 150; this.addTag('CLAW BROKEN!', 500); sfx('clank'); sfx('glass'); this.shake = 14; this.freeze = 0.1; this.debris(e.x + e.face * 90, this.fy(e.z) - 100, 12, '#b08a40'); this.panelAt(e.x + e.face * 90, this.fy(e.z) - 110, 'big'); if (e.st === 'idle' || e.st === 'walk' || e.st === 'wind' || e.st === 'atk') { e.st = 'hurt'; e.t = -0.6; } }
+          if (e.clawHp <= 0) { e.clawOff = 6.5; e.clawHp = 150; this.addTag(bossSkin === 'conductor' ? 'CLAW BROKEN!' : 'GUARD BROKEN!', 500); sfx('clank'); sfx('glass'); this.shake = 14; this.freeze = 0.1; this.debris(e.x + e.face * 90, this.fy(e.z) - 100, 12, '#b08a40'); this.panelAt(e.x + e.face * 90, this.fy(e.z) - 110, 'big'); if (e.st === 'idle' || e.st === 'walk' || e.st === 'wind' || e.st === 'atk') { e.st = 'hurt'; e.t = -0.6; } }
           // a light hit while he stands square on: he takes it on the brass
           else if (!heavy && (e.st === 'idle' || e.st === 'walk') && Math.random() < 0.3) { e.blockT = 0.35; e.hp += dmg * 0.7; this.sparks(e.x + e.face * 60, this.fy(e.z) - 150, 6, '#ffd080'); sfx('clank'); this.addTag('GUARDED', 0); return; }
         }
@@ -1462,7 +1469,7 @@ export class Game {
     const kind = e.type === 'boss' ? 3 : h.spirit >= 67 ? 2 : h.spirit >= 34 ? 1 : 0; this.finCount++;
     this.fin = { e, t: 0, kind, kyo: HERO.id === 'kyoko' && kind < 3 }; voice(hv(), kind >= 2 ? 'sup' : 'big');
     // the Conductor goes out on a mash: Ren seizes the claw arm and has to tear it off
-    if (kind === 3 && bossSkin === 'conductor') this.fin.qte = { fill: 0, n: 0, rt: -1 }; e.st = 'fin'; e.t = 0; e.vx = 0; e.face = h.x < e.x ? -1 : 1;
+    if (kind === 3) { this.fin.qte = { fill: 0, n: 0, rt: -1 }; if (this.darkT > 0) { this.darkT = 0; this.darkCd = 8; } } e.st = 'fin'; e.t = 0; e.vx = 0; e.face = h.x < e.x ? -1 : 1;
     h.face = -e.face; h.x = e.x - h.face * 104; h.z = e.z; h.move = null; this.setH('cine'); h.inv = 3;
     sfx('summon'); this.addTag('FINISHER', 0); return true;
   }
@@ -1533,7 +1540,7 @@ export class Game {
   updateQte(dt: number, pad?: Pad) {
     const f = this.fin!, q = f.qte!, e = f.e, h = this.hero, t = f.t, t0 = t - dt, at = (k: number) => t0 < k && t >= k;
     const fl = this.fy(e.z), cx = e.x, arm = { x: e.x + e.face * 70, y: fl - 165 };
-    if (at(0.05)) { sfx('hitH'); this.shake = 10; this.addTag('GRAB THE CLAW!', 0); }
+    if (at(0.05)) { sfx('hitH'); this.shake = 10; this.addTag(bossSkin === 'conductor' ? 'GRAB THE CLAW!' : 'GRAB THE ARM!', 0); }
     if (q.rt < 0) {
       if (t > 0.5) {
         const press = !!pad && (pad.attackP || pad.tauntP || pad.jumpP || pad.specialP);
@@ -1546,7 +1553,7 @@ export class Game {
           this.parts.push({ x: arm.x, y: arm.y, vx: -e.face * 120, vy: -520, t: 0, life: 0.7, kind: 'claw', col: '#140608', s: 1, r: 0, vr: -e.face * 14 });
         } else if (t > 3.4) {
           // too slow: he throws Ren off and the claw is still his
-          this.fin = null; e.st = 'tired'; e.t = 0; e.finT = 0; e.finCd = 0; this.addTag('HE THREW YOU OFF', 0); sfx('bossRoar'); this.shake = 16;
+          this.fin = null; e.st = 'tired'; e.t = 0; e.finT = 0; e.finCd = 0; this.addTag(SHE.has(bossSkin) ? 'SHE THREW YOU OFF' : 'HE THREW YOU OFF', 0); sfx('bossRoar'); this.shake = 16;
           h.inv = 0; this.setH('knock'); h.vy = -460; h.vx = -e.face * 0 + Math.sign(h.x - e.x || -1) * 320; h.y = 1; if (!this.god) h.hp = Math.max(1, h.hp - 10);
           return;
         }
@@ -1555,7 +1562,7 @@ export class Game {
     }
     const k = t - q.rt;
     // he staggers, armless; Ren catches the claw and drives it back into his chest
-    if (k > 0.7 && k - dt <= 0.7) { this.freeze = 0.18; this.shake = 26; sfx('hitH'); sfx('slam'); this.addTag('HIS OWN CLAW', 0); this.light(cx, fl - 140, 300, [255, 60, 40], 1, 0.4);
+    if (k > 0.7 && k - dt <= 0.7) { this.freeze = 0.18; this.shake = 26; sfx('hitH'); sfx('slam'); this.addTag(SHE.has(bossSkin) ? 'HER OWN CLAW' : 'HIS OWN CLAW', 0); this.light(cx, fl - 140, 300, [255, 60, 40], 1, 0.4);
       this.gore(cx, fl - 140, 70, h.face, 1.1, 1, fl); this.gore(cx, fl - 140, 30, -h.face, 0.8, 0.8, fl); this.parts.push({ x: cx, y: fl - 140, vx: 0, vy: 0, t: 0, life: 0.6, kind: 'ring', col: '#ff3040', s: 240, r: 0, vr: 0 }); }
     if (k > 0.7 && k < 1.6 && Math.random() < 0.7) this.parts.push({ x: cx + rnd(-50, 50), y: fl - rnd(10, 200), vx: rnd(-30, 30), vy: -rnd(30, 90), t: 0, life: 1.4, kind: 'ash', col: Math.random() < 0.5 ? '#1a1418' : '#3a2a2e', s: rnd(3, 6), r: rnd(0, 6), vr: rnd(-4, 4) });
     if (k > 1.7) { this.fin = null; e.hp = 0; this.killBoss(e); h.spirit = 100; this.setH('idle'); h.inv = 3; }
@@ -1688,6 +1695,8 @@ export class Game {
       case 'nurse': return far ? 'lunge' : r < 0.4 + 0.3 * f ? 'frenzy' : 'swipe';
       case 'doctor': return far ? (r < 0.5 ? 'lunge' : 'charge') : r < 0.4 ? 'smash' : r < 0.6 + 0.2 * f ? 'combo3' : 'swipe';
       case 'dancer': return far ? 'lunge' : r < 0.5 + 0.2 * f ? 'frenzy' : 'swipe';
+      case 'drowned': return far ? 'lunge' : r < 0.45 ? 'grab' : r < 0.75 ? 'frenzy' : 'swipe';
+      case 'worker': return far ? 'charge' : r < 0.6 ? 'smash' : 'swipe';
       case 'taiko': return far ? 'pound' : r < 0.55 ? 'pound' : 'smash';
       case 'soldier': return far ? 'charge' : r < 0.2 + 0.2 * f ? 'bite' : r < 0.5 + 0.2 * f ? 'frenzy' : 'swipe';
       case 'inspector': return far ? (r < 0.6 ? 'lunge' : 'charge') : r < 0.25 ? 'bite' : r < 0.6 ? 'combo3' : 'smash';
@@ -1789,6 +1798,7 @@ export class Game {
         if (e.t > wt) {
           e.st = 'atk'; e.t = 0; e.atkHit = false; sfx('eswing'); if (e.type === 'brute' || e.pat === 'smash') sfx('swingH');
           if (e.pat === 'lunge') e.vx = e.face * 620;
+          if (e.type === 'drowned' || e.type === 'worker') { if (e.type === 'drowned') sfx('whoosh'); for (let q = 0; q < 10; q++) this.parts.push({ x: e.x + rnd(-30, 30), y: this.fy(e.z) - rnd(20, 150), vx: e.face * rnd(40, 200), vy: rnd(-200, -20), t: 0, life: rnd(0.4, 0.7), kind: 'puff', col: q % 2 ? '#bfe8ff' : '#4a9ad0', s: rnd(3, 6), r: 0, vr: 0 }); }
           if (e.type === 'dancer') { sfx('whoosh'); for (let q = 0; q < 8; q++) this.parts.push({ x: e.x + rnd(-30, 30), y: this.fy(e.z) - rnd(60, 150), vx: -e.face * rnd(40, 160), vy: rnd(-80, 40), t: 0, life: rnd(0.5, 0.9), kind: 'puff', col: q % 2 ? '#ffb8c8' : '#ff4060', s: rnd(3, 6), r: 0, vr: 0 }); }
           if (e.pat === 'charge') e.vx = e.face * (e.type === 'brute' ? 560 : 520);
           if (e.pat === 'bite' || e.pat === 'grab') e.vx = e.face * 380;
@@ -1808,7 +1818,7 @@ export class Game {
           const k = Math.floor(e.t / 0.32); if (k !== e.swipe) { e.swipe = k; e.atkHit = false; if (k < 3) { sfx('swingH'); e.x += e.face * 30; } }
           const ph = e.t % 0.32;
           if (!e.atkHit && touching && ph > 0.06 && ph < 0.16 && e.t < 0.96) { e.atkHit = true; e.missed = false; if (this.tryParry(e)) break; this.hurtHero(Math.round(d.dmg * (k === 2 ? 1.3 : 0.8)), e.face, k === 2); }
-          if (e.t > 1.05) { this.endAttack(e); if (e.type === 'boss') { if (e.missed && bossSkin === 'conductor') this.clawStuck(e); else { e.st = 'tired'; e.t = 0; } } }
+          if (e.t > 1.05) { this.endAttack(e); if (e.type === 'boss') { if (e.missed) this.clawStuck(e); else { e.st = 'tired'; e.t = 0; } } }
           break;
         }
         if (e.pat === 'frenzy') {
@@ -1950,7 +1960,7 @@ export class Game {
           else if (this.rival && !e.away && this.rival.t > 1.2 && this.rival.t < this.rival.life - 3.4 && r < 0.7) { e.st = 'xleap'; e.t = 0; e.atkHit = false; sfx('jump'); sfx('bossRoar'); }
           else if (near && r < 0.45) { if (NEWBOSS.has(bossSkin)) voice(bossSkin, 'atk', 0.5); e.pat = 'combo3'; e.st = 'wind'; e.t = 0; e.mode = 0; e.atkHit = false; e.swipe = -1; e.missed = true; sfx('growl'); }
           else if (r < 0.62) { e.st = 'scream'; e.t = 0; e.atkHit = false; }
-          else if (ph >= 1 && e.lvCd <= 0 && r < 0.75 && bossSkin === 'conductor') { e.st = 'lever'; e.t = 0; e.atkHit = false; e.lvCd = 10; }
+          else if (ph >= 1 && e.lvCd <= 0 && r < 0.75 && !this.onRoof) { e.st = 'lever'; e.t = 0; e.atkHit = false; e.lvCd = 10; }
           else if (thralls < 2 && r < 0.86) { e.st = 'summon'; e.t = 0; sfx('summon'); }
           else { e.st = 'leap'; e.t = 0; e.tx = h.x; e.vy = -900; e.atkHit = false; sfx('jump'); }
           e.cool = [rnd(1.4, 2.1), rnd(1.0, 1.6), rnd(0.7, 1.2)][ph];
@@ -1966,7 +1976,7 @@ export class Game {
       }
       case 'lever': {
         // he hauls the brake: the whole cab lurches towards the front, everyone slides
-        if (e.t > 0.5 && !e.atkHit) { e.atkHit = true; this.lurch = 0.9; this.lurchDir = h.x < e.x ? 1 : -1; sfx('brake'); this.shake = 16; this.addTag('BRAKES!', 0); }
+        if (e.t > 0.5 && !e.atkHit) { e.atkHit = true; this.lurch = 0.9; this.lurchDir = h.x < e.x ? 1 : -1; this.shake = 16; if (bossSkin === 'conductor') { sfx('brake'); this.addTag('BRAKES!', 0); } else { sfx('slam'); sfx('rumble'); this.addTag('THE FLOOR HEAVES!', 0); this.dust(e.x, e.z, 16); this.light(e.x, this.fy(e.z) - 40, 320, BOSS_INFO[bossSkin].wave, 1.2, 0.4); } }
         if (e.t > 1.5) { e.st = 'idle'; e.t = 0; }
         break;
       }
@@ -2275,7 +2285,7 @@ export class Game {
         if (f.qte) this.drawQte(c, f);
         const hits = f.qte ? (f.qte.rt < 0 ? [] : [f.qte.rt, f.qte.rt + 0.7]) : f.kyo ? (f.kind === 0 ? [0.95, 1.75] : f.kind === 1 ? [0.45, 1.2] : [0.62, 1.3]) : f.kind === 0 ? [0.95, 1.35] : f.kind === 1 ? [0.45, 1.2] : [0.62, 1.3]; let red = 0; for (const k of hits) if (f.t > k && f.t < k + 0.25) red = Math.max(red, 1 - (f.t - k) / 0.25);
         if (red > 0) { c.fillStyle = `rgba(120,0,10,${0.35 * red})`; c.fillRect(0, 0, W, H); }
-        const name = f.qte ? 'CLAW RIP' : (f.kyo ? ['SEVERING DANCE', 'OFUDA BULLET', 'CRIMSON SEAL'] : ['BONE BREAKER', 'DEMON HAND', 'SOUL RIP', 'FINAL EXORCISM'])[f.kind]; const a = f.qte ? Math.min(1, f.t * 3) : Math.min(1, f.t * 3, (2.6 - f.t) * 3);
+        const name = f.qte ? (bossSkin === 'conductor' ? 'CLAW RIP' : 'DEMON ARM RIP') : (f.kyo ? ['SEVERING DANCE', 'OFUDA BULLET', 'CRIMSON SEAL'] : ['BONE BREAKER', 'DEMON HAND', 'SOUL RIP', 'FINAL EXORCISM'])[f.kind]; const a = f.qte ? Math.min(1, f.t * 3) : Math.min(1, f.t * 3, (2.6 - f.t) * 3);
         c.save(); c.globalAlpha = Math.max(0, a); c.textAlign = 'left'; c.font = 'italic 700 30px Oswald, sans-serif'; c.lineWidth = 6; c.strokeStyle = '#000'; c.fillStyle = '#ff3040';
         c.strokeText(name, 40, H - b + 40); c.fillText(name, 40, H - b + 40); c.font = '700 13px Oswald, sans-serif'; c.fillStyle = '#d0b8ff'; c.fillText('FINISHER', 42, H - b + 12); c.restore();
       }
@@ -2745,7 +2755,7 @@ export class Game {
       if (bossSkin === 'conductor' && e.phase === 1 && A.boss2.frames.length >= 8) a = A.boss2; if (bossSkin === 'conductor' && e.phase === 2 && A.boss3.frames.length >= 8) a = A.boss3;
       // the first form walks with a heavy 6-frame stride and breathes when he stands (new sheet)
       const CW = A.condWalk; if (bossSkin === 'conductor' && e.phase === 0 && CW.frames.length >= 8) { if (e.st === 'walk') { a = CW; i = Math.floor(this.time * 7.5) % 6; } else if (e.st === 'idle') { a = CW; i = 6 + Math.floor(this.time * 1.4) % 2; } }
-      if (e.st === 'wind' || e.st === 'lever') i = 0; if (e.st === 'atk' || e.st === 'dgrab' && e.t > 0.55 || e.st === 'hold') i = 2; if (e.st === 'hurt' || e.st === 'tired') i = 6; if (e.st === 'dying') i = 7; if (e.st === 'scream') i = 3; if (e.st === 'dgrab' && e.t <= 0.55) i = 3;
+      if (e.st === 'wind' || e.st === 'lever' && bossSkin === 'conductor') i = 0; if (e.st === 'lever' && bossSkin !== 'conductor') i = e.t < 0.5 ? 3 : 5; if (e.st === 'atk' || e.st === 'dgrab' && e.t > 0.55 || e.st === 'hold') i = 2; if (e.st === 'hurt' || e.st === 'tired') i = 6; if (e.st === 'dying') i = 7; if (e.st === 'scream') i = 3; if (e.st === 'dgrab' && e.t <= 0.55) i = 3;
       if (e.st === 'atk' && e.pat === 'combo3') i = e.t % 0.32 < 0.1 ? 0 : 2;
       if (e.st === 'stuck') { i = 2; rot = Math.sin(this.time * 22) * 0.025; }
       // first form: real wind-up, strike and follow-through frames for every attack (new sheet)
@@ -2946,7 +2956,7 @@ export class Game {
       const g = c.createLinearGradient(bx, 0, bx + bw, 0); g.addColorStop(0, '#ff3040'); g.addColorStop(1, '#ffd23a'); c.fillStyle = g; c.fillRect(bx, by, bw * Math.min(1, q.fill), 18);
       c.strokeStyle = '#ffd23a'; c.lineWidth = 2; c.strokeRect(bx - 4, by - 4, bw + 8, 26);
       c.fillStyle = '#ff9aa4'; c.fillRect(bx, by + 22, bw * (left / 2.9), 3);
-      c.font = '700 13px Oswald, sans-serif'; c.fillStyle = '#ffffff'; c.fillText('RIP THE CLAW OFF HIS ARM', W / 2, by + 40);
+      c.font = '700 13px Oswald, sans-serif'; c.fillStyle = '#ffffff'; c.fillText(bossSkin === 'conductor' ? 'RIP THE CLAW OFF HIS ARM' : SHE.has(bossSkin) ? 'TEAR OFF HER DEMON ARM' : 'TEAR OFF HIS DEMON ARM', W / 2, by + 40);
     }
     c.restore();
   }

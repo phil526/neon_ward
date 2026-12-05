@@ -15,7 +15,7 @@ export const HOVER: Record<string, number> = { crow: 215, lantern: 195, drone: 2
 // how long each one winds up before it fires
 const WIND: Record<string, number> = { crow: 0.55, lantern: 0.65, drone: 0.45 };
 
-export type Shot = { kind: 'charm' | 'fire' | 'bolt' | 'mask'; x: number; z: number; y: number; vx: number; vy: number; vz: number; t: number; r: number; gone?: boolean };
+export type Shot = { kind: 'charm' | 'fire' | 'bolt' | 'mask' | 'water'; x: number; z: number; y: number; vx: number; vy: number; vz: number; t: number; r: number; gone?: boolean };
 
 const attackers = (g: Game, e: Enemy) => g.enemies.filter((o) => o !== e && o.alive && (o.st === 'wind' || o.st === 'atk' || o.st === 'aim' || o.st === 'hold')).length;
 
@@ -42,6 +42,15 @@ export function throwMasks(g: Game, e: Enemy, n = 3) {
     g.shots.push({ kind: 'mask', x: sx, z: e.z, y: sy + sp * 20, vx: (dx / d) * v, vy: (dy / d) * v + sp * 60, vz: (h.z - e.z) / (d / v) * 0.8 + sp * 14, t: -k * 0.08, r: 0 });
   }
   sfx('swing'); sfx('seal'); g.light(sx, g.fy(e.z) - sy, 260, [255, 50, 70], 1.2, 0.2);
+}
+// the River Hag hurls lumps of black river water in high arcs; they burst into a splash where they land
+export function throwWater(g: Game, e: Enemy, n = 2) {
+  const h = g.hero, sx = e.x + e.face * 30, sy = 230;
+  for (let k = 0; k < n; k++) {
+    const tx = h.x + (k - (n - 1) / 2) * 110 + rnd(-30, 30), tt = 0.95 + k * 0.08, vy0 = (0 - sy + 0.5 * 900 * tt * tt) / tt;
+    g.shots.push({ kind: 'water', x: sx, z: e.z, y: sy, vx: (tx - sx) / tt, vy: vy0, vz: (h.z - e.z) / tt, t: -k * 0.06, r: 0 });
+  }
+  sfx('whoosh'); sfx('swingH'); g.light(sx, g.fy(e.z) - sy, 260, [80, 200, 255], 1.2, 0.25);
 }
 export function flyAI(g: Game, e: Enemy, dt: number) {
   const h = g.hero, dx = h.x - e.x, k = e.type, hover = HOVER[k] ?? 240;
@@ -95,6 +104,7 @@ export function updateShots(g: Game, dt: number) {
   for (const s of g.shots) {
     s.t += dt; s.x += s.vx * dt; s.z = clamp(s.z + s.vz * dt, 0, 100); s.y += s.vy * dt; s.r += dt * 12;
     if (s.kind === 'fire') { s.vy -= 260 * dt; if (Math.random() < 0.8) g.parts.push({ x: s.x + rnd(-6, 6), y: g.fy(s.z) - s.y + rnd(-6, 6), vx: -s.vx * 0.1 + rnd(-30, 30), vy: rnd(-90, -30), t: 0, life: rnd(0.25, 0.45), kind: 'puff', col: Math.random() < 0.5 ? '#ff9030' : '#ffd060', s: rnd(5, 10), r: 0, vr: 0 }); }
+    if (s.kind === 'water') { s.vy -= 900 * dt; if (Math.random() < 0.7) g.parts.push({ x: s.x + rnd(-6, 6), y: g.fy(s.z) - s.y + rnd(-6, 6), vx: -s.vx * 0.08, vy: rnd(-30, 30), t: 0, life: rnd(0.25, 0.45), kind: 'puff', col: Math.random() < 0.5 ? '#4aa8e0' : '#cfeeff', s: rnd(3, 7), r: 0, vr: 0 }); }
     if (s.kind === 'mask') { s.r = Math.sin(s.t * 9) * 0.5; if (Math.random() < 0.6) g.parts.push({ x: s.x, y: g.fy(s.z) - s.y, vx: -s.vx * 0.1, vy: rnd(-20, 20), t: 0, life: 0.3, kind: 'puff', col: '#ff2040', s: rnd(2, 4), r: 0, vr: 0 }); }
     if (s.kind === 'charm' && Math.random() < 0.5) g.parts.push({ x: s.x, y: g.fy(s.z) - s.y, vx: rnd(-20, 20), vy: rnd(-60, -10), t: 0, life: 0.3, kind: 'puff', col: '#ff8030', s: rnd(2, 4), r: 0, vr: 0 });
     const near = Math.abs(s.x - h.x) < 36 && Math.abs(s.z - h.z) < 20 && s.y > h.y + 6 && s.y < h.y + 185;
@@ -103,16 +113,23 @@ export function updateShots(g: Game, dt: number) {
       s.gone = true; g.sparks(s.x, g.fy(s.z) - s.y, 8, s.kind === 'bolt' ? '#ff4050' : '#ffb040'); sfx('clank'); g.addTag('SWATTED', 30); continue;
     }
     if (near && h.inv <= 0 && h.st !== 'dead') {
-      s.gone = true; g.hurtHero(s.kind === 'fire' ? 12 : s.kind === 'charm' || s.kind === 'mask' ? 7 : 6, Math.sign(s.vx || 1), s.kind === 'fire');
-      g.sparks(s.x, g.fy(s.z) - s.y, 6, s.kind === 'bolt' ? '#ff4050' : '#ff9030'); if (s.kind === 'fire') burst(g, s);
+      s.gone = true; g.hurtHero(s.kind === 'fire' ? 12 : s.kind === 'water' ? 8 : s.kind === 'charm' || s.kind === 'mask' ? 7 : 6, Math.sign(s.vx || 1), s.kind === 'fire');
+      g.sparks(s.x, g.fy(s.z) - s.y, 6, s.kind === 'bolt' ? '#ff4050' : s.kind === 'water' ? '#9ad8ff' : '#ff9030'); if (s.kind === 'fire') burst(g, s); if (s.kind === 'water') splash(g, s);
       continue;
     }
-    if (s.y <= 0) { s.gone = true; if (s.kind === 'fire') burst(g, s); else g.sparks(s.x, g.fy(s.z) - 4, 4, s.kind === 'bolt' ? '#ff4050' : '#ff9030'); }
+    if (s.y <= 0) { s.gone = true; if (s.kind === 'fire') burst(g, s); else if (s.kind === 'water') splash(g, s); else g.sparks(s.x, g.fy(s.z) - 4, 4, s.kind === 'bolt' ? '#ff4050' : '#ff9030'); }
     if (s.t > 3 || s.x < g.cam - 200 || s.x > g.cam + W + 200) s.gone = true;
   }
   g.shots = g.shots.filter((s) => !s.gone);
 }
 
+// a lump of river water bursts: a ring of spray, and anyone standing in it is knocked about
+function splash(g: Game, s: Shot) {
+  const h = g.hero, y = g.fy(s.z) - Math.max(0, s.y);
+  sfx('crumble'); g.light(s.x, y, 220, [90, 200, 255], 1.1, 0.3); g.shake = Math.max(g.shake, 5);
+  for (let i = 0; i < 18; i++) g.parts.push({ x: s.x + rnd(-10, 10), y: y - rnd(0, 10), vx: rnd(-240, 240), vy: rnd(-380, -80), t: 0, life: rnd(0.4, 0.8), kind: 'puff', col: i % 3 ? '#5ab4e8' : '#e8f8ff', s: rnd(4, 9), r: 0, vr: 0 });
+  if (s.y < 40 && Math.abs(h.x - s.x) < 75 && Math.abs(h.z - s.z) < 22 && h.y < 40 && h.inv <= 0) g.hurtHero(9, Math.sign(h.x - s.x || 1), false);
+}
 // the fireball splashes: anyone close to it on the floor gets burned
 function burst(g: Game, s: Shot) {
   const h = g.hero, y = g.fy(s.z) - Math.max(0, s.y);
@@ -139,6 +156,12 @@ export function drawShots(g: Game, c: CanvasRenderingContext2D, cam: number) {
       c.fillStyle = '#f4efe6'; c.beginPath(); c.ellipse(0, 0, 11, 15, 0, 0, 7); c.fill(); c.strokeStyle = '#2a1a18'; c.lineWidth = 1.5; c.stroke();
       c.fillStyle = '#1a0a0a'; c.fillRect(-7, -4, 5, 1.8); c.fillRect(2, -4, 5, 1.8); c.fillStyle = '#d0101c'; c.fillRect(-3, 6, 6, 2.4);
       c.fillStyle = '#1a0a0a'; c.fillRect(-5, -11, 3, 2); c.fillRect(2, -11, 3, 2);
+    } else if (s.kind === 'water') {
+      // a dark lump of river water with a pale rim, wobbling as it flies
+      c.globalCompositeOperation = 'lighter'; const gl = c.createRadialGradient(x, y, 0, x, y, 30); gl.addColorStop(0, 'rgba(120,210,255,0.55)'); gl.addColorStop(1, 'rgba(0,80,160,0)'); c.fillStyle = gl; c.fillRect(x - 30, y - 30, 60, 60);
+      c.globalCompositeOperation = 'source-over'; c.translate(x, y); c.rotate(Math.atan2(-s.vy, s.vx)); const wb = 1 + 0.15 * Math.sin(s.t * 26);
+      c.fillStyle = '#0a2a44'; c.beginPath(); c.ellipse(0, 0, 15 * wb, 11 / wb, 0, 0, 7); c.fill(); c.strokeStyle = '#9ad8ff'; c.lineWidth = 2; c.stroke();
+      c.fillStyle = 'rgba(220,245,255,0.8)'; c.beginPath(); c.ellipse(4, -4, 4, 2.4, -0.4, 0, 7); c.fill();
     } else if (s.kind === 'fire') {
       c.globalCompositeOperation = 'lighter'; const r = 22 + Math.sin(s.t * 30) * 3, gl = c.createRadialGradient(x, y, 0, x, y, r * 1.8);
       gl.addColorStop(0, 'rgba(255,250,200,1)'); gl.addColorStop(0.3, 'rgba(255,190,60,0.95)'); gl.addColorStop(0.65, 'rgba(255,80,20,0.6)'); gl.addColorStop(1, 'rgba(200,20,0,0)'); c.fillStyle = gl; c.fillRect(x - r * 2, y - r * 2, r * 4, r * 4);
