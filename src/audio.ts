@@ -133,7 +133,8 @@ export function sfx(name: string) {
     case 'alarm': tone(t, 0.32, 620, 920, 0.18, 'sawtooth'); tone(t + 0.32, 0.32, 920, 620, 0.18, 'sawtooth'); break;
     case 'mg': noise(t, 0.05, 1800 * r, 0.8, 0.55, 'bandpass', 500); tone(t, 0.04, 120, 50, 0.5); break;
     case 'popup': tone(t, 0.12, 300, 500, 0.15, 'square'); break;
-    case 'menuMove': case 'menuOk': { const b = chime[name]; if (b) { const s = ac.createBufferSource(); s.buffer = b; s.connect(sfxBus); s.start(); } break; }
+    // the three-bell confirm chime plays a little quieter than the tick (5 Dec)
+    case 'menuMove': case 'menuOk': { const b = chime[name]; if (b) { const s = ac.createBufferSource(); s.buffer = b; const g = ac.createGain(); g.gain.value = name === 'menuOk' ? 0.8 : 1; s.connect(g); g.connect(sfxBus); s.start(); } break; }
   }
 }
 
