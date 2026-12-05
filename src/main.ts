@@ -292,7 +292,7 @@ function step(dt: number) {
       if (pad.startP) { scene = 'pause'; menuI = 0; sfx('menuMove'); break; }
       game.update(dt, pad);
       const im = game.introMusic(); if (im === 'hush') stopMusic(); else if (im === 'boss') music('boss');
-      else if (game.room.exit.kind === 'boss' && game.bossIntro <= 0 && game.enemies.some((e) => e.type === 'boss')) music('boss');
+      else if (game.room.exit.kind === 'boss' && game.enemies.some((e) => e.type === 'boss')) music('boss');
       if (game.over) { scene = 'over'; st = 0; }
       if (game.cleared) { scene = 'clear'; st = 0; music('menu'); }
       break;
