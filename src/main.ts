@@ -325,6 +325,7 @@ function drawMoves() {
   const L = touch.active ? 'HIT' : pad0 ? 'X' : 'F', Hv = touch.active ? 'HEAVY' : pad0 ? 'Y' : 'R', J = touch.active ? 'JUMP' : pad0 ? 'A' : 'G', D = touch.active ? 'DASH' : pad0 ? 'LB' : 'U', Sp = touch.active ? 'SPIRIT' : pad0 ? 'B' : 'H';
   const k = (q: string) => q.split(' ').map((t) => (t === 'L' ? L : t === 'H' ? Hv : t)).join(' ');
   const strings: [string, string][] = kyo ? [
+    [k('H H H H'), 'CRIMSON DANCE: charm palm, spinning hook kick, rising knee, crescent axe kick'],
     [k('L L L L L L'), 'jab, jab, palm, knee, roundhouse, TANTO DRAW'],
     [k('L L H'), 'OFUDA TOSS (charm throw)'],
     [k('L L L') + ' →+' + Hv, 'CRIMSON ASCENT (rising uppercut)'],
@@ -332,8 +333,8 @@ function drawMoves() {
     [k('L L L L L H'), 'CHARM STORM'],
     [k('H H L H'), 'IAIDO (tanto draw)'],
     [k('L L H L H'), 'CRANE CYCLONE'],
-    [k('H L L H'), 'OFUDA TOSS'],
   ] : [
+    [k('H H H H'), 'HELLFIRE BARRAGE: demon hook, gut knee, flame backfist, hammer-fist slam'],
     [k('L L L L L L'), 'six-hit chain, ends in a roundhouse'],
     [k('L L L') + ' →+' + Hv, 'RISING DEMON (rising uppercut)'],
     [k('L H L H L H'), 'HAMMER OF HELL'],
@@ -437,5 +438,5 @@ function drawClear() {
 }
 
 // test hooks (Playwright)
-(window as any).__nw = { get game() { return game; }, get S() { return S; }, get selI() { return selI; }, get scene() { return scene; }, next: () => nextStage(), recs: () => recCount(), god: () => G, ult: (h: 'ren' | 'kyoko', k: number) => { S.ult[h] = k; }, godGo: () => godGo(), setScene2: (s: Scene) => { scene = s; }, start: (room = 0, hero?: 'ren' | 'kyoko') => { G.inv = false; if (hero) { S.hero = hero; } setHero(S.hero); applyHeroMoves(S.hero); game = new Game(); game.load(room); scene = 'play'; game.started = true; }, setScene: (s: Scene) => { scene = s; st = 0; }, ROOMS, intro: (hero?: 'ren' | 'kyoko') => { if (hero) S.hero = hero; newGame(false); }, KYO_START, music: (s: string) => music(s), introAt: (t: number) => { introT = t; } };
+(window as any).__nw = { get game() { return game; }, render: () => render(), get S() { return S; }, get selI() { return selI; }, get scene() { return scene; }, next: () => nextStage(), recs: () => recCount(), god: () => G, ult: (h: 'ren' | 'kyoko', k: number) => { S.ult[h] = k; }, godGo: () => godGo(), setScene2: (s: Scene) => { scene = s; }, start: (room = 0, hero?: 'ren' | 'kyoko') => { G.inv = false; if (hero) { S.hero = hero; } setHero(S.hero); applyHeroMoves(S.hero); game = new Game(); game.load(room); scene = 'play'; game.started = true; }, setScene: (s: Scene) => { scene = s; st = 0; }, ROOMS, intro: (hero?: 'ren' | 'kyoko') => { if (hero) S.hero = hero; newGame(false); }, KYO_START, music: (s: string) => music(s), introAt: (t: number) => { introT = t; } };
 ready().then(() => { document.fonts?.ready.then(() => 0); requestAnimationFrame(frame); });
