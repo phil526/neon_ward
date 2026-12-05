@@ -1,7 +1,7 @@
 // The fight: Ren, the possessed, props, guns, juggles, wall slams, combo counter, lighting.
 import { A, Atlas, IMG, drawFrame, tipOf } from './assets';
 import { ROOMS, Room, EType, Spawn, PropDef, stageOf, heroOf, CAB_ROOF, BACK_Y } from './level';
-type BossSkin = 'conductor' | 'matron' | 'baron' | 'abbot' | 'kagami' | 'fox' | 'madam' | 'hag';
+type BossSkin = 'conductor' | 'matron' | 'baron' | 'abbot' | 'kagami' | 'fox' | 'madam' | 'hag' | 'anchor';
 let bossSkin: BossSkin = 'conductor';
 type Rgb = [number, number, number];
 interface BossInfo { fy?: number; name: string; sub: string; face: string; down: string; wave: Rgb; fire: [Rgb, Rgb, Rgb]; minions: [EType, string][]; phase: [string, string] }
@@ -62,16 +62,17 @@ const BOSS_INFO: Record<BossSkin, BossInfo> = {
   kagami: { name: 'DR. KAGAMI', sub: 'HEAD OF THE GATE PROJECT', face: 'face_kagami', fy: 0.3, down: 'KAGAMI DOWN', wave: [120, 230, 255], fire: [[220, 250, 255], [90, 200, 255], [20, 80, 200]], minions: [['soldier', 'SOLDIER'], ['brute', 'SPECIMEN'], ['knife', 'REFLECTION']], phase: ['PHASE 2: THROUGH THE LOOKING GLASS', 'PHASE 3: SHATTERED'] },
   madam: { name: 'THE MADAM', sub: 'OF A HUNDRED MASKS', face: 'face_madam', fy: 0.3, down: 'THE MASK BREAKS', wave: [255, 50, 70], fire: [[255, 220, 220], [255, 60, 80], [120, 0, 30]], minions: [['dancer', 'MASKED DANCER'], ['taiko', 'TAIKO DRUMMER'], ['hostess', 'LONG-NECK HOSTESS']], phase: ['PHASE 2: A HUNDRED FACES', 'PHASE 3: NO FACE AT ALL'] },
   hag: { name: 'THE RIVER HAG', sub: 'MOTHER OF THE DROWNED', face: 'face_hag', fy: 0.3, down: 'THE RIVER RUNS DRY', wave: [80, 200, 255], fire: [[220, 250, 255], [80, 200, 255], [0, 60, 160]], minions: [['drowned', 'DROWNED DIVER'], ['worker', 'FLOOD WORKER'], ['salary', 'DROWNED']], phase: ['PHASE 2: THE WATER RISES', 'PHASE 3: UNDERTOW'] },
+  anchor: { name: 'THE ANCHORMAN', sub: 'THE LAST BROADCAST', face: 'face_anchor', fy: 0.3, down: 'OFF THE AIR', wave: [140, 190, 255], fire: [[240, 245, 255], [140, 180, 255], [40, 60, 160]], minions: [['camera', 'CAMERAMAN'], ['boom', 'BOOM OPERATOR'], ['salary', 'STUDIO AUDIENCE']], phase: ['PHASE 2: WE INTERRUPT THIS BROADCAST', 'PHASE 3: DEAD AIR'] },
   fox: { name: 'THE FOX PRIESTESS', sub: 'GUARDIAN OF THE THOUSAND GATES', face: 'face_fox', fy: 0.33, down: 'PRIESTESS DOWN', wave: [90, 160, 255], fire: [[220, 240, 255], [80, 150, 255], [30, 40, 200]], minions: [['knife', 'FOX MAIDEN'], ['punk', 'SHRINE KEEPER'], ['spitter', 'BLOATER']], phase: ['PHASE 2: THREE TAILS', 'PHASE 3: NINE TAILS'] },
 };
 const hexOf = (c: number[]) => '#' + c.map((v) => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0')).join('');
 const rgba = (c: Rgb, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const hex = (c: Rgb) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
 // each boss's sheet (same 8-frame layout as the Conductor's), falling back to his when it is missing
-const bossSheet = (): Atlas => { const k = ({ matron: 'matron', baron: 'baron', abbot: 'abbot', kagami: 'kagami', fox: 'fox', madam: 'madam', hag: 'hag' } as Record<string, string>)[bossSkin]; const a = k ? (A as unknown as Record<string, Atlas>)[k] : null; return a && a.frames.length >= 8 ? a : A.boss.frames.length ? A.boss : A.brute; };
+const bossSheet = (): Atlas => { const k = ({ matron: 'matron', baron: 'baron', abbot: 'abbot', kagami: 'kagami', fox: 'fox', madam: 'madam', hag: 'hag', anchor: 'anchor' } as Record<string, string>)[bossSkin]; const a = k ? (A as unknown as Record<string, Atlas>)[k] : null; return a && a.frames.length >= 8 ? a : A.boss.frames.length ? A.boss : A.brute; };
 import { Pad, blankPad } from './input';
 import { sfx, voice, hush } from './audio';
-import { FLY, HOVER, flyAI, flyFall, updateShots, drawShots, neckAtk, wantsNeck, throwMasks, throwWater, type Shot } from './foes';
+import { FLY, HOVER, flyAI, flyFall, updateShots, drawShots, neckAtk, wantsNeck, throwMasks, throwWater, throwStatic, type Shot } from './foes';
 const hv = () => (HERO.id === 'kyoko' ? 'kyo' : 'ren');
 const NEWBOSS = new Set(['baron', 'abbot', 'kagami', 'fox']);
 const SHE = new Set(['matron', 'fox', 'madam', 'hag']);
@@ -263,6 +264,9 @@ const ED: Record<EType, EDef> = {
   // Kyoko's stage 4 (the Floodworks): drowned rescue divers lunge out of the water; bloated flood workers swing pipe wrenches
   drowned: { a: () => A.drowned, hp: 75, speed: 205, reach: 100, dmg: 10, wind: 0.32, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 260 },
   worker: { a: () => A.worker, hp: 200, speed: 90, reach: 112, dmg: 17, wind: 0.62, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 430, heavy: true, elite: true },
+  // Ren's stage 5 (Dead Air): cameramen blind you with the camera light then ram you with it; boom operators sweep the long pole
+  camera: { a: () => A.camera, hp: 150, speed: 120, reach: 108, dmg: 14, wind: 0.5, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 360 },
+  boom: { a: () => A.boom, hp: 90, speed: 175, reach: 150, dmg: 11, wind: 0.38, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 300 },
   taiko: { a: () => A.taiko, hp: 190, speed: 95, reach: 104, dmg: 16, wind: 0.6, armor: 0, sc: 1, idle: 0, walk: [1, 0], atk: 3, wind_f: 2, hurt: 4, air: 5, wall: 5, down: 6, die: 7, score: 420, heavy: true, elite: true },
   boss: { a: bossSheet, hp: 900, speed: 110, reach: 190, dmg: 16, wind: 0.55, armor: 99, sc: 1, idle: 0, walk: [0, 1], atk: 2, wind_f: 0, hurt: 6, air: 4, wall: 6, down: 6, die: 7, score: 5000, heavy: true },
 };
@@ -827,6 +831,7 @@ export class Game {
     // phase 3: fire spreads over the cab floor, the safe ground shrinks
     if (this.fireT > 0 && this.enemies.some((e) => e.type === 'boss' && e.alive)) {
       this.fireT -= dt;
+      if (this.fireT <= 0 && bossSkin === 'anchor') { const b = this.enemies.find((e) => e.type === 'boss' && e.alive && e.st !== 'dying'); if (b && (b.st === 'idle' || b.st === 'walk')) { throwStatic(this, b, 1 + (b.phase || 0)); this.fireT = 2.2 - 0.35 * (b.phase || 0); } else this.fireT = 0.25; }
       if (this.fireT <= 0 && bossSkin === 'hag') { const b = this.enemies.find((e) => e.type === 'boss' && e.alive && e.st !== 'dying'); if (b && (b.st === 'idle' || b.st === 'walk')) { throwWater(this, b, 2 + (b.phase || 0)); this.fireT = 2.4 - 0.35 * (b.phase || 0); } else this.fireT = 0.25; }
       if (this.fireT <= 0 && bossSkin === 'madam') { const b = this.enemies.find((e) => e.type === 'boss' && e.alive && e.st !== 'dying'); if (b && (b.st === 'idle' || b.st === 'walk')) { throwMasks(this, b, 3 + (b.phase || 0)); this.fireT = 2.6 - 0.4 * (b.phase || 0); } else if (!b || (b.phase || 0) < 2) this.fireT = 0.25; }
       if (this.fireT <= 0 && bossSkin === 'matron') { this.fireT = 1.6; if (this.acid.length < 6) { this.acid.push({ x: clamp(h.x + rnd(-320, 320), this.cam + 80, this.cam + W - 80), z: rnd(10, 90), t: 0, tick: 0 }); sfx('burn'); } }
@@ -897,7 +902,7 @@ export class Game {
       this.addTag(BOSS_INFO[bossSkin].phase[want - 1], 0);
       this.light(e.x, this.fy(e.z) - 160, 500, BOSS_INFO[bossSkin].wave, 1.6, 0.8);
       if (Math.abs(h.x - e.x) < 220) { this.hurtHero(4, Math.sign(h.x - e.x || 1), true); }
-      if (want === 2 || (want === 1 && (bossSkin === 'madam' || bossSkin === 'hag'))) this.fireT = 1;
+      if (want === 2 || (want === 1 && (bossSkin === 'madam' || bossSkin === 'hag' || bossSkin === 'anchor'))) this.fireT = 1;
   }
   startDrag(e: Enemy) {
     const h = this.hero; if (h.hold) this.letGo(); h.grabBy = null; h.move = null;
@@ -1696,6 +1701,8 @@ export class Game {
       case 'dancer': return far ? 'lunge' : r < 0.5 + 0.2 * f ? 'frenzy' : 'swipe';
       case 'drowned': return far ? 'lunge' : r < 0.45 ? 'grab' : r < 0.75 ? 'frenzy' : 'swipe';
       case 'worker': return far ? 'charge' : r < 0.6 ? 'smash' : 'swipe';
+      case 'camera': return far ? 'charge' : r < 0.5 ? 'smash' : 'swipe';
+      case 'boom': return far ? 'lunge' : r < 0.6 ? 'swipe' : 'frenzy';
       case 'taiko': return far ? 'pound' : r < 0.55 ? 'pound' : 'smash';
       case 'soldier': return far ? 'charge' : r < 0.2 + 0.2 * f ? 'bite' : r < 0.5 + 0.2 * f ? 'frenzy' : 'swipe';
       case 'inspector': return far ? (r < 0.6 ? 'lunge' : 'charge') : r < 0.25 ? 'bite' : r < 0.6 ? 'combo3' : 'smash';
@@ -1798,6 +1805,8 @@ export class Game {
           e.st = 'atk'; e.t = 0; e.atkHit = false; sfx('eswing'); if (e.type === 'brute' || e.pat === 'smash') sfx('swingH');
           if (e.pat === 'lunge') e.vx = e.face * 620;
           if (e.type === 'drowned' || e.type === 'worker') { if (e.type === 'drowned') sfx('whoosh'); for (let q = 0; q < 10; q++) this.parts.push({ x: e.x + rnd(-30, 30), y: this.fy(e.z) - rnd(20, 150), vx: e.face * rnd(40, 200), vy: rnd(-200, -20), t: 0, life: rnd(0.4, 0.7), kind: 'puff', col: q % 2 ? '#bfe8ff' : '#4a9ad0', s: rnd(3, 6), r: 0, vr: 0 }); }
+          if (e.type === 'camera') { this.light(e.x + e.face * 50, this.fy(e.z) - 140, 420, [255, 255, 255], 2.2, 0.25); if (Math.abs(this.hero.x - e.x) < 320 && (this.hero.x - e.x) * e.face > 0) this.wflash = Math.max(this.wflash, 0.06); sfx('clank'); for (let q = 0; q < 8; q++) this.parts.push({ x: e.x + e.face * 50, y: this.fy(e.z) - 140, vx: e.face * rnd(80, 320), vy: rnd(-120, 120), t: 0, life: rnd(0.2, 0.4), kind: 'spark', col: '#ffffff', s: 2, r: 0, vr: 0 }); }
+          if (e.type === 'boom') sfx('whoosh');
           if (e.type === 'dancer') { sfx('whoosh'); for (let q = 0; q < 8; q++) this.parts.push({ x: e.x + rnd(-30, 30), y: this.fy(e.z) - rnd(60, 150), vx: -e.face * rnd(40, 160), vy: rnd(-80, 40), t: 0, life: rnd(0.5, 0.9), kind: 'puff', col: q % 2 ? '#ffb8c8' : '#ff4060', s: rnd(3, 6), r: 0, vr: 0 }); }
           if (e.pat === 'charge') e.vx = e.face * (e.type === 'brute' ? 560 : 520);
           if (e.pat === 'bite' || e.pat === 'grab') e.vx = e.face * 380;

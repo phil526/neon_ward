@@ -44,6 +44,13 @@ export const STAGE_CS: Record<string, Shot[]> = {
     { img: 'cs_k4_hag', dur: 4.4, z0: 1.02, z1: 1.16, x0: 0, x1: 0, y0: 0.02, y1: -0.02, fx: 'tide', text: 'The Ministry has been pumping its dead into her water. She has been counting them.', who: 'KYOKO' },
     { img: 'op_k_face', dur: 3.6, z0: 1.04, z1: 1.14, x0: 0.02, x1: -0.02, y0: 0, y1: 0, fx: 'face', text: 'Time somebody pulled the plug.', who: 'KYOKO' },
   ],
+  ren5: [
+    { img: 'cs_r5_tower', dur: 4.6, z0: 1.16, z1: 1.03, x0: 0, x1: 0, y0: -0.03, y1: 0.02, fx: 'tide', text: 'At midnight every screen in the city switched to the same channel. Every screen showed Mio.', who: 'REN' },
+    PAN('bg_r5_lobby', 3.8, 'Channel 9. The station went off the air the night the last train vanished. Nobody told the staff.', 'REN'),
+    { img: 'face_anchor', dur: 4.0, z0: 1.04, z1: 1.14, x0: 0.02, x1: -0.02, y0: 0, y1: 0, fx: 'tide', text: 'The Anchorman has read the late news for thirty years. He never stopped smiling. He never went home.', who: 'REN', credit: ['THE ANCHORMAN', 'the last broadcast'], cpos: 'bl' },
+    { img: 'cs_r5_mio', dur: 4.4, z0: 1.02, z1: 1.16, x0: 0, x1: 0, y0: 0.02, y1: -0.02, fx: 'gate', text: 'They are not hiding her. They are using her. She is the signal.', who: 'REN' },
+    { img: 'op_face', dur: 3.6, z0: 1.02, z1: 1.12, x0: 0, x1: 0.02, y0: 0.02, y1: -0.02, fx: 'face', text: 'Time to cut the feed.', who: 'REN' },
+  ],
   ren2: [
     { img: 'cs_r2_street', dur: 4.4, z0: 1.16, z1: 1.03, x0: 0, x1: 0, y0: -0.04, y1: 0.02, fx: 'glow', text: 'The last train spat me out under Kagerou Street. The whole shotengai was burning.', who: 'REN' },
     PAN('bg_r2_arcade', 3.8, 'Before the quake, every shop on this street paid Baron Shirogane.', 'REN'),
