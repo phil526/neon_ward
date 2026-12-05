@@ -44,6 +44,13 @@ export const STAGE_CS: Record<string, Shot[]> = {
     { img: 'cs_k4_hag', dur: 4.4, z0: 1.02, z1: 1.16, x0: 0, x1: 0, y0: 0.02, y1: -0.02, fx: 'tide', text: 'The Ministry has been pumping its dead into her water. She has been counting them.', who: 'KYOKO' },
     { img: 'op_k_face', dur: 3.6, z0: 1.04, z1: 1.14, x0: 0.02, x1: -0.02, y0: 0, y1: 0, fx: 'face', text: 'Time somebody pulled the plug.', who: 'KYOKO' },
   ],
+  kyo5: [
+    { img: 'cs_k5_tower', dur: 4.6, z0: 1.16, z1: 1.03, x0: 0, x1: 0, y0: -0.03, y1: 0.02, fx: 'gate', text: 'Every pipe ran to one building. The Ministry Tower, lit at three in the morning like nothing was wrong.', who: 'KYOKO' },
+    PAN('bg_k5_lobby', 3.8, 'Thirty floors of offices. Every desk still has somebody sitting at it.', 'KYOKO'),
+    { img: 'face_director', dur: 4.0, z0: 1.04, z1: 1.14, x0: 0.02, x1: -0.02, y0: 0, y1: 0, fx: 'glow', text: 'The Director signed every order. The quarantine. The gate lab. The last train.', who: 'KYOKO', credit: ['THE DIRECTOR', 'head of the ministry'], cpos: 'bl' },
+    { img: 'cs_k5_file', dur: 4.4, z0: 1.02, z1: 1.16, x0: 0, x1: 0, y0: 0.02, y1: -0.02, fx: 'gate', text: 'There was a file on his desk. A schoolgirl\'s photo. One word stamped across it. Vessel.', who: 'KYOKO' },
+    { img: 'op_k_face', dur: 3.6, z0: 1.04, z1: 1.14, x0: 0.02, x1: -0.02, y0: 0, y1: 0, fx: 'face', text: 'Your department is closed.', who: 'KYOKO' },
+  ],
   ren5: [
     { img: 'cs_r5_tower', dur: 4.6, z0: 1.16, z1: 1.03, x0: 0, x1: 0, y0: -0.03, y1: 0.02, fx: 'tide', text: 'At midnight every screen in the city switched to the same channel. Every screen showed Mio.', who: 'REN' },
     PAN('bg_r5_lobby', 3.8, 'Channel 9. The station went off the air the night the last train vanished. Nobody told the staff.', 'REN'),

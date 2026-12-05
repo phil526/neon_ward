@@ -401,13 +401,13 @@ function nextStage(): boolean {
 const stageTag = () => { const r = game.room, k = heroOf(r) + (r.act || 1); return `STAGE ${r.act || 1}: ${STAGE_NAME[k] || ''}`; };
 const STAGE_SUB: Record<string, string> = {
   ren1: 'Kurozaki Line. The last train never reached the depot.', ren2: 'The shotengai burns. The Baron is collecting souls.', ren3: 'The sky has split open. Mio is on the other side.', ren4: 'The dancers took Mio. The Row never sleeps.', ren5: 'Every screen in the city is showing her face.',
-  kyo1: 'Shinsen Ward is under quarantine. Something walks the wards.', kyo2: 'The Ministry knew. Their gate lab is still running.', kyo3: 'A thousand gates. One seal left to hold.', kyo4: 'The stone held. The water didn\'t.',
+  kyo1: 'Shinsen Ward is under quarantine. Something walks the wards.', kyo2: 'The Ministry knew. Their gate lab is still running.', kyo3: 'A thousand gates. One seal left to hold.', kyo4: 'The stone held. The water didn\'t.', kyo5: 'The Ministry is still open for business. Nobody inside is alive.',
 };
 const STAGE_END: Record<string, string> = {
   ren1: '"Mio\'s further in. The ward\'s only getting started."  - TO BE CONTINUED', ren2: '"The serpent spoke of a rift. That\'s where she is."  - NEXT: THE RIFT',
   ren3: '"I told you I\'d come for you, Mio." But the rift is still open.  - NEXT: RED LANTERN ROW',
   ren4: '"The last mask whispered a channel number. Somebody is broadcasting her."  - NEXT: DEAD AIR', ren5: '"He was only the mouthpiece. The signal is coming from the Last Stop."  - TO BE CONTINUED', kyo1: '"The Matron was a symptom. The Ministry is the disease."  - NEXT: MINISTRY DOWN',
-  kyo2: '"Kagami opened the gates. Only the shrine can close them."  - NEXT: THOUSAND GATES', kyo3: '"The seal holds. But something is leaking out of it."  - NEXT: THE FLOODWORKS', kyo4: '"She was only the river. Every pipe down here runs to the Ministry Tower."  - TO BE CONTINUED',
+  kyo2: '"Kagami opened the gates. Only the shrine can close them."  - NEXT: THOUSAND GATES', kyo3: '"The seal holds. But something is leaking out of it."  - NEXT: THE FLOODWORKS', kyo4: '"She was only the river. Every pipe down here runs to the Ministry Tower."  - NEXT: MINISTRY TOWER', kyo5: '"The girl in the file is the key. And the lock is at the Last Stop."  - TO BE CONTINUED',
 };
 // the OVA episode card: the stage's own painted plate behind a red slash, big brush lettering
 function drawCard(t: number) {

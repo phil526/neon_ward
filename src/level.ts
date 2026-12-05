@@ -1,5 +1,5 @@
 // Stage 1: LAST TRAIN TO KUROZAKI. Rooms run left to right only; every exit is ahead of the player.
-export type EType = 'punk' | 'brute' | 'knife' | 'cop' | 'boss' | 'salary' | 'spitter' | 'inspector' | 'collector' | 'diver' | 'major' | 'gatekeeper' | 'crow' | 'lantern' | 'drone' | 'hostess' | 'nurse' | 'doctor' | 'soldier' | 'dancer' | 'taiko' | 'drowned' | 'worker' | 'camera' | 'boom';
+export type EType = 'punk' | 'brute' | 'knife' | 'cop' | 'boss' | 'salary' | 'spitter' | 'inspector' | 'collector' | 'diver' | 'major' | 'gatekeeper' | 'crow' | 'lantern' | 'drone' | 'hostess' | 'nurse' | 'doctor' | 'soldier' | 'dancer' | 'taiko' | 'drowned' | 'worker' | 'camera' | 'boom' | 'agent' | 'hazmat';
 export interface Spawn { type: EType; side: 'L' | 'R' | 'T'; z?: number; delay?: number; name?: string; gun?: boolean }
 export interface Wave { at: number; spawns: Spawn[] }
 export interface PropDef { kind: 'crate' | 'boxes' | 'drum'; x: number; z: number; item?: 'rifle' | 'pistol' | 'bento' | 'coffee' }
@@ -433,6 +433,39 @@ export const ROOMS: Room[] = [
     props: [{ kind: 'drum', x: 200, z: 75 }, { kind: 'boxes', x: 880, z: 70, item: 'bento' }],
     exit: { kind: 'boss', label: '' },
   },
+  // ---------------- Kyoko stage 5: MINISTRY TOWER (the security lobby, the records floor, the Director's office) ----------------
+  {
+    id: 'k5_lobby', stage: 'kyo', act: 5, title: 'MINISTRY TOWER - SECURITY LOBBY', bg: ['bg_k5_lobby'], bgFallback: ['#04080a', '#14202a'],
+    width: 2166, floorTop: 396, floorBot: 532, dark: 0.34, tint: [4, 8, 10], mirror: 'odd',
+    lamps: [...both([160, 540, 900], 100, 200, [200, 230, 255], 0.25), ...both([360, 720], 40, 140, [255, 60, 50], 0.3)],
+    waves: [
+      { at: 150, spawns: [{ type: 'agent', side: 'R', name: 'MINISTRY AGENT' }, { type: 'salary', side: 'R', delay: 0.5, name: 'CLERK' }, { type: 'salary', side: 'L', delay: 1.0, name: 'CLERK' }, { type: 'agent', side: 'L', delay: 1.6, name: 'MINISTRY AGENT' }] },
+      { at: 850, spawns: [{ type: 'hazmat', side: 'R', name: 'CLEANER' }, { type: 'agent', side: 'L', delay: 0.8, name: 'MINISTRY AGENT' }, { type: 'cop', side: 'R', delay: 1.6, name: 'TOWER GUARD' }, { type: 'nurse', side: 'L', delay: 2.2, name: 'MINISTRY NURSE' }] },
+      { at: 1500, spawns: [{ type: 'agent', side: 'R', name: 'MINISTRY AGENT' }, { type: 'agent', side: 'L', delay: 0.4, name: 'MINISTRY AGENT' }, { type: 'hazmat', side: 'R', delay: 1.4, name: 'CLEANER' }, { type: 'soldier', side: 'L', delay: 2.0, name: 'TOWER GUARD' }, { type: 'salary', side: 'R', delay: 2.6, name: 'CLERK' }] },
+    ],
+    props: [{ kind: 'boxes', x: 500, z: 70, item: 'coffee' }, { kind: 'crate', x: 1050, z: 35, item: 'pistol' }, { kind: 'drum', x: 1400, z: 75 }, { kind: 'boxes', x: 1900, z: 50, item: 'bento' }],
+    exit: { kind: 'door', label: 'UP TO THE RECORDS FLOOR' },
+  },
+  {
+    id: 'k5_records', stage: 'kyo', act: 5, title: 'MINISTRY TOWER - RECORDS FLOOR', bg: ['bg_k5_records'], bgFallback: ['#06080a', '#182018'],
+    width: 2166, floorTop: 398, floorBot: 532, dark: 0.4, tint: [6, 8, 6], mirror: 'odd', demon: 1600,
+    lamps: [...both([140, 470, 820], 60, 210, [220, 255, 200], 0.3), ...both([300, 650, 1000], 260, 120, [255, 200, 120], 0.2)],
+    waves: [
+      { at: 200, spawns: [{ type: 'hazmat', side: 'R', name: 'CLEANER' }, { type: 'agent', side: 'L', delay: 0.6, name: 'MINISTRY AGENT' }, { type: 'salary', side: 'R', delay: 1.2, name: 'ARCHIVIST' }, { type: 'salary', side: 'L', delay: 1.4, name: 'ARCHIVIST' }] },
+      { at: 900, spawns: [{ type: 'hazmat', side: 'R', name: 'CLEANER' }, { type: 'hazmat', side: 'L', delay: 1.2, name: 'CLEANER' }, { type: 'doctor', side: 'R', delay: 2.0, name: 'MINISTRY DOCTOR' }, { type: 'crow', side: 'L', delay: 2.6, name: 'PAPER CROW' }] },
+      { at: 1550, spawns: [{ type: 'agent', side: 'R', name: 'MINISTRY AGENT' }, { type: 'agent', side: 'R', delay: 0.3, name: 'MINISTRY AGENT' }, { type: 'hazmat', side: 'L', delay: 0.6, name: 'CLEANER' }, { type: 'brute', side: 'R', delay: 1.6, name: 'SECTION CHIEF' }, { type: 'soldier', side: 'L', delay: 2.2, name: 'TOWER GUARD', gun: true }] },
+    ],
+    props: [{ kind: 'crate', x: 600, z: 40, item: 'rifle' }, { kind: 'boxes', x: 1150, z: 70, item: 'bento' }, { kind: 'drum', x: 1700, z: 75 }],
+    exit: { kind: 'stairs', label: 'UP TO THE TOP FLOOR' },
+  },
+  {
+    id: 'k5_office', stage: 'kyo', act: 5, boss: 'director', title: 'THE DIRECTOR', bg: ['bg_k5_office'], bgFallback: ['#06060a', '#1a1420'],
+    width: 1083, floorTop: 396, floorBot: 532, dark: 0.38, tint: [8, 6, 10], demon: 0,
+    lamps: [{ x: 140, y: 140, r: 220, col: [255, 220, 170], flick: 0.1 }, { x: 940, y: 140, r: 220, col: [255, 220, 170], flick: 0.1 }, { x: 540, y: 220, r: 340, col: [255, 60, 60], flick: 0.2 }],
+    waves: [{ at: 0, spawns: [{ type: 'boss', side: 'R', name: 'THE DIRECTOR' }] }],
+    props: [{ kind: 'drum', x: 200, z: 75 }, { kind: 'boxes', x: 880, z: 70, item: 'bento' }],
+    exit: { kind: 'boss', label: '' },
+  },
 ];
 // phase 3 of the Conductor: he drags Ren out through the windscreen onto the roof of the runaway cab (not a room you walk into)
 export const CAB_ROOF: Room = {
@@ -454,6 +487,7 @@ export const BACK_Y: Record<string, number[]> = {
   bg_r5_studio: [478, 448, 465, 465, 400, 396, 396, 396, 396, 396, 396, 412, 412],
   bg_r5_lobby: [490, 486, 476, 463, 446, 400, 396, 396, 396, 396, 396, 396, 396],
   bg_r5_set: [414, 412, 400, 396, 396, 396, 396, 396, 396, 396, 396, 412, 414],
+  bg_k5_lobby: [500, 490, 465, 420, 400, 396, 396, 396, 396, 396, 396, 425, 425],
   bg_r4_house: [430, 430, 404, 398, 398, 400, 400, 398, 398, 398, 404, 418, 418],
   bg_k_lobby: [376, 386, 396, 382, 360, 360, 360, 360, 360, 360, 360, 360, 360],
   bg_k_theatre: [388, 394, 398, 380, 360, 360, 360, 360, 360, 360, 360, 360, 360],

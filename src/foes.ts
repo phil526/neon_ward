@@ -15,7 +15,7 @@ export const HOVER: Record<string, number> = { crow: 215, lantern: 195, drone: 2
 // how long each one winds up before it fires
 const WIND: Record<string, number> = { crow: 0.55, lantern: 0.65, drone: 0.45 };
 
-export type Shot = { kind: 'charm' | 'fire' | 'bolt' | 'mask' | 'water' | 'static'; x: number; z: number; y: number; vx: number; vy: number; vz: number; t: number; r: number; gone?: boolean };
+export type Shot = { kind: 'charm' | 'fire' | 'bolt' | 'mask' | 'water' | 'static' | 'seal'; x: number; z: number; y: number; vx: number; vy: number; vz: number; t: number; r: number; gone?: boolean };
 
 const attackers = (g: Game, e: Enemy) => g.enemies.filter((o) => o !== e && o.alive && (o.st === 'wind' || o.st === 'atk' || o.st === 'aim' || o.st === 'hold')).length;
 
@@ -53,6 +53,15 @@ export function throwWater(g: Game, e: Enemy, n = 2) {
   sfx('whoosh'); sfx('swingH'); g.light(sx, g.fy(e.z) - sy, 260, [80, 200, 255], 1.2, 0.25);
 }
 // the Anchorman fires crackling bolts of TV static out of his microphone, straight along the floor at chest height
+// the Director slams his great seal: red stamp circles burn onto the floor around Kyoko, then erupt a moment later
+export function throwSeals(g: Game, e: Enemy, n = 2) {
+  const h = g.hero;
+  for (let k = 0; k < n; k++) {
+    const x = k === 0 ? h.x : h.x + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 130 + rnd(-20, 20), z = clamp(h.z + rnd(-18, 18), 4, 96);
+    g.shots.push({ kind: 'seal', x, z, y: 0, vx: 0, vy: 0, vz: 0, t: -k * 0.12, r: rnd(0, 6) });
+  }
+  sfx('slam'); sfx('seal'); g.shake = Math.max(g.shake, 6); g.light(e.x, g.fy(e.z) - 120, 260, [255, 60, 60], 1.2, 0.25);
+}
 export function throwStatic(g: Game, e: Enemy, n = 1) {
   const h = g.hero, sx = e.x + e.face * 40, sy = 120;
   for (let k = 0; k < n; k++) {
@@ -111,6 +120,17 @@ export function updateShots(g: Game, dt: number) {
   const h = g.hero, m = h.move;
   const swat = h.st === 'atk' && m && h.t >= m.start - 0.02 && h.t <= m.start + m.act + 0.06;
   for (const s of g.shots) {
+    if (s.kind === 'seal') {
+      // a stamp on the floor: it glows for 0.9 s (time to step out), then erupts in a column of red light
+      const was = s.t; s.t += dt; s.r += dt * 2;
+      if (was < 0.9 && s.t >= 0.9) {
+        sfx('burn'); g.light(s.x, g.fy(s.z) - 60, 240, [255, 50, 40], 1.4, 0.3); g.shake = Math.max(g.shake, 5);
+        for (let i = 0; i < 14; i++) g.parts.push({ x: s.x + rnd(-30, 30), y: g.fy(s.z) - rnd(0, 20), vx: rnd(-60, 60), vy: rnd(-420, -160), t: 0, life: rnd(0.4, 0.7), kind: 'spark', col: i % 2 ? '#ff4030' : '#ffd0a0', s: 3, r: 0, vr: 0 });
+        if (Math.abs(h.x - s.x) < 58 && Math.abs(h.z - s.z) < 20 && h.y < 60 && h.inv <= 0 && h.st !== 'dead') g.hurtHero(11, Math.sign(h.x - s.x || 1), false);
+      }
+      if (s.t > 1.25) s.gone = true;
+      continue;
+    }
     s.t += dt; s.x += s.vx * dt; s.z = clamp(s.z + s.vz * dt, 0, 100); s.y += s.vy * dt; s.r += dt * 12;
     if (s.kind === 'fire') { s.vy -= 260 * dt; if (Math.random() < 0.8) g.parts.push({ x: s.x + rnd(-6, 6), y: g.fy(s.z) - s.y + rnd(-6, 6), vx: -s.vx * 0.1 + rnd(-30, 30), vy: rnd(-90, -30), t: 0, life: rnd(0.25, 0.45), kind: 'puff', col: Math.random() < 0.5 ? '#ff9030' : '#ffd060', s: rnd(5, 10), r: 0, vr: 0 }); }
     if (s.kind === 'water') { s.vy -= 900 * dt; if (Math.random() < 0.7) g.parts.push({ x: s.x + rnd(-6, 6), y: g.fy(s.z) - s.y + rnd(-6, 6), vx: -s.vx * 0.08, vy: rnd(-30, 30), t: 0, life: rnd(0.25, 0.45), kind: 'puff', col: Math.random() < 0.5 ? '#4aa8e0' : '#cfeeff', s: rnd(3, 7), r: 0, vr: 0 }); }
@@ -166,6 +186,21 @@ export function drawShots(g: Game, c: CanvasRenderingContext2D, cam: number) {
       c.fillStyle = '#f4efe6'; c.beginPath(); c.ellipse(0, 0, 11, 15, 0, 0, 7); c.fill(); c.strokeStyle = '#2a1a18'; c.lineWidth = 1.5; c.stroke();
       c.fillStyle = '#1a0a0a'; c.fillRect(-7, -4, 5, 1.8); c.fillRect(2, -4, 5, 1.8); c.fillStyle = '#d0101c'; c.fillRect(-3, 6, 6, 2.4);
       c.fillStyle = '#1a0a0a'; c.fillRect(-5, -11, 3, 2); c.fillRect(2, -11, 3, 2);
+    } else if (s.kind === 'seal') {
+      // a red hanko seal burning onto the floor: a squashed ring with a square stamp, then a pillar of red light
+      if (s.t < 0) { c.restore(); continue; }
+      const p = Math.min(1, s.t / 0.9), sq = 0.32;
+      c.translate(x, y); c.globalCompositeOperation = 'lighter';
+      if (s.t < 0.9) {
+        const a = 0.35 + 0.5 * p + 0.15 * Math.sin(s.t * 30);
+        c.strokeStyle = `rgba(255,50,40,${a})`; c.lineWidth = 3; c.beginPath(); c.ellipse(0, 0, 58, 58 * sq, 0, 0, 7); c.stroke();
+        c.lineWidth = 2; c.beginPath(); c.ellipse(0, 0, 58 * p, 58 * p * sq, 0, 0, 7); c.stroke();
+        c.save(); c.scale(1, sq); c.rotate(s.r); c.strokeStyle = `rgba(255,90,60,${a})`; c.strokeRect(-24, -24, 48, 48); c.fillStyle = `rgba(255,40,30,${0.15 + 0.25 * p})`; c.fillRect(-24, -24, 48, 48); c.restore();
+      } else {
+        const k = 1 - (s.t - 0.9) / 0.35, gl = c.createLinearGradient(0, -260, 0, 0); gl.addColorStop(0, 'rgba(255,40,30,0)'); gl.addColorStop(1, `rgba(255,80,50,${0.85 * k})`);
+        c.fillStyle = gl; c.fillRect(-40 * k - 10, -260, 80 * k + 20, 260);
+        c.fillStyle = `rgba(255,220,190,${0.8 * k})`; c.beginPath(); c.ellipse(0, 0, 60, 60 * sq, 0, 0, 7); c.fill();
+      }
     } else if (s.kind === 'static') {
       // a crackling ball of TV snow: grey-white noise squares inside a blue glow, flickering
       c.globalCompositeOperation = 'lighter'; const gl = c.createRadialGradient(x, y, 0, x, y, 34); gl.addColorStop(0, 'rgba(200,220,255,0.6)'); gl.addColorStop(1, 'rgba(60,90,255,0)'); c.fillStyle = gl; c.fillRect(x - 34, y - 34, 68, 68);
