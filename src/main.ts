@@ -285,7 +285,7 @@ function step(dt: number) {
     case 'title': titleUpdate(); music('menu'); break;
     case 'select': selectUpdate(); music('menu'); break;
     case 'god': godUpdate(); if (godFrom === 'title') music('menu'); break;
-    case 'cs': introT += dt; if (introT >= csLen(csKey) || (st > 0.4 && (pad.startP || pad.attackP))) { scene = 'card'; cardNext = 'play'; st = 0; sfx('boom'); } break;
+    case 'cs': introT += dt; if (introT >= csLen(csKey) || (st > 0.4 && (pad.startP || pad.attackP))) { if (csKey.startsWith('end_')) { scene = 'title'; menuI = 0; st = 0; music('menu'); break; } scene = 'card'; cardNext = 'play'; st = 0; sfx('boom'); } break;
     case 'intro': { const was = shotAt(introT); introT += dt; const now = shotAt(introT); if (now !== was && now.fx === 'title') sfx('boom'); if (now !== was && (now.img === 'op_arrive' || now.img === 'op_k_gate')) sfx('engine'); } if (introT >= introLen() || pad.startP || pad.attackP) { scene = 'card'; cardNext = 'into'; st = 0; sfx('boom'); } break;
     case 'into': if (st > 1.8 || (st > 0.4 && ok())) { scene = 'play'; game.hero.st = 'idle'; music('fight'); game.started = true; } break;
     case 'play': {
@@ -308,7 +308,7 @@ function step(dt: number) {
     case 'moves': if (st > 0.2 && (ok() || pad.specialP || pausePick >= 0)) { pausePick = -1; scene = 'pause'; sfx('menuMove'); } break;
     case 'over': if (st > 1.5 && ok()) { // continue from this room
       const ri = game.ri, sc = game.score; game = new Game(); applyGod(game); game.load(ri); game.score = sc; scene = 'play'; music('fight'); } break;
-    case 'clear': if (st > 3 && ok()) { if (!nextStage()) { scene = 'title'; menuI = 0; } } break;
+    case 'clear': if (st > 3 && ok()) { if (!nextStage()) { const k = 'end_' + heroOf(game.room); if ((game.room.act || 1) === 6 && STAGE_CS[k] && STAGE_CS[k].every((s) => !s.img || IMG[s.img])) { csKey = k; introT = 0; scene = 'cs'; st = 0; music('ova'); } else { scene = 'title'; menuI = 0; } } } break;
     case 'card': { if ((st > 3.4 || (st > 0.8 && ok())) && roomLoaded()) { scene = cardNext; st = 0; if (cardNext === 'play') { game.started = true; music('fight'); } } break; }
   }
 }
@@ -402,12 +402,14 @@ const stageTag = () => { const r = game.room, k = heroOf(r) + (r.act || 1); retu
 const STAGE_SUB: Record<string, string> = {
   ren1: 'Kurozaki Line. The last train never reached the depot.', ren2: 'The shotengai burns. The Baron is collecting souls.', ren3: 'The sky has split open. Mio is on the other side.', ren4: 'The dancers took Mio. The Row never sleeps.', ren5: 'Every screen in the city is showing her face.',
   kyo1: 'Shinsen Ward is under quarantine. Something walks the wards.', kyo2: 'The Ministry knew. Their gate lab is still running.', kyo3: 'A thousand gates. One seal left to hold.', kyo4: 'The stone held. The water didn\'t.', kyo5: 'The Ministry is still open for business. Nobody inside is alive.',
+  ren6: 'Every line ends here. So does the last train.', kyo6: 'One train left. One passenger. One girl inside it.',
 };
 const STAGE_END: Record<string, string> = {
   ren1: '"Mio\'s further in. The ward\'s only getting started."  - TO BE CONTINUED', ren2: '"The serpent spoke of a rift. That\'s where she is."  - NEXT: THE RIFT',
   ren3: '"I told you I\'d come for you, Mio." But the rift is still open.  - NEXT: RED LANTERN ROW',
-  ren4: '"The last mask whispered a channel number. Somebody is broadcasting her."  - NEXT: DEAD AIR', ren5: '"He was only the mouthpiece. The signal is coming from the Last Stop."  - TO BE CONTINUED', kyo1: '"The Matron was a symptom. The Ministry is the disease."  - NEXT: MINISTRY DOWN',
-  kyo2: '"Kagami opened the gates. Only the shrine can close them."  - NEXT: THOUSAND GATES', kyo3: '"The seal holds. But something is leaking out of it."  - NEXT: THE FLOODWORKS', kyo4: '"She was only the river. Every pipe down here runs to the Ministry Tower."  - NEXT: MINISTRY TOWER', kyo5: '"The girl in the file is the key. And the lock is at the Last Stop."  - TO BE CONTINUED',
+  ren4: '"The last mask whispered a channel number. Somebody is broadcasting her."  - NEXT: DEAD AIR', ren5: '"He was only the mouthpiece. The signal is coming from the Last Stop."  - NEXT: THE LAST STOP', kyo1: '"The Matron was a symptom. The Ministry is the disease."  - NEXT: MINISTRY DOWN',
+  kyo2: '"Kagami opened the gates. Only the shrine can close them."  - NEXT: THOUSAND GATES', kyo3: '"The seal holds. But something is leaking out of it."  - NEXT: THE FLOODWORKS', kyo4: '"She was only the river. Every pipe down here runs to the Ministry Tower."  - NEXT: MINISTRY TOWER', kyo5: '"The girl in the file is the key. And the lock is at the Last Stop."  - NEXT: THE LAST STOP',
+  ren6: '"Come on, Mio. Your dad is waiting."  - THE END', kyo6: '"Case closed. For real this time."  - THE END',
 };
 // the OVA episode card: the stage's own painted plate behind a red slash, big brush lettering
 function drawCard(t: number) {

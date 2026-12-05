@@ -15,7 +15,7 @@ export const HOVER: Record<string, number> = { crow: 215, lantern: 195, drone: 2
 // how long each one winds up before it fires
 const WIND: Record<string, number> = { crow: 0.55, lantern: 0.65, drone: 0.45 };
 
-export type Shot = { kind: 'charm' | 'fire' | 'bolt' | 'mask' | 'water' | 'static' | 'seal'; x: number; z: number; y: number; vx: number; vy: number; vz: number; t: number; r: number; gone?: boolean };
+export type Shot = { kind: 'charm' | 'fire' | 'bolt' | 'mask' | 'water' | 'static' | 'seal' | 'train'; x: number; z: number; y: number; vx: number; vy: number; vz: number; t: number; r: number; gone?: boolean };
 
 const attackers = (g: Game, e: Enemy) => g.enemies.filter((o) => o !== e && o.alive && (o.st === 'wind' || o.st === 'atk' || o.st === 'aim' || o.st === 'hold')).length;
 
@@ -61,6 +61,16 @@ export function throwSeals(g: Game, e: Enemy, n = 2) {
     g.shots.push({ kind: 'seal', x, z, y: 0, vx: 0, vy: 0, vz: 0, t: -k * 0.12, r: rnd(0, 6) });
   }
   sfx('slam'); sfx('seal'); g.shake = Math.max(g.shake, 6); g.light(e.x, g.fy(e.z) - 120, 260, [255, 60, 60], 1.2, 0.25);
+}
+// the Last Passenger calls the ghost trains: a lane across the floor flashes for a second, then a pale train tears through it
+export const TRAIN_WARN = 1.0, TRAIN_LEN = 760, TRAIN_V = 1500;
+export function throwTrains(g: Game, e: Enemy, n = 1) {
+  const h = g.hero;
+  for (let k = 0; k < n; k++) {
+    const z = k === 0 ? h.z : clamp(h.z + (k % 2 ? 1 : -1) * (26 + rnd(0, 14)) * Math.ceil(k / 2), 4, 96), dir = Math.random() < 0.5 ? 1 : -1;
+    g.shots.push({ kind: 'train', x: 0, z, y: 0, vx: dir * TRAIN_V, vy: 0, vz: 0, t: -k * 0.45, r: 0 });
+  }
+  sfx('whistle'); sfx('warn'); g.light(e.x, g.fy(e.z) - 140, 300, [140, 255, 200], 1.3, 0.3);
 }
 export function throwStatic(g: Game, e: Enemy, n = 1) {
   const h = g.hero, sx = e.x + e.face * 40, sy = 120;
@@ -120,6 +130,19 @@ export function updateShots(g: Game, dt: number) {
   const h = g.hero, m = h.move;
   const swat = h.st === 'atk' && m && h.t >= m.start - 0.02 && h.t <= m.start + m.act + 0.06;
   for (const s of g.shots) {
+    if (s.kind === 'train') {
+      // warning, then the train: x is its nose; it hits once, anywhere along its body, in its own lane
+      const was = s.t; s.t += dt;
+      if (was < TRAIN_WARN && s.t >= TRAIN_WARN) { s.x = s.vx > 0 ? g.cam - 60 : g.cam + W + 60; sfx('brake'); sfx('whoosh'); g.shake = Math.max(g.shake, 8); }
+      if (s.t >= TRAIN_WARN) {
+        s.x += s.vx * dt; const back = s.x - Math.sign(s.vx) * TRAIN_LEN, lo = Math.min(s.x, back), hi = Math.max(s.x, back);
+        if (!s.vy && h.x > lo && h.x < hi && Math.abs(h.z - s.z) < 16 && h.y < 90 && h.inv <= 0 && h.st !== 'dead') { s.vy = 1; g.hurtHero(14, Math.sign(s.vx), true); }
+        if (Math.random() < 0.6) g.parts.push({ x: back, y: g.fy(s.z) - rnd(20, 150), vx: -s.vx * 0.08, vy: rnd(-30, 30), t: 0, life: rnd(0.3, 0.6), kind: 'puff', col: Math.random() < 0.5 ? '#9affd8' : '#e0fff2', s: rnd(4, 9), r: 0, vr: 0 });
+        if (s.vx > 0 ? back > g.cam + W + 80 : back < g.cam - 80) s.gone = true;
+      }
+      if (s.t > TRAIN_WARN + 3) s.gone = true;
+      continue;
+    }
     if (s.kind === 'seal') {
       // a stamp on the floor: it glows for 0.9 s (time to step out), then erupts in a column of red light
       const was = s.t; s.t += dt; s.r += dt * 2;
@@ -186,6 +209,32 @@ export function drawShots(g: Game, c: CanvasRenderingContext2D, cam: number) {
       c.fillStyle = '#f4efe6'; c.beginPath(); c.ellipse(0, 0, 11, 15, 0, 0, 7); c.fill(); c.strokeStyle = '#2a1a18'; c.lineWidth = 1.5; c.stroke();
       c.fillStyle = '#1a0a0a'; c.fillRect(-7, -4, 5, 1.8); c.fillRect(2, -4, 5, 1.8); c.fillStyle = '#d0101c'; c.fillRect(-3, 6, 6, 2.4);
       c.fillStyle = '#1a0a0a'; c.fillRect(-5, -11, 3, 2); c.fillRect(2, -11, 3, 2);
+    } else if (s.kind === 'train') {
+      if (s.t < 0) { c.restore(); continue; }
+      const fy = g.fy(s.z), dir = Math.sign(s.vx);
+      c.globalCompositeOperation = 'lighter';
+      if (s.t < TRAIN_WARN + 0.25) {
+        // the lane lights up: a flickering green band across the whole floor at that depth, chevrons pointing the way it comes
+        const a = (s.t < TRAIN_WARN ? 0.25 + 0.35 * (Math.floor(s.t * 12) % 2) : Math.max(0, 1 - (s.t - TRAIN_WARN) / 0.25) * 0.4);
+        c.fillStyle = `rgba(120,255,190,${a * 0.5})`; c.fillRect(0, fy - 9, W, 18);
+        c.strokeStyle = `rgba(200,255,230,${a})`; c.lineWidth = 2; c.beginPath(); c.moveTo(0, fy - 9); c.lineTo(W, fy - 9); c.moveTo(0, fy + 9); c.lineTo(W, fy + 9); c.stroke();
+        c.fillStyle = `rgba(220,255,240,${a})`; const off = (s.t * 300 * dir) % 80;
+        for (let xx = -80; xx < W + 80; xx += 80) { const cx = xx + off; c.beginPath(); c.moveTo(cx - dir * 10, fy - 6); c.lineTo(cx + dir * 6, fy); c.lineTo(cx - dir * 10, fy + 6); c.closePath(); c.fill(); }
+      }
+      if (s.t >= TRAIN_WARN) {
+        // the ghost train: two pale carriages, lit windows, a headlight, all see-through
+        const nx = s.x - cam, top = fy - 175, ht = 165;
+        for (let car = 0; car < 2; car++) {
+          const x1 = nx - dir * car * (TRAIN_LEN / 2 + 6), x0 = x1 - dir * (TRAIN_LEN / 2 - 6), L = Math.min(x0, x1), R = Math.max(x0, x1);
+          const gr = c.createLinearGradient(0, top, 0, top + ht); gr.addColorStop(0, 'rgba(160,255,215,0.32)'); gr.addColorStop(1, 'rgba(40,140,110,0.18)');
+          c.fillStyle = gr; c.fillRect(L, top, R - L, ht);
+          c.strokeStyle = 'rgba(200,255,235,0.55)'; c.lineWidth = 2; c.strokeRect(L, top, R - L, ht);
+          for (let w = L + 22; w < R - 40; w += 58) { c.fillStyle = 'rgba(230,255,240,0.45)'; c.fillRect(w, top + 26, 38, 44); c.fillStyle = 'rgba(80,200,160,0.35)'; c.beginPath(); c.arc(w + 19, top + 52, 9, 0, 7); c.fill(); }
+          c.fillStyle = 'rgba(150,255,210,0.3)'; c.fillRect(L, top + ht - 16, R - L, 6);
+        }
+        const hl = c.createRadialGradient(nx, fy - 60, 0, nx, fy - 60, 160); hl.addColorStop(0, 'rgba(255,255,240,0.9)'); hl.addColorStop(1, 'rgba(150,255,210,0)'); c.fillStyle = hl; c.fillRect(nx - 160, fy - 220, 320, 320);
+        for (let k = 0; k < 6; k++) { c.fillStyle = 'rgba(200,255,230,0.25)'; c.fillRect(nx - dir * (TRAIN_LEN + 40 + k * 50), top + 20 + k * 24, -dir * 90, 2); }
+      }
     } else if (s.kind === 'seal') {
       // a red hanko seal burning onto the floor: a squashed ring with a square stamp, then a pillar of red light
       if (s.t < 0) { c.restore(); continue; }
