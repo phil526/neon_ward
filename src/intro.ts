@@ -2,7 +2,7 @@
 import { IMG } from './assets';
 import { W, H } from './game';
 
-interface Shot { img: string; dur: number; z0: number; z1: number; x0: number; x1: number; y0: number; y1: number; fx?: 'lamps' | 'streaks' | 'face' | 'glow' | 'tape' | 'rain' | 'photo' | 'gate' | 'title'; text?: string; who?: string; credit?: [string, string]; cpos?: 'tl' | 'bl' | 'tr' | 'br' | 'c'; crop?: [number, number, number, number] }
+interface Shot { img: string; dur: number; z0: number; z1: number; x0: number; x1: number; y0: number; y1: number; fx?: 'lamps' | 'streaks' | 'face' | 'glow' | 'tape' | 'rain' | 'photo' | 'gate' | 'title' | 'tide'; text?: string; who?: string; credit?: [string, string]; cpos?: 'tl' | 'bl' | 'tr' | 'br' | 'c'; crop?: [number, number, number, number] }
 // OVA opening titles: slow pans, credits fading in over the pictures, a title card, then the arrival
 export const SHOTS_REN: Shot[] = [
   { img: 'op_garage', dur: 4.4, z0: 1.18, z1: 1.04, x0: 0, x1: 0, y0: 0.04, y1: 0, fx: 'lamps', credit: ['NEON WARD PROJECT', 'presents'], cpos: 'c' },
@@ -36,6 +36,13 @@ export const STAGE_CS: Record<string, Shot[]> = {
     { img: 'face_madam', dur: 4.0, z0: 1.04, z1: 1.14, x0: 0.02, x1: -0.02, y0: 0, y1: 0, fx: 'glow', text: 'The Madam owns every house on the Row. They say she wears the face of everyone who owed her.', who: 'REN', credit: ['THE MADAM', 'of a hundred masks'], cpos: 'bl' },
     { img: 'cs_r4_mask', dur: 4.4, z0: 1.02, z1: 1.16, x0: 0, x1: 0, y0: 0.02, y1: -0.02, fx: 'gate', text: 'She doesn\'t want Mio\'s soul. She wants her face.', who: 'REN' },
     { img: 'op_face', dur: 3.6, z0: 1.02, z1: 1.12, x0: 0, x1: 0.02, y0: 0.02, y1: -0.02, fx: 'face', text: 'She can try taking mine first.', who: 'REN' },
+  ],
+  kyo4: [
+    { img: 'cs_k4_flood', dur: 4.6, z0: 1.16, z1: 1.03, x0: 0, x1: 0, y0: -0.03, y1: 0.02, fx: 'tide', text: 'The stone held. But black water was seeping out of the crack, running downhill into the city drains.', who: 'KYOKO' },
+    PAN('bg_k4_channel', 3.8, 'The Floodworks. Built to save Tokyo from typhoons. Now it is full of the drowned.', 'KYOKO'),
+    { img: 'face_hag', dur: 4.0, z0: 1.04, z1: 1.14, x0: 0.02, x1: -0.02, y0: 0, y1: 0, fx: 'tide', text: 'The fishermen called her the River Hag. She keeps everyone the river takes.', who: 'KYOKO', credit: ['THE RIVER HAG', 'mother of the drowned'], cpos: 'bl' },
+    { img: 'cs_k4_hag', dur: 4.4, z0: 1.02, z1: 1.16, x0: 0, x1: 0, y0: 0.02, y1: -0.02, fx: 'tide', text: 'The Ministry has been pumping its dead into her water. She has been counting them.', who: 'KYOKO' },
+    { img: 'op_k_face', dur: 3.6, z0: 1.04, z1: 1.14, x0: 0.02, x1: -0.02, y0: 0, y1: 0, fx: 'face', text: 'Time somebody pulled the plug.', who: 'KYOKO' },
   ],
   ren2: [
     { img: 'cs_r2_street', dur: 4.4, z0: 1.16, z1: 1.03, x0: 0, x1: 0, y0: -0.04, y1: 0.02, fx: 'glow', text: 'The last train spat me out under Kagerou Street. The whole shotengai was burning.', who: 'REN' },
@@ -168,6 +175,7 @@ function drawShot(c: CanvasRenderingContext2D, s: Shot, lt: number, t: number) {
     if (fl > 0) { c.fillStyle = `rgba(255,255,255,${fl})`; c.fillRect(0, 0, W, H); }
     c.globalCompositeOperation = 'lighter';
   }
+  if (s.fx === 'tide') { const g = c.createRadialGradient(W * 0.62, H * 0.5, 0, W * 0.62, H * 0.5, 420); g.addColorStop(0, `rgba(60,200,255,${0.16 + 0.08 * Math.sin(t * 2.2)})`); g.addColorStop(1, 'rgba(60,200,255,0)'); c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.fillRect(0, 0, W, H); c.restore(); }
   if (s.fx === 'glow') { const g = c.createRadialGradient(W * 0.6, H * 0.52, 0, W * 0.6, H * 0.52, 360); g.addColorStop(0, `rgba(255,30,40,${0.25 + 0.1 * Math.sin(t * 3)})`); g.addColorStop(1, 'rgba(255,30,40,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
   if (s.fx === 'tape') { const g = c.createRadialGradient(W * 0.75, H * 0.6, 0, W * 0.75, H * 0.6, 320); g.addColorStop(0, `rgba(255,30,40,${0.18 + 0.12 * Math.abs(Math.sin(t * 6))})`); g.addColorStop(1, 'rgba(255,30,40,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
     const b = Math.sin(t * 10) > 0; c.fillStyle = b ? 'rgba(255,40,40,0.12)' : 'rgba(60,80,255,0.12)'; c.fillRect(0, 0, W * 0.4, H); }

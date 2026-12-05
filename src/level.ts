@@ -1,5 +1,5 @@
 // Stage 1: LAST TRAIN TO KUROZAKI. Rooms run left to right only; every exit is ahead of the player.
-export type EType = 'punk' | 'brute' | 'knife' | 'cop' | 'boss' | 'salary' | 'spitter' | 'inspector' | 'collector' | 'diver' | 'major' | 'gatekeeper' | 'crow' | 'lantern' | 'drone' | 'hostess' | 'nurse' | 'doctor' | 'soldier' | 'dancer' | 'taiko';
+export type EType = 'punk' | 'brute' | 'knife' | 'cop' | 'boss' | 'salary' | 'spitter' | 'inspector' | 'collector' | 'diver' | 'major' | 'gatekeeper' | 'crow' | 'lantern' | 'drone' | 'hostess' | 'nurse' | 'doctor' | 'soldier' | 'dancer' | 'taiko' | 'drowned' | 'worker';
 export interface Spawn { type: EType; side: 'L' | 'R' | 'T'; z?: number; delay?: number; name?: string; gun?: boolean }
 export interface Wave { at: number; spawns: Spawn[] }
 export interface PropDef { kind: 'crate' | 'boxes' | 'drum'; x: number; z: number; item?: 'rifle' | 'pistol' | 'bento' | 'coffee' }
@@ -365,6 +365,38 @@ export const ROOMS: Room[] = [
     width: 1083, floorTop: 396, floorBot: 532, dark: 0.38, tint: [18, 4, 6], demon: 0,
     lamps: [{ x: 125, y: 165, r: 200, col: [255, 140, 80], flick: 0.3 }, { x: 955, y: 165, r: 200, col: [255, 140, 80], flick: 0.3 }, { x: 588, y: 220, r: 300, col: [255, 40, 40], flick: 0.1 }, { x: 540, y: 380, r: 340, col: [255, 190, 110], flick: 0.08 }],
     waves: [{ at: 0, spawns: [{ type: 'boss', side: 'R', name: 'THE MADAM' }] }],
+    props: [{ kind: 'drum', x: 200, z: 75 }, { kind: 'boxes', x: 880, z: 70, item: 'bento' }],
+    exit: { kind: 'boss', label: '' },
+  },
+  {
+    id: 'k4_channel', stage: 'kyo', act: 4, title: 'THE FLOODWORKS - OUTFLOW CHANNEL', bg: ['bg_k4_channel'], bgFallback: ['#040a10', '#0a2030'], wet: true, rain: true,
+    width: 2166, floorTop: 396, floorBot: 532, dark: 0.36, tint: [2, 8, 14], mirror: 'odd',
+    lamps: [...both([180, 520, 880], 120, 170, [140, 200, 255], 0.2), ...both([340, 760], 60, 130, [255, 190, 90], 0.35)],
+    waves: [
+      { at: 150, spawns: [{ type: 'drowned', side: 'R', name: 'DROWNED DIVER' }, { type: 'salary', side: 'R', delay: 0.6, name: 'DROWNED' }, { type: 'salary', side: 'L', delay: 1.0, name: 'DROWNED' }, { type: 'drowned', side: 'L', delay: 1.6, name: 'DROWNED DIVER' }] },
+      { at: 850, spawns: [{ type: 'worker', side: 'R', name: 'FLOOD WORKER' }, { type: 'drowned', side: 'L', delay: 0.8, name: 'DROWNED DIVER' }, { type: 'spitter', side: 'R', delay: 1.6, name: 'BLOATER' }, { type: 'punk', side: 'R', delay: 2.2, name: 'DROWNED' }] },
+      { at: 1500, spawns: [{ type: 'drowned', side: 'R', name: 'DROWNED DIVER' }, { type: 'drowned', side: 'L', delay: 0.4, name: 'DROWNED DIVER' }, { type: 'worker', side: 'R', delay: 1.4, name: 'FLOOD WORKER' }, { type: 'soldier', side: 'L', delay: 2.0, name: 'RESCUE SQUAD' }, { type: 'salary', side: 'R', delay: 2.6, name: 'DROWNED' }] },
+    ],
+    props: [{ kind: 'drum', x: 500, z: 70 }, { kind: 'crate', x: 1050, z: 35, item: 'pistol' }, { kind: 'boxes', x: 1400, z: 75, item: 'coffee' }, { kind: 'drum', x: 1900, z: 50 }],
+    exit: { kind: 'door', label: 'INTO THE SURGE TANK' },
+  },
+  {
+    id: 'k4_tank', stage: 'kyo', act: 4, title: 'THE FLOODWORKS - SURGE TANK', bg: ['bg_k4_tank'], bgFallback: ['#03080c', '#0a1a28'], wet: true,
+    width: 2166, floorTop: 398, floorBot: 532, dark: 0.4, tint: [2, 6, 12], mirror: 'odd', demon: 1600,
+    lamps: [...both([120, 470, 830], 40, 220, [170, 210, 255], 0.15), ...both([300, 650, 1000], 300, 120, [255, 170, 70], 0.3)],
+    waves: [
+      { at: 200, spawns: [{ type: 'drowned', side: 'R', name: 'DROWNED DIVER' }, { type: 'drowned', side: 'L', delay: 0.6, name: 'DROWNED DIVER' }, { type: 'salary', side: 'R', delay: 1.2, name: 'DROWNED' }, { type: 'worker', side: 'L', delay: 1.8, name: 'FLOOD WORKER' }] },
+      { at: 900, spawns: [{ type: 'worker', side: 'R', name: 'FLOOD WORKER' }, { type: 'worker', side: 'L', delay: 1.2, name: 'FLOOD WORKER' }, { type: 'nurse', side: 'R', delay: 2.0, name: 'DROWNED NURSE' }, { type: 'drowned', side: 'L', delay: 2.6, name: 'DROWNED DIVER' }] },
+      { at: 1550, spawns: [{ type: 'drowned', side: 'R', name: 'DROWNED DIVER' }, { type: 'drowned', side: 'R', delay: 0.3, name: 'DROWNED DIVER' }, { type: 'drowned', side: 'L', delay: 0.6, name: 'DROWNED DIVER' }, { type: 'worker', side: 'R', delay: 1.6, name: 'FLOOD WORKER' }, { type: 'soldier', side: 'L', delay: 2.2, name: 'RESCUE SQUAD', gun: true }] },
+    ],
+    props: [{ kind: 'crate', x: 600, z: 40, item: 'rifle' }, { kind: 'boxes', x: 1150, z: 70, item: 'bento' }, { kind: 'drum', x: 1700, z: 75 }],
+    exit: { kind: 'stairs', label: 'DOWN TO THE SLUICE' },
+  },
+  {
+    id: 'k4_sluice', stage: 'kyo', act: 4, boss: 'hag', title: 'THE RIVER HAG', bg: ['bg_k4_sluice'], bgFallback: ['#02060a', '#08182a'], wet: true,
+    width: 1083, floorTop: 396, floorBot: 532, dark: 0.4, tint: [2, 6, 14], demon: 0,
+    lamps: [{ x: 140, y: 140, r: 220, col: [170, 220, 255], flick: 0.2 }, { x: 940, y: 140, r: 220, col: [170, 220, 255], flick: 0.2 }, { x: 540, y: 260, r: 320, col: [90, 200, 220], flick: 0.1 }],
+    waves: [{ at: 0, spawns: [{ type: 'boss', side: 'R', name: 'THE RIVER HAG' }] }],
     props: [{ kind: 'drum', x: 200, z: 75 }, { kind: 'boxes', x: 880, z: 70, item: 'bento' }],
     exit: { kind: 'boss', label: '' },
   },
