@@ -15,7 +15,7 @@ export const HOVER: Record<string, number> = { crow: 215, lantern: 195, drone: 2
 // how long each one winds up before it fires
 const WIND: Record<string, number> = { crow: 0.55, lantern: 0.65, drone: 0.45 };
 
-export type Shot = { kind: 'charm' | 'fire' | 'bolt' | 'mask' | 'water'; x: number; z: number; y: number; vx: number; vy: number; vz: number; t: number; r: number; gone?: boolean };
+export type Shot = { kind: 'charm' | 'fire' | 'bolt' | 'mask' | 'water' | 'static'; x: number; z: number; y: number; vx: number; vy: number; vz: number; t: number; r: number; gone?: boolean };
 
 const attackers = (g: Game, e: Enemy) => g.enemies.filter((o) => o !== e && o.alive && (o.st === 'wind' || o.st === 'atk' || o.st === 'aim' || o.st === 'hold')).length;
 
@@ -51,6 +51,15 @@ export function throwWater(g: Game, e: Enemy, n = 2) {
     g.shots.push({ kind: 'water', x: sx, z: e.z, y: sy, vx: (tx - sx) / tt, vy: vy0, vz: (h.z - e.z) / tt, t: -k * 0.06, r: 0 });
   }
   sfx('whoosh'); sfx('swingH'); g.light(sx, g.fy(e.z) - sy, 260, [80, 200, 255], 1.2, 0.25);
+}
+// the Anchorman fires crackling bolts of TV static out of his microphone, straight along the floor at chest height
+export function throwStatic(g: Game, e: Enemy, n = 1) {
+  const h = g.hero, sx = e.x + e.face * 40, sy = 120;
+  for (let k = 0; k < n; k++) {
+    const dz = (k - (n - 1) / 2) * 16, dx = h.x - sx, tt = Math.max(0.4, Math.abs(dx) / 520);
+    g.shots.push({ kind: 'static', x: sx, z: e.z, y: sy, vx: Math.sign(dx || e.face) * 520, vy: 0, vz: (h.z + dz - e.z) / tt * 0.9, t: -k * 0.22, r: 0 });
+  }
+  sfx('seal'); sfx('whoosh'); g.light(sx, g.fy(e.z) - sy, 280, [150, 190, 255], 1.3, 0.25);
 }
 export function flyAI(g: Game, e: Enemy, dt: number) {
   const h = g.hero, dx = h.x - e.x, k = e.type, hover = HOVER[k] ?? 240;
@@ -105,6 +114,7 @@ export function updateShots(g: Game, dt: number) {
     s.t += dt; s.x += s.vx * dt; s.z = clamp(s.z + s.vz * dt, 0, 100); s.y += s.vy * dt; s.r += dt * 12;
     if (s.kind === 'fire') { s.vy -= 260 * dt; if (Math.random() < 0.8) g.parts.push({ x: s.x + rnd(-6, 6), y: g.fy(s.z) - s.y + rnd(-6, 6), vx: -s.vx * 0.1 + rnd(-30, 30), vy: rnd(-90, -30), t: 0, life: rnd(0.25, 0.45), kind: 'puff', col: Math.random() < 0.5 ? '#ff9030' : '#ffd060', s: rnd(5, 10), r: 0, vr: 0 }); }
     if (s.kind === 'water') { s.vy -= 900 * dt; if (Math.random() < 0.7) g.parts.push({ x: s.x + rnd(-6, 6), y: g.fy(s.z) - s.y + rnd(-6, 6), vx: -s.vx * 0.08, vy: rnd(-30, 30), t: 0, life: rnd(0.25, 0.45), kind: 'puff', col: Math.random() < 0.5 ? '#4aa8e0' : '#cfeeff', s: rnd(3, 7), r: 0, vr: 0 }); }
+    if (s.kind === 'static' && Math.random() < 0.8) g.parts.push({ x: s.x + rnd(-14, 14), y: g.fy(s.z) - s.y + rnd(-14, 14), vx: -s.vx * 0.1, vy: rnd(-40, 40), t: 0, life: rnd(0.15, 0.3), kind: 'spark', col: Math.random() < 0.5 ? '#ffffff' : '#9ab8ff', s: 2, r: 0, vr: 0 });
     if (s.kind === 'mask') { s.r = Math.sin(s.t * 9) * 0.5; if (Math.random() < 0.6) g.parts.push({ x: s.x, y: g.fy(s.z) - s.y, vx: -s.vx * 0.1, vy: rnd(-20, 20), t: 0, life: 0.3, kind: 'puff', col: '#ff2040', s: rnd(2, 4), r: 0, vr: 0 }); }
     if (s.kind === 'charm' && Math.random() < 0.5) g.parts.push({ x: s.x, y: g.fy(s.z) - s.y, vx: rnd(-20, 20), vy: rnd(-60, -10), t: 0, life: 0.3, kind: 'puff', col: '#ff8030', s: rnd(2, 4), r: 0, vr: 0 });
     const near = Math.abs(s.x - h.x) < 36 && Math.abs(s.z - h.z) < 20 && s.y > h.y + 6 && s.y < h.y + 185;
@@ -113,7 +123,7 @@ export function updateShots(g: Game, dt: number) {
       s.gone = true; g.sparks(s.x, g.fy(s.z) - s.y, 8, s.kind === 'bolt' ? '#ff4050' : '#ffb040'); sfx('clank'); g.addTag('SWATTED', 30); continue;
     }
     if (near && h.inv <= 0 && h.st !== 'dead') {
-      s.gone = true; g.hurtHero(s.kind === 'fire' ? 12 : s.kind === 'water' ? 8 : s.kind === 'charm' || s.kind === 'mask' ? 7 : 6, Math.sign(s.vx || 1), s.kind === 'fire');
+      s.gone = true; g.hurtHero(s.kind === 'fire' ? 12 : s.kind === 'water' ? 8 : s.kind === 'static' ? 9 : s.kind === 'charm' || s.kind === 'mask' ? 7 : 6, Math.sign(s.vx || 1), s.kind === 'fire');
       g.sparks(s.x, g.fy(s.z) - s.y, 6, s.kind === 'bolt' ? '#ff4050' : s.kind === 'water' ? '#9ad8ff' : '#ff9030'); if (s.kind === 'fire') burst(g, s); if (s.kind === 'water') splash(g, s);
       continue;
     }
@@ -156,6 +166,12 @@ export function drawShots(g: Game, c: CanvasRenderingContext2D, cam: number) {
       c.fillStyle = '#f4efe6'; c.beginPath(); c.ellipse(0, 0, 11, 15, 0, 0, 7); c.fill(); c.strokeStyle = '#2a1a18'; c.lineWidth = 1.5; c.stroke();
       c.fillStyle = '#1a0a0a'; c.fillRect(-7, -4, 5, 1.8); c.fillRect(2, -4, 5, 1.8); c.fillStyle = '#d0101c'; c.fillRect(-3, 6, 6, 2.4);
       c.fillStyle = '#1a0a0a'; c.fillRect(-5, -11, 3, 2); c.fillRect(2, -11, 3, 2);
+    } else if (s.kind === 'static') {
+      // a crackling ball of TV snow: grey-white noise squares inside a blue glow, flickering
+      c.globalCompositeOperation = 'lighter'; const gl = c.createRadialGradient(x, y, 0, x, y, 34); gl.addColorStop(0, 'rgba(200,220,255,0.6)'); gl.addColorStop(1, 'rgba(60,90,255,0)'); c.fillStyle = gl; c.fillRect(x - 34, y - 34, 68, 68);
+      c.globalCompositeOperation = 'source-over';
+      for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28, r = Math.random() * 15, v = 120 + Math.floor(Math.random() * 135); c.fillStyle = `rgb(${v},${v},${Math.min(255, v + 30)})`; c.fillRect(x + Math.cos(a) * r - 2, y + Math.sin(a) * r * 0.8 - 2, 4, 3); }
+      c.strokeStyle = 'rgba(220,235,255,0.9)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x - s.vx * 0.05, y); for (let i = 1; i < 6; i++) c.lineTo(x - s.vx * 0.05 * (1 + i * 0.4), y + rnd(-8, 8)); c.stroke();
     } else if (s.kind === 'water') {
       // a dark lump of river water with a pale rim, wobbling as it flies
       c.globalCompositeOperation = 'lighter'; const gl = c.createRadialGradient(x, y, 0, x, y, 30); gl.addColorStop(0, 'rgba(120,210,255,0.55)'); gl.addColorStop(1, 'rgba(0,80,160,0)'); c.fillStyle = gl; c.fillRect(x - 30, y - 30, 60, 60);

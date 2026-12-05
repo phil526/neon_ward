@@ -1,5 +1,5 @@
 // Stage 1: LAST TRAIN TO KUROZAKI. Rooms run left to right only; every exit is ahead of the player.
-export type EType = 'punk' | 'brute' | 'knife' | 'cop' | 'boss' | 'salary' | 'spitter' | 'inspector' | 'collector' | 'diver' | 'major' | 'gatekeeper' | 'crow' | 'lantern' | 'drone' | 'hostess' | 'nurse' | 'doctor' | 'soldier' | 'dancer' | 'taiko' | 'drowned' | 'worker';
+export type EType = 'punk' | 'brute' | 'knife' | 'cop' | 'boss' | 'salary' | 'spitter' | 'inspector' | 'collector' | 'diver' | 'major' | 'gatekeeper' | 'crow' | 'lantern' | 'drone' | 'hostess' | 'nurse' | 'doctor' | 'soldier' | 'dancer' | 'taiko' | 'drowned' | 'worker' | 'camera' | 'boom';
 export interface Spawn { type: EType; side: 'L' | 'R' | 'T'; z?: number; delay?: number; name?: string; gun?: boolean }
 export interface Wave { at: number; spawns: Spawn[] }
 export interface PropDef { kind: 'crate' | 'boxes' | 'drum'; x: number; z: number; item?: 'rifle' | 'pistol' | 'bento' | 'coffee' }
@@ -400,6 +400,39 @@ export const ROOMS: Room[] = [
     props: [{ kind: 'drum', x: 200, z: 75 }, { kind: 'boxes', x: 880, z: 70, item: 'bento' }],
     exit: { kind: 'boss', label: '' },
   },
+  // ---------------- Ren stage 5: DEAD AIR (the TV tower: the lobby, Studio 6, the evening news set) ----------------
+  {
+    id: 'r5_lobby', stage: 'ren', act: 5, title: 'DEAD AIR - THE LOBBY', bg: ['bg_r5_lobby'], bgFallback: ['#06080e', '#18203a'],
+    width: 2166, floorTop: 396, floorBot: 532, dark: 0.34, tint: [6, 8, 16], mirror: 'odd',
+    lamps: [...both([160, 540, 900], 120, 190, [150, 190, 255], 0.35), ...both([360, 720], 40, 140, [255, 60, 60], 0.2)],
+    waves: [
+      { at: 150, spawns: [{ type: 'camera', side: 'R', name: 'CAMERAMAN' }, { type: 'salary', side: 'R', delay: 0.5, name: 'NIGHT SHIFT' }, { type: 'salary', side: 'L', delay: 1.0, name: 'NIGHT SHIFT' }, { type: 'boom', side: 'R', delay: 1.6, name: 'BOOM OPERATOR' }] },
+      { at: 850, spawns: [{ type: 'boom', side: 'L', name: 'BOOM OPERATOR' }, { type: 'camera', side: 'R', delay: 0.8, name: 'CAMERAMAN' }, { type: 'punk', side: 'R', delay: 1.6, name: 'RUNNER' }, { type: 'cop', side: 'L', delay: 2.2, name: 'SECURITY' }] },
+      { at: 1500, spawns: [{ type: 'camera', side: 'R', name: 'CAMERAMAN' }, { type: 'camera', side: 'L', delay: 0.5, name: 'CAMERAMAN' }, { type: 'boom', side: 'R', delay: 1.4, name: 'BOOM OPERATOR' }, { type: 'hostess', side: 'L', delay: 2.0, name: 'WEATHER GIRL' }, { type: 'salary', side: 'R', delay: 2.6, name: 'NIGHT SHIFT' }] },
+    ],
+    props: [{ kind: 'boxes', x: 500, z: 70, item: 'coffee' }, { kind: 'crate', x: 1050, z: 35, item: 'pistol' }, { kind: 'drum', x: 1400, z: 75 }, { kind: 'boxes', x: 1900, z: 50, item: 'bento' }],
+    exit: { kind: 'door', label: 'INTO STUDIO 6' },
+  },
+  {
+    id: 'r5_studio', stage: 'ren', act: 5, title: 'DEAD AIR - STUDIO 6', bg: ['bg_r5_studio'], bgFallback: ['#08060c', '#201830'],
+    width: 2166, floorTop: 398, floorBot: 532, dark: 0.38, tint: [8, 6, 14], mirror: 'odd', demon: 1600,
+    lamps: [...both([140, 470, 820], 40, 230, [255, 230, 190], 0.15), ...both([300, 650, 1000], 260, 120, [120, 170, 255], 0.3)],
+    waves: [
+      { at: 200, spawns: [{ type: 'boom', side: 'R', name: 'BOOM OPERATOR' }, { type: 'boom', side: 'L', delay: 0.6, name: 'BOOM OPERATOR' }, { type: 'salary', side: 'R', delay: 1.2, name: 'STUDIO AUDIENCE' }, { type: 'salary', side: 'L', delay: 1.4, name: 'STUDIO AUDIENCE' }, { type: 'camera', side: 'R', delay: 2.0, name: 'CAMERAMAN' }] },
+      { at: 900, spawns: [{ type: 'camera', side: 'R', name: 'CAMERAMAN' }, { type: 'camera', side: 'L', delay: 1.2, name: 'CAMERAMAN' }, { type: 'hostess', side: 'R', delay: 2.0, name: 'WEATHER GIRL' }, { type: 'drone', side: 'L', delay: 2.6, name: 'CAMERA DRONE' }] },
+      { at: 1550, spawns: [{ type: 'boom', side: 'R', name: 'BOOM OPERATOR' }, { type: 'camera', side: 'R', delay: 0.3, name: 'CAMERAMAN' }, { type: 'boom', side: 'L', delay: 0.6, name: 'BOOM OPERATOR' }, { type: 'brute', side: 'R', delay: 1.6, name: 'FLOOR MANAGER' }, { type: 'cop', side: 'L', delay: 2.2, name: 'SECURITY', gun: true }] },
+    ],
+    props: [{ kind: 'crate', x: 600, z: 40, item: 'rifle' }, { kind: 'boxes', x: 1150, z: 70, item: 'bento' }, { kind: 'drum', x: 1700, z: 75 }],
+    exit: { kind: 'stairs', label: 'UP TO THE NEWS SET' },
+  },
+  {
+    id: 'r5_set', stage: 'ren', act: 5, boss: 'anchor', title: 'THE ANCHORMAN', bg: ['bg_r5_set'], bgFallback: ['#06040a', '#1a1028'],
+    width: 1083, floorTop: 396, floorBot: 532, dark: 0.38, tint: [8, 6, 16], demon: 0,
+    lamps: [{ x: 140, y: 120, r: 220, col: [255, 230, 200], flick: 0.15 }, { x: 940, y: 120, r: 220, col: [255, 230, 200], flick: 0.15 }, { x: 540, y: 200, r: 340, col: [130, 180, 255], flick: 0.25 }, { x: 540, y: 60, r: 160, col: [255, 40, 40], flick: 0.1 }],
+    waves: [{ at: 0, spawns: [{ type: 'boss', side: 'R', name: 'THE ANCHORMAN' }] }],
+    props: [{ kind: 'drum', x: 200, z: 75 }, { kind: 'boxes', x: 880, z: 70, item: 'bento' }],
+    exit: { kind: 'boss', label: '' },
+  },
 ];
 // phase 3 of the Conductor: he drags Ren out through the windscreen onto the roof of the runaway cab (not a room you walk into)
 export const CAB_ROOF: Room = {
@@ -418,6 +451,9 @@ export const stageStart = (hero: 'ren' | 'kyo', act: number) => ROOMS.findIndex(
 // the bottoms of painted furniture that pokes out onto the floor at the back, as screen y at 13 even steps across
 // one 1083 px picture (x = 0, 90, 180 ... 1083); nobody may stand with their feet behind these (Game.zTop)
 export const BACK_Y: Record<string, number[]> = {
+  bg_r5_studio: [478, 448, 465, 465, 400, 396, 396, 396, 396, 396, 396, 412, 412],
+  bg_r5_lobby: [490, 486, 476, 463, 446, 400, 396, 396, 396, 396, 396, 396, 396],
+  bg_r5_set: [414, 412, 400, 396, 396, 396, 396, 396, 396, 396, 396, 412, 414],
   bg_r4_house: [430, 430, 404, 398, 398, 400, 400, 398, 398, 398, 404, 418, 418],
   bg_k_lobby: [376, 386, 396, 382, 360, 360, 360, 360, 360, 360, 360, 360, 360],
   bg_k_theatre: [388, 394, 398, 380, 360, 360, 360, 360, 360, 360, 360, 360, 360],

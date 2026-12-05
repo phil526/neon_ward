@@ -82,6 +82,9 @@ import taikoP from '../assets/ext/sprites/taiko.png'; import taikoJ from '../ass
 import hagP from '../assets/ext/sprites/hag.png'; import hagJ from '../assets/ext/sprites/hag.json';
 import drownedP from '../assets/ext/sprites/drowned.png'; import drownedJ from '../assets/ext/sprites/drowned.json';
 import workerP from '../assets/ext/sprites/worker.png'; import workerJ from '../assets/ext/sprites/worker.json';
+import anchorP from '../assets/ext/sprites/anchor.png'; import anchorJ from '../assets/ext/sprites/anchor.json';
+import cameraP from '../assets/ext/sprites/camera.png'; import cameraJ from '../assets/ext/sprites/camera.json';
+import boomP from '../assets/ext/sprites/boom.png'; import boomJ from '../assets/ext/sprites/boom.json';
 export interface Atlas { img: HTMLImageElement; frames: Frame[]; faceRight: boolean }
 
 const img = (src: string) => { const i = new Image(); i.src = src; return i; };
@@ -94,6 +97,9 @@ export const A = {
   hag: atlas(hagP, hagJ, false),
   drowned: atlas(drownedP, drownedJ, false),
   worker: atlas(workerP, workerJ, false),
+  anchor: atlas(anchorP, anchorJ, false),
+  camera: atlas(cameraP, cameraJ, false),
+  boom: atlas(boomP, boomJ, false),
   fox: atlas(foxP, foxJ, false),
   kagami: atlas(kagamiP, kagamiJ, false),
   abbot: atlas(abbotP, abbotJ, false),
@@ -146,7 +152,7 @@ export const A = {
   kyoGun: atlas(kyoGunP, kyoGunJ, true),
   kyoHg: atlas(kyoHgP, kyoHgJ, true),
 };
-export const PACK: Atlas[] = [A.madam, A.dancer, A.taiko, A.hag, A.drowned, A.worker];
+export const PACK: Atlas[] = [A.madam, A.dancer, A.taiko, A.hag, A.drowned, A.worker, A.anchor, A.camera, A.boom];
 export const IMG: Record<string, HTMLImageElement> = {};
 for (const [k, v] of Object.entries(BG as Record<string, string>)) IMG[k] = img(v);
 
