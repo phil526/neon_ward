@@ -69,7 +69,7 @@ const hex = (c: Rgb) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join
 // each boss's sheet (same 8-frame layout as the Conductor's), falling back to his when it is missing
 const bossSheet = (): Atlas => { const k = ({ matron: 'matron', baron: 'baron', abbot: 'abbot', kagami: 'kagami', fox: 'fox', madam: 'madam' } as Record<string, string>)[bossSkin]; const a = k ? (A as unknown as Record<string, Atlas>)[k] : null; return a && a.frames.length >= 8 ? a : A.boss.frames.length ? A.boss : A.brute; };
 import { Pad, blankPad } from './input';
-import { sfx, voice } from './audio';
+import { sfx, voice, hush } from './audio';
 import { FLY, HOVER, flyAI, flyFall, updateShots, drawShots, neckAtk, wantsNeck, throwMasks, type Shot } from './foes';
 const hv = () => (HERO.id === 'kyoko' ? 'kyo' : 'ren');
 const NEWBOSS = new Set(['baron', 'abbot', 'kagami', 'fox']);
@@ -270,7 +270,7 @@ export const ULT_TIPS: Record<'ren' | 'kyoko', string[]> = {
   kyoko: ['A crimson cut across the whole screen.', 'Charms stick to every enemy, then go off in a chain.', 'One moonlit draw. Everything splits a beat later.'],
 };
 interface Hound { x: number; z: number; dir: number; hit: Set<Enemy> }
-interface Sup { t: number; kind: number; a: number; go: boolean; ended: boolean; hounds?: Hound[]; sx?: number; tg?: Enemy[]; boomI?: number; booms?: { x: number; y: number; t: number }[]; fromX?: number; toX?: number; hy?: number; lastChip?: number }
+interface Sup { t: number; kind: number; a: number; go: boolean; ended: boolean; hounds?: Hound[]; sx?: number; tg?: Enemy[]; boomI?: number; booms?: { x: number; y: number; t: number }[]; fromX?: number; toX?: number; hy?: number; lastChip?: number; claws?: { e: Enemy; hx: number; hy: number; got?: boolean }[]; gx?: number; cx?: number; cy?: number; cDir?: number; hitSet?: Set<Enemy>; flashed?: boolean }
 export class Enemy {
   x = 0; z = 50; y = 0; vx = 0; vy = 0; vz = 0; face = -1; hp: number; max: number; st: EState = 'enter'; t = 0; d: EDef;
   hitT = 0; burnT = 0; cool = rnd(0.4, 1.4); hits = 0; armorHits = 0; gone = false; slot = rnd(-1, 1); spin = 0; rot = 0;
@@ -1004,9 +1004,13 @@ export class Game {
     sfx('summon'); sfx('whoosh'); voice(hv(), 'sup');
   }
   updateSuper(dt: number) {
-    const sp = this.sup!, h = this.hero; sp.t += dt;
-    if (sp.kind > 0) { if (sp.t >= 1.05) { if (!sp.go) { sp.go = true; this.ultStart(sp); } sp.a += dt; this.ultAct(sp, dt); } return; }
-    if (sp.t >= 1.05) {
+    const sp = this.sup!; sp.t += dt;
+    if (sp.t >= 1.05) { if (!sp.go) { sp.go = true; this.ultStart(sp); } sp.a += dt; this.ultAct(sp, dt); }
+  }
+  // DEMON GATE's blast: one cut across the screen hits everyone, the painted gate fades behind it
+  ultBlast() {
+    const h = this.hero; hush(false);
+    {
       this.sup = null; this.supFx = SUPFX; this.ultPose = POSE_LEN + SUPFX; this.setH('idle'); h.inv = 0.8;
       this.shake = 24; this.freeze = 0.12; sfx('slam'); sfx('hitH'); sfx('burst');
       for (let k = 0; k < 5; k++) this.light(this.cam + W * (0.1 + k * 0.2), H * 0.45, 380, [200, 60, 255], 1.0, 0.6);
@@ -1031,10 +1035,16 @@ export class Game {
     this.hitEnemy(e, this.ultBase(e) * k, kbx, lift, true, 'super');
     const fy = this.fy(e.z) - 120; for (let i = 0; i < 6; i++) this.parts.push({ x: e.x + rnd(-30, 30), y: fy + rnd(-60, 40), vx: rnd(-200, 200), vy: rnd(-300, -60), t: 0, life: 0.5, kind: 'puff', col, s: rnd(6, 12), r: 0, vr: 0 });
   }
-  ultEnd(sp: Sup) { if (sp.ended) return; sp.ended = true; const h = this.hero, name = this.superName(); this.sup = null; this.ultPose = POSE_LEN; this.setH('idle'); h.inv = 0.8; this.addTag(name, 2000); }
+  ultEnd(sp: Sup) { if (sp.ended) return; sp.ended = true; hush(false); const h = this.hero, name = this.superName(); this.sup = null; this.ultPose = POSE_LEN; this.setH('idle'); h.inv = 0.8; this.addTag(name, 2000); }
   ultStart(sp: Sup) {
     const h = this.hero;
-    if (sp.kind === 1 && HERO.id !== 'kyoko') {
+    if (sp.kind === 0 && HERO.id !== 'kyoko') {
+      // DEMON GATE: the gate opens over the room and shadow arms reach out of it for every enemy
+      sp.gx = this.cam + W / 2; sp.claws = this.ultTargets().map((e) => ({ e, hx: sp.gx!, hy: H * 0.42 })); sfx('summon'); sfx('slam'); this.shake = 10;
+    } else if (sp.kind === 0) {
+      // CRIMSON REQUIEM: the crane spirit rises behind Kyoko, then sweeps low across the whole room
+      sp.cDir = h.face || 1; sp.hitSet = new Set(); sp.cx = sp.cDir > 0 ? this.cam - 320 : this.cam + W + 320; sp.cy = H * 0.3; sfx('seal'); sfx('summon');
+    } else if (sp.kind === 1 && HERO.id !== 'kyoko') {
       // HELLHOUND STAMPEDE: Ren's fist hits the floor and six flame hounds tear across in both directions
       sp.hounds = []; for (let i = 0; i < 6; i++) { const dir = i % 2 ? -1 : 1; sp.hounds.push({ x: dir > 0 ? this.cam - 160 - i * 90 : this.cam + W + 160 + i * 90, z: 8 + i * 16, dir, hit: new Set() }); }
       this.shake = 14; sfx('slam'); sfx('bossRoar'); this.dust(h.x, h.z, 14); this.light(h.x, this.fy(h.z) - 40, 320, [255, 60, 30], 1.4, 0.4);
@@ -1051,6 +1061,39 @@ export class Game {
   }
   ultAct(sp: Sup, dt: number) {
     const h = this.hero, a = sp.a, kyo = HERO.id === 'kyoko';
+    if (!kyo && sp.kind === 0) {
+      const gx = sp.gx!, gy = H * 0.42;
+      if (a >= 0.22 && a - dt < 0.22) { sfx('whoosh'); sfx('growl'); }
+      sp.claws!.forEach((cl, i) => {
+        const e = cl.e; if (!e.alive && e.st !== 'dying') return;
+        // each arm shoots out of the gap, a little after the one before, and closes its claw on its enemy
+        const k = clamp((a - 0.22 - i * 0.03) / 0.28, 0, 1), ek = 1 - (1 - k) ** 3, tx = e.x, ty = this.fy(e.z) - e.y - 160;
+        cl.hx = gx + (tx - gx) * ek; cl.hy = gy + (ty - gy) * ek;
+        if (k >= 1 && !cl.got) { cl.got = true; this.ultHit(e, 0.12, 0, 0, '#7a10ff'); sfx('hit'); this.shake = Math.max(this.shake, 6); this.light(e.x, ty, 160, [170, 60, 255], 1.0, 0.25); }
+        // then hauls them to the doors (a boss is held where it stands)
+        if (cl.got && a > 0.55 && e.type !== 'boss') { const want = gx + (Math.sign(e.x - gx) || (i % 2 ? 1 : -1)) * (50 + (i % 3) * 34); e.x += (want - e.x) * Math.min(1, dt * 3.4); e.z += (40 - e.z) * Math.min(1, dt * 2); e.face = Math.sign(gx - e.x) || 1;
+          if (Math.random() < 0.5) this.parts.push({ x: e.x + rnd(-20, 20), y: this.fy(e.z) - rnd(0, 10), vx: rnd(-60, 60), vy: -rnd(20, 80), t: 0, life: 0.4, kind: 'puff', col: '#2a1030', s: rnd(6, 11), r: 0, vr: 0 }); }
+      });
+      if (a > 0.55) this.shake = Math.max(this.shake, 3);
+      if (a >= 1.15) this.ultBlast();
+      return;
+    }
+    if (kyo && sp.kind === 0) {
+      if (a >= 0.4 && a - dt < 0.4) { sfx('whoosh'); sfx('swingH'); this.shake = Math.max(this.shake, 6); }
+      if (a >= 0.4 && a < 1.25) {
+        // the crane's flight: in from behind Kyoko, a low dive through the middle of the room, out the far side
+        const u = clamp((a - 0.4) / 0.8, 0, 1), x0 = sp.cDir! > 0 ? this.cam - 320 : this.cam + W + 320, x1 = sp.cDir! > 0 ? this.cam + W + 320 : this.cam - 320;
+        sp.cx = x0 + (x1 - x0) * u; sp.cy = H * 0.3 + Math.sin(u * Math.PI) * H * 0.24;
+        for (const e of this.ultTargets()) if (!sp.hitSet!.has(e) && Math.abs(e.x - sp.cx) < 110) {
+          sp.hitSet!.add(e); const y = this.fy(e.z) - 120; this.ultHit(e, 1.0, sp.cDir! * 520, 520, '#ff2a40'); sfx('hitH'); sfx('blade'); this.shake = Math.max(this.shake, 10); this.light(e.x, y, 240, [255, 40, 70], 1.3, 0.25);
+          for (let q = 0; q < 10; q++) this.parts.push({ x: e.x + rnd(-30, 30), y: y + rnd(-50, 40), vx: sp.cDir! * rnd(80, 420), vy: rnd(-260, 40), t: 0, life: rnd(0.4, 0.8), kind: 'puff', col: q % 3 ? '#ff2a40' : '#ffd0d8', s: rnd(4, 9), r: 0, vr: 0 });
+        }
+        for (let q = 0; q < 3; q++) this.parts.push({ x: sp.cx - sp.cDir! * rnd(40, 200), y: sp.cy + rnd(-70, 90), vx: -sp.cDir! * rnd(20, 120), vy: rnd(10, 90), t: 0, life: rnd(0.5, 0.9), kind: 'puff', col: q % 2 ? '#ff3050' : '#ffb0c0', s: rnd(4, 8), r: 0, vr: 0 });
+      }
+      if (a >= 1.2 && !sp.flashed) { sp.flashed = true; sfx('burst'); this.wflash = 0.1; this.shake = Math.max(this.shake, 14); for (let k = 0; k < 4; k++) this.light(this.cam + W * (0.15 + k * 0.23), H * 0.45, 340, [255, 40, 70], 1.0, 0.45); }
+      if (a > 1.5) this.ultEnd(sp);
+      return;
+    }
     if (!kyo && sp.kind === 1) {
       for (const d of sp.hounds!) {
         d.x += d.dir * 1500 * dt;
@@ -1068,13 +1111,14 @@ export class Game {
     }
     if (!kyo && sp.kind === 2) {
       const sx = sp.sx!;
+      if (a >= 0.72 && a - dt < 0.72) hush(true);
       if (a < 0.95) {
         for (const e of this.ultTargets()) { if (e.type === 'boss') continue; e.x += (sx - e.x) * Math.min(1, dt * 2.6); e.z += (50 - e.z) * Math.min(1, dt * 2); e.face = Math.sign(sx - e.x) || 1; }
         if (a - (sp.lastChip || 0) > 0.3) { sp.lastChip = a; for (const e of this.ultTargets()) this.ultHit(e, 0.1, 0, 0, '#ff2050'); sfx('hit'); }
         for (let q = 0; q < 3; q++) { const an = rnd(0, 6.28), r = rnd(220, 380); this.parts.push({ x: sx + Math.cos(an) * r, y: H * 0.36 + Math.sin(an) * r * 0.6, vx: -Math.cos(an) * r * 2.2, vy: -Math.sin(an) * r * 1.3, t: 0, life: 0.45, kind: 'puff', col: q % 2 ? '#ff2050' : '#7a10ff', s: rnd(4, 8), r: 0, vr: 0 }); }
         this.shake = Math.max(this.shake, 3);
       } else if (a - dt < 0.95) {
-        sfx('boom'); sfx('burst'); this.shake = 26; this.wflash = 0.14; this.freeze = 0.12;
+        hush(false); sfx('boom'); sfx('burst'); this.shake = 26; this.wflash = 0.14; this.freeze = 0.12;
         this.light(sx, H * 0.4, 560, [255, 40, 80], 1.6, 0.6);
         for (const e of this.ultTargets()) { const dir = Math.sign(e.x - sx) || (Math.random() < 0.5 ? -1 : 1); this.ultHit(e, 0.75, dir * 760, 620, '#ff3060'); }
         for (let q = 0; q < 40; q++) { const an = rnd(0, 6.28), v = rnd(300, 900); this.parts.push({ x: sx, y: H * 0.36, vx: Math.cos(an) * v, vy: Math.sin(an) * v, t: 0, life: rnd(0.4, 0.8), kind: 'puff', col: q % 3 ? '#ff3060' : '#200010', s: rnd(8, 16), r: 0, vr: 0 }); }
@@ -1101,11 +1145,75 @@ export class Game {
     }
     if (a > 1.35) this.ultEnd(sp);
   }
+  // one shadow arm of DEMON GATE: a tapering black limb with a violet rim, ending in a four-talon claw (closed once it has hold)
+  drawClaw(c: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, shut: boolean, i: number) {
+    const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, wv = Math.sin(this.time * 7 + i * 1.9) * Math.min(60, L * 0.25);
+    const mx = x0 + dx * 0.5 + nx * wv, my = y0 + dy * 0.5 + ny * wv, N = 18, pts: [number, number][] = [];
+    for (let q = 0; q <= N; q++) { const t = q / N, u = 1 - t; pts.push([u * u * x0 + 2 * u * t * mx + t * t * x1, u * u * y0 + 2 * u * t * my + t * t * y1]); }
+    c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+    c.globalCompositeOperation = 'lighter'; c.strokeStyle = 'rgba(170,50,255,0.4)'; c.lineWidth = 46; c.beginPath(); pts.forEach(([x, y], q) => (q ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke();
+    c.globalCompositeOperation = 'source-over';
+    for (let q = 0; q < N; q++) { c.strokeStyle = '#07000c'; c.lineWidth = 34 - q * 1.1; c.beginPath(); c.moveTo(pts[q][0], pts[q][1]); c.lineTo(pts[q + 1][0], pts[q + 1][1]); c.stroke(); }
+    // the claw: four hooked talons, splayed while reaching, curled shut once it holds
+    const an = Math.atan2(y1 - pts[N - 2][1], x1 - pts[N - 2][0]); c.translate(x1, y1); c.rotate(an); c.scale(1.8, 1.8);
+    { c.globalCompositeOperation = 'lighter'; const hg = c.createRadialGradient(10, 0, 0, 10, 0, 50); hg.addColorStop(0, 'rgba(190,70,255,0.55)'); hg.addColorStop(1, 'rgba(120,0,200,0)'); c.fillStyle = hg; c.beginPath(); c.arc(10, 0, 50, 0, 7); c.fill(); c.globalCompositeOperation = 'source-over'; }
+    c.fillStyle = '#07000c'; c.beginPath(); c.ellipse(2, 0, 19, 13, 0, 0, 7); c.fill();
+    for (const s0 of [-0.75, -0.25, 0.25, 0.75]) {
+      // a hooked talon: thick at the knuckle, bowed outward, its point bent back in
+      const sg = Math.sign(s0), s1 = s0 * (shut ? 0.45 : 1.15), len = shut ? 34 : 46, bx = 12, by = s0 * 12, tx = bx + Math.cos(s1) * len, ty = by + Math.sin(s1) * len - sg * (shut ? 14 : 6);
+      const l = Math.hypot(tx - bx, ty - by) || 1, px = -(ty - by) / l, py = (tx - bx) / l, mx = (bx + tx) / 2, my = (by + ty) / 2 + sg * (shut ? 12 : 7);
+      c.beginPath(); c.moveTo(bx + px * 5, by + py * 5); c.quadraticCurveTo(mx + px * 3, my + py * 3, tx, ty); c.quadraticCurveTo(mx - px * 2, my - py * 2, bx - px * 5, by - py * 5); c.closePath();
+      c.fillStyle = '#07000c'; c.fill(); c.globalCompositeOperation = 'lighter'; c.strokeStyle = 'rgba(200,90,255,0.75)'; c.lineWidth = 1.2; c.stroke(); c.globalCompositeOperation = 'source-over';
+    }
+    c.globalCompositeOperation = 'lighter'; c.fillStyle = 'rgba(255,60,120,0.9)'; c.beginPath(); c.arc(-2, 0, 2, 0, 7); c.fill();
+    c.restore();
+  }
+  // MOONLIGHT IAIDO's cut: the whole picture slides apart along one huge diagonal for a beat, then rejoins
+  splitC: HTMLCanvasElement | null = null;
+  drawSplit(c: CanvasRenderingContext2D, k: number) {
+    if (k <= 0) return;
+    if (!this.splitC) { this.splitC = document.createElement('canvas'); this.splitC.width = W; this.splitC.height = H; }
+    const sx = this.splitC.getContext('2d')!; sx.clearRect(0, 0, W, H); sx.drawImage(c.canvas, 0, 0);
+    const ax = -60, ay = H * 0.82, bx = W + 60, by = H * 0.14, L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L, nx = -uy, ny = ux, d = 48 * k;
+    c.save(); c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+    for (const sg of [-1, 1]) {
+      c.save(); c.translate(sg * (ux * d + nx * d * 0.35), sg * (uy * d + ny * d * 0.35)); c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by);
+      if (sg < 0) { c.lineTo(W + 80, -80); c.lineTo(-80, -80); } else { c.lineTo(W + 80, H + 80); c.lineTo(-80, H + 80); }
+      c.closePath(); c.clip(); c.drawImage(this.splitC, 0, 0); c.restore();
+    }
+    c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+    c.strokeStyle = `rgba(255,30,60,${0.45 * k})`; c.lineWidth = 10 + 16 * k; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke();
+    c.strokeStyle = `rgba(255,255,255,${k})`; c.lineWidth = 2 + 3 * k; c.stroke();
+    c.restore();
+  }
   // the ultimates' own effects, drawn over the world after the cut-in
   drawUlt(c: CanvasRenderingContext2D, sp: Sup) {
     const a = sp.a, cam = this.cam, kyo = HERO.id === 'kyoko', h = this.hero;
     c.save();
-    if (!kyo && sp.kind === 1) {
+    if (!kyo && sp.kind === 0) {
+      // DEMON GATE: the painted gate stands open over the room; shadow arms reach out of the gap for every enemy
+      const op = Math.min(1, a / 0.3), gx = sp.gx! - cam, gy = H * 0.42, pim = IMG.ult_gate;
+      c.fillStyle = `rgba(8,0,14,${0.55 * op})`; c.fillRect(0, 0, W, H);
+      c.globalCompositeOperation = 'lighter';
+      if (pim?.naturalWidth) { const ph = H * 1.05 * (0.9 + 0.06 * op), pw = ph * pim.naturalWidth / pim.naturalHeight; c.globalAlpha = op * 0.42; c.drawImage(pim, gx - pw / 2, (H - ph) / 2 + (1 - op) * 30, pw, ph); c.globalAlpha = 1; }
+      const gg = c.createRadialGradient(gx, gy, 0, gx, gy, 260); gg.addColorStop(0, `rgba(190,60,255,${0.5 * op})`); gg.addColorStop(1, 'rgba(120,0,200,0)'); c.fillStyle = gg; c.fillRect(gx - 260, gy - 260, 520, 520);
+      sp.claws!.forEach((cl, i) => { if (a < 0.22 + i * 0.03) return; this.drawClaw(c, gx, gy, cl.hx - cam, cl.hy, !!cl.got, i); });
+    } else if (kyo && sp.kind === 0) {
+      // CRIMSON REQUIEM: the crane spirit rises behind Kyoko, then dives across the room
+      const pim = IMG.ult_spirit, hx = h.x - cam, out = a > 1.2 ? Math.max(0, 1 - (a - 1.2) / 0.3) : 1;
+      c.fillStyle = `rgba(34,0,8,${0.5 * Math.min(1, a / 0.2) * out})`; c.fillRect(0, 0, W, H);
+      c.globalCompositeOperation = 'lighter';
+      if (a < 0.5) { const u = a / 0.5, ph = H * (0.8 + 0.2 * u), pw = ph * 1.5; c.globalAlpha = Math.min(1, u * 3) * (a > 0.4 ? 1 - (a - 0.4) / 0.1 : 1);
+        if (pim?.naturalWidth) c.drawImage(pim, hx - pw / 2, H - ph + 20 - u * 50, pw, ph); c.globalAlpha = 1; }
+      if (a >= 0.4 && a < 1.25) {
+        const x = sp.cx! - cam, y = sp.cy!, ph = H * 0.66, pw = ph * 1.5, flap = 1 + 0.12 * Math.sin(this.time * 16);
+        const tg = c.createRadialGradient(x, y, 0, x, y, 260); tg.addColorStop(0, 'rgba(255,40,70,0.45)'); tg.addColorStop(1, 'rgba(255,0,40,0)'); c.fillStyle = tg; c.fillRect(x - 260, y - 260, 520, 520);
+        c.save(); c.translate(x, y); c.rotate(sp.cDir! * 0.5); c.scale(sp.cDir! < 0 ? -1 : 1, flap); c.globalAlpha = Math.min(1, (a - 0.4) / 0.08);
+        if (pim?.naturalWidth) c.drawImage(pim, -pw / 2, -ph / 2, pw, ph);
+        else { c.fillStyle = 'rgba(255,40,70,0.8)'; c.beginPath(); c.ellipse(0, 0, 150, 50, 0, 0, 7); c.fill(); }
+        c.restore();
+      }
+    } else if (!kyo && sp.kind === 1) {
       c.fillStyle = `rgba(20,0,0,${0.35 * Math.max(0, 1 - a / 1.3)})`; c.fillRect(0, 0, W, H);
       c.globalCompositeOperation = 'lighter';
       for (const d of sp.hounds!) {
@@ -1127,10 +1235,13 @@ export class Game {
     } else if (!kyo && sp.kind === 2) {
       const x = sp.sx! - cam, y = H * 0.36, grow = Math.min(1, a / 0.5), pop = a > 0.95 ? Math.max(0, 1 - (a - 0.95) / 0.4) : 1;
       c.fillStyle = `rgba(10,0,14,${0.45 * pop})`; c.fillRect(0, 0, W, H);
-      const r = (30 + 60 * grow) * (a > 0.95 ? 1 + (a - 0.95) * 6 : 1);
+      // the collapse: for the last beat before the burst the sun shrinks to a single hot point
+      const col = a > 0.72 && a < 0.95 ? Math.max(0.03, (1 - (a - 0.72) / 0.23) ** 2) : 1;
+      const r = (30 + 60 * grow) * (a > 0.95 ? 1 + (a - 0.95) * 6 : col);
       c.globalCompositeOperation = 'lighter';
       const cg = c.createRadialGradient(x, y, r * 0.6, x, y, r * 2.2); cg.addColorStop(0, `rgba(255,40,90,${0.9 * pop})`); cg.addColorStop(0.4, `rgba(160,20,255,${0.5 * pop})`); cg.addColorStop(1, 'rgba(80,0,120,0)'); c.fillStyle = cg; c.beginPath(); c.arc(x, y, r * 2.2, 0, 7); c.fill();
       c.globalCompositeOperation = 'source-over';
+      if (col < 1) { c.fillStyle = `rgba(0,0,0,${0.35 * (1 - col)})`; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'lighter'; const pr = 3 + 10 * (1 - col), pg = c.createRadialGradient(x, y, 0, x, y, pr * 5); pg.addColorStop(0, 'rgba(255,255,255,1)'); pg.addColorStop(0.25, 'rgba(255,120,170,0.8)'); pg.addColorStop(1, 'rgba(255,0,80,0)'); c.fillStyle = pg; c.beginPath(); c.arc(x, y, pr * 5, 0, 7); c.fill(); c.globalCompositeOperation = 'source-over'; }
       const sun = IMG.ult_sun;
       if (sun?.naturalWidth) {
         // the painted sun: a black core with its corona of black and red fire, turning slowly; it blows apart at the burst
@@ -2144,6 +2255,7 @@ export class Game {
     if (this.bossDead > 0) { const k = Math.min(1, (4.5 - this.bossDead) * 2); const b = 58 * k; c.fillStyle = '#000'; c.fillRect(0, 0, W, b); c.fillRect(0, H - b, W, b); }
     if (this.wflash > 0) { c.fillStyle = `rgba(255,250,240,${0.32 * this.wflash / 0.14})`; c.fillRect(0, 0, W, H); }
     if (this.sup) { if (this.sup.go) this.drawUlt(c, this.sup); else this.drawSuper(c, this.sup.t); }
+    if (this.sup?.go && this.sup.kind === 2 && HERO.id === 'kyoko') { const a = this.sup.a; this.drawSplit(c, a < 0.85 ? 0 : a < 0.93 ? (a - 0.85) / 0.08 : a < 1.12 ? 1 : Math.max(0, 1 - (a - 1.12) / 0.16)); }
     if (this.ultPose > 0) this.drawPose(c, POSE_LEN - this.ultPose);
     if (this.supFx > 0) {
       // the super's slash: one violet cut right across the screen, fading
