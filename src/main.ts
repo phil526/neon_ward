@@ -3,7 +3,7 @@ import { pollInput, initTouch, touch, blankPad, Pad, XBOX, applyDpad } from './i
 import { skinButtons } from './buttons';
 import { Game, W, H, applyHeroMoves, ULTS, ULT_TIPS, STYLE_RANKS, STYLE_AT } from './game';
 import { ROOMS, KYO_START, heroOf, stageStart, STAGE_NAME } from './level';
-import { ready, IMG, A, drawFrame } from './assets';
+import { ready, IMG, A, drawFrame, imgsReady, PACK } from './assets';
 import { drawIntro, introLen, shotAt, setIntro, STAGE_CS, csLen, drawStageCs } from './intro';
 import { setHero, HERO, idleOf, pickSheet } from './hero';
 import { sfx, music, stopMusic, unlock, recCount, musState } from './audio';
@@ -20,6 +20,8 @@ let csKey = '';
 // the story cutscene for the stage just loaded, then its title card
 function toStage() { const r = game.room, k = heroOf(r) + (r.act || 1); if (STAGE_CS[k] && STAGE_CS[k].every((s) => !s.img || IMG[s.img])) { csKey = k; introT = 0; scene = 'cs'; st = 0; music('menu'); return; } scene = 'card'; cardNext = 'play'; st = 0; sfx('boom'); music('menu'); }
 let cardNext: Scene = 'play';
+// stage packs (stages 4-6) stream in after boot: the card holds until the room's pictures are here
+const roomLoaded = () => imgsReady([...game.room.bg, ...ROOMS.filter((r) => heroOf(r) === heroOf(game.room) && (r.act || 1) === (game.room.act || 1)).flatMap((r) => r.bg)], PACK);
 let scene: Scene = 'title'; let st = 0; let game = new Game(); let menuI = 0; let introT = 0;
 const pad: Pad = blankPad();
 function readPad() {
@@ -39,7 +41,7 @@ function newGame(skipIntro: boolean) {
 const G = { inv: false, spirit: false, gun: 0, power: false, stage: 0, room: 0 };
 const godOn = () => G.inv || G.spirit || G.gun > 0 || G.power;
 function applyGod(g: Game) { g.god = G.inv; g.godSpirit = G.spirit; g.godGun = (['', 'pistol', 'rifle'] as const)[G.gun]; g.godPower = G.power; }
-const GOD_STAGES: ['ren' | 'kyo', number][] = [['ren', 1], ['ren', 2], ['ren', 3], ['kyo', 1], ['kyo', 2], ['kyo', 3]];
+const GOD_STAGES: ['ren' | 'kyo', number][] = ([['ren', 1], ['ren', 2], ['ren', 3], ['ren', 4], ['ren', 5], ['ren', 6], ['kyo', 1], ['kyo', 2], ['kyo', 3], ['kyo', 4], ['kyo', 5], ['kyo', 6]] as ['ren' | 'kyo', number][]).filter(([h, a]) => stageStart(h, a) >= 0);
 const GUNS = ['OFF', '.44 MAGNUM', 'ASSAULT RIFLE'];
 const godRooms = () => { const [hh, act] = GOD_STAGES[G.stage]; return ROOMS.map((r, i) => [r, i] as const).filter(([r]) => heroOf(r) === hh && (r.act || 1) === act); };
 let godFrom: 'title' | 'pause' = 'title', godI = 0;
@@ -307,7 +309,7 @@ function step(dt: number) {
     case 'over': if (st > 1.5 && ok()) { // continue from this room
       const ri = game.ri, sc = game.score; game = new Game(); applyGod(game); game.load(ri); game.score = sc; scene = 'play'; music('fight'); } break;
     case 'clear': if (st > 3 && ok()) { if (!nextStage()) { scene = 'title'; menuI = 0; } } break;
-    case 'card': { if (st > 3.4 || (st > 0.8 && ok())) { scene = cardNext; st = 0; if (cardNext === 'play') { game.started = true; music('fight'); } } break; }
+    case 'card': { if ((st > 3.4 || (st > 0.8 && ok())) && roomLoaded()) { scene = cardNext; st = 0; if (cardNext === 'play') { game.started = true; music('fight'); } } break; }
   }
 }
 const rank = (g: Game) => { const s = g.comboBest * 2 + g.kills * 3 - g.damageTaken * 0.4 - g.clock * 0.15; return s > 260 ? 'S' : s > 170 ? 'A' : s > 100 ? 'B' : s > 40 ? 'C' : 'D'; };
@@ -398,12 +400,13 @@ function nextStage(): boolean {
 }
 const stageTag = () => { const r = game.room, k = heroOf(r) + (r.act || 1); return `STAGE ${r.act || 1}: ${STAGE_NAME[k] || ''}`; };
 const STAGE_SUB: Record<string, string> = {
-  ren1: 'Kurozaki Line. The last train never reached the depot.', ren2: 'The shotengai burns. The Baron is collecting souls.', ren3: 'The sky has split open. Mio is on the other side.',
+  ren1: 'Kurozaki Line. The last train never reached the depot.', ren2: 'The shotengai burns. The Baron is collecting souls.', ren3: 'The sky has split open. Mio is on the other side.', ren4: 'The dancers took Mio. The Row never sleeps.',
   kyo1: 'Shinsen Ward is under quarantine. Something walks the wards.', kyo2: 'The Ministry knew. Their gate lab is still running.', kyo3: 'A thousand gates. One seal left to hold.',
 };
 const STAGE_END: Record<string, string> = {
   ren1: '"Mio\'s further in. The ward\'s only getting started."  - TO BE CONTINUED', ren2: '"The serpent spoke of a rift. That\'s where she is."  - NEXT: THE RIFT',
-  ren3: '"I told you I\'d come for you, Mio." But the rift is still open.  - TO BE CONTINUED', kyo1: '"The Matron was a symptom. The Ministry is the disease."  - NEXT: MINISTRY DOWN',
+  ren3: '"I told you I\'d come for you, Mio." But the rift is still open.  - NEXT: RED LANTERN ROW',
+  ren4: '"The last mask whispered a channel number. Somebody is broadcasting her."  - TO BE CONTINUED', kyo1: '"The Matron was a symptom. The Ministry is the disease."  - NEXT: MINISTRY DOWN',
   kyo2: '"Kagami opened the gates. Only the shrine can close them."  - NEXT: THOUSAND GATES', kyo3: '"The seal holds. For now."  - TO BE CONTINUED',
 };
 // the OVA episode card: the stage's own painted plate behind a red slash, big brush lettering
@@ -425,6 +428,7 @@ function drawCard(t: number) {
   // film grain and gate flicker
   c.save(); c.globalAlpha = 0.07 + 0.04 * Math.random(); for (let i = 0; i < 140; i++) { c.fillStyle = Math.random() < 0.5 ? '#fff' : '#000'; c.fillRect(Math.random() * W, Math.random() * H, 2, 2); } c.restore();
   const fo = st > 3.0 ? Math.min(1, (st - 3.0) / 0.4) : 0; if (fo > 0) { c.fillStyle = `rgba(0,0,0,${fo})`; c.fillRect(0, 0, W, H); }
+  if (st > 3.4 && !roomLoaded()) { c.save(); c.textAlign = 'right'; c.font = '700 18px Oswald, sans-serif'; c.fillStyle = '#ffd23a'; c.globalAlpha = 0.55 + 0.45 * Math.sin(t * 6); c.fillText('LOADING' + '.'.repeat(1 + (Math.floor(t * 3) % 3)), W - 40, H - 34); c.restore(); }
 }
 function drawClear() {
   const g = game; c.fillStyle = `rgba(0,0,0,${Math.min(0.7, st)})`; c.fillRect(0, 0, W, H);
@@ -438,5 +442,5 @@ function drawClear() {
 }
 
 // test hooks (Playwright)
-(window as any).__nw = { get game() { return game; }, render: () => render(), mus: () => musState(), get S() { return S; }, get selI() { return selI; }, get scene() { return scene; }, next: () => nextStage(), recs: () => recCount(), god: () => G, ult: (h: 'ren' | 'kyoko', k: number) => { S.ult[h] = k; }, godGo: () => godGo(), setScene2: (s: Scene) => { scene = s; }, start: (room = 0, hero?: 'ren' | 'kyoko') => { G.inv = false; if (hero) { S.hero = hero; } setHero(S.hero); applyHeroMoves(S.hero); game = new Game(); game.load(room); scene = 'play'; game.started = true; }, setScene: (s: Scene) => { scene = s; st = 0; }, ROOMS, intro: (hero?: 'ren' | 'kyoko') => { if (hero) S.hero = hero; newGame(false); }, KYO_START, music: (s: string) => music(s), introAt: (t: number) => { introT = t; } };
+(window as any).__nw = { get game() { return game; }, render: () => render(), mus: () => musState(), get S() { return S; }, get selI() { return selI; }, get scene() { return scene; }, next: () => nextStage(), recs: () => recCount(), god: () => G, ult: (h: 'ren' | 'kyoko', k: number) => { S.ult[h] = k; }, godGo: () => godGo(), setScene2: (s: Scene) => { scene = s; }, start: (room = 0, hero?: 'ren' | 'kyoko') => { G.inv = false; if (hero) { S.hero = hero; } setHero(S.hero); applyHeroMoves(S.hero); game = new Game(); game.load(room); scene = 'play'; game.started = true; }, setScene: (s: Scene) => { scene = s; st = 0; }, ROOMS, intro: (hero?: 'ren' | 'kyoko') => { if (hero) S.hero = hero; newGame(false); }, KYO_START, music: (s: string) => music(s), introAt: (t: number) => { introT = t; }, cs: (k: string) => { csKey = k; introT = 0; scene = 'cs'; st = 0; } };
 ready().then(() => { document.fonts?.ready.then(() => 0); requestAnimationFrame(frame); });

@@ -30,6 +30,13 @@ export const SHOTS_KYO: Shot[] = [
 // v22: a short story cutscene before each later stage (stage 1 has the opening): where the hunt goes next, who waits there
 const PAN = (img: string, dur: number, text: string, who: string): Shot => ({ img, dur, z0: 1.2, z1: 1.32, x0: -0.12, x1: 0.12, y0: 0.02, y1: 0, text, who });
 export const STAGE_CS: Record<string, Shot[]> = {
+  ren4: [
+    { img: 'cs_r4_proc', dur: 4.6, z0: 1.16, z1: 1.03, x0: 0, x1: 0, y0: -0.03, y1: 0.02, fx: 'glow', text: 'For one night Mio was safe. Then the dancers came, and she walked out with them like she was dreaming.', who: 'REN' },
+    PAN('bg_r4_row', 3.8, 'Red Lantern Row. Before the quake it sold dreams by the hour.', 'REN'),
+    { img: 'face_madam', dur: 4.0, z0: 1.04, z1: 1.14, x0: 0.02, x1: -0.02, y0: 0, y1: 0, fx: 'glow', text: 'The Madam owns every house on the Row. They say she wears the face of everyone who owed her.', who: 'REN', credit: ['THE MADAM', 'of a hundred masks'], cpos: 'bl' },
+    { img: 'cs_r4_mask', dur: 4.4, z0: 1.02, z1: 1.16, x0: 0, x1: 0, y0: 0.02, y1: -0.02, fx: 'gate', text: 'She doesn\'t want Mio\'s soul. She wants her face.', who: 'REN' },
+    { img: 'op_face', dur: 3.6, z0: 1.02, z1: 1.12, x0: 0, x1: 0.02, y0: 0.02, y1: -0.02, fx: 'face', text: 'She can try taking mine first.', who: 'REN' },
+  ],
   ren2: [
     { img: 'cs_r2_street', dur: 4.4, z0: 1.16, z1: 1.03, x0: 0, x1: 0, y0: -0.04, y1: 0.02, fx: 'glow', text: 'The last train spat me out under Kagerou Street. The whole shotengai was burning.', who: 'REN' },
     PAN('bg_r2_arcade', 3.8, 'Before the quake, every shop on this street paid Baron Shirogane.', 'REN'),

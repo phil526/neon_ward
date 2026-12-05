@@ -75,12 +75,19 @@ import baronP from '../assets/sprites/baron.png'; import baronJ from '../assets/
 import abbotP from '../assets/sprites/abbot.png'; import abbotJ from '../assets/sprites/abbot.json';
 import kagamiP from '../assets/sprites/kagami.png'; import kagamiJ from '../assets/sprites/kagami.json';
 import foxP from '../assets/sprites/fox.png'; import foxJ from '../assets/sprites/fox.json';
+// stage packs (stages 4-6): fetched from ext/ next to the page instead of inlined
+import madamP from '../assets/ext/sprites/madam.png'; import madamJ from '../assets/ext/sprites/madam.json';
+import dancerP from '../assets/ext/sprites/dancer.png'; import dancerJ from '../assets/ext/sprites/dancer.json';
+import taikoP from '../assets/ext/sprites/taiko.png'; import taikoJ from '../assets/ext/sprites/taiko.json';
 export interface Atlas { img: HTMLImageElement; frames: Frame[]; faceRight: boolean }
 
 const img = (src: string) => { const i = new Image(); i.src = src; return i; };
 const atlas = (p: string, j: { frames: number[][] }, faceRight: boolean): Atlas => ({ img: img(p), frames: j.frames as Frame[], faceRight });
 
 export const A = {
+  madam: atlas(madamP, madamJ, false),
+  dancer: atlas(dancerP, dancerJ, false),
+  taiko: atlas(taikoP, taikoJ, false),
   fox: atlas(foxP, foxJ, false),
   kagami: atlas(kagamiP, kagamiJ, false),
   abbot: atlas(abbotP, abbotJ, false),
@@ -133,11 +140,13 @@ export const A = {
   kyoGun: atlas(kyoGunP, kyoGunJ, true),
   kyoHg: atlas(kyoHgP, kyoHgJ, true),
 };
+export const PACK: Atlas[] = [A.madam, A.dancer, A.taiko];
 export const IMG: Record<string, HTMLImageElement> = {};
 for (const [k, v] of Object.entries(BG as Record<string, string>)) IMG[k] = img(v);
 
 export function ready(): Promise<void> {
-  const all = [...Object.values(A).map((a) => a.img), ...Object.values(IMG)];
+  // stage-pack pictures (ext/, stages 4-6) keep loading in the background; the stage card waits for them (stageReady)
+  const all = [...Object.values(A).map((a) => a.img), ...Object.values(IMG)].filter((i) => !/(^|\/)ext\//.test(i.getAttribute('src') || ''));
   return Promise.all(all.map((i) => (i.complete && i.naturalWidth ? Promise.resolve() : new Promise<void>((r) => { i.onload = () => r(); i.onerror = () => r(); })))).then(() => undefined);
 }
 
@@ -177,4 +186,9 @@ export function tipOf(a: Atlas, i: number, mode: 'fwd' | 'top' | 'low' | 'punch'
     }
     const r: [number, number] | null = best > -1e9 ? [bx, by] : null; tipCache.set(key, r); return r;
   } catch { tipCache.set(key, null); return null; }
+}
+
+// true once every picture a room needs has arrived (stage packs stream in after boot)
+export function imgsReady(names: string[], atlases: Atlas[] = []): boolean {
+  return names.every((n) => !IMG[n] || IMG[n].complete) && atlases.every((a) => a.img.complete);
 }
