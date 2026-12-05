@@ -1,5 +1,5 @@
 // Stage 1: LAST TRAIN TO KUROZAKI. Rooms run left to right only; every exit is ahead of the player.
-export type EType = 'punk' | 'brute' | 'knife' | 'cop' | 'boss' | 'salary' | 'spitter' | 'inspector' | 'collector' | 'diver' | 'major' | 'gatekeeper' | 'crow' | 'lantern' | 'drone' | 'hostess' | 'nurse' | 'doctor' | 'soldier';
+export type EType = 'punk' | 'brute' | 'knife' | 'cop' | 'boss' | 'salary' | 'spitter' | 'inspector' | 'collector' | 'diver' | 'major' | 'gatekeeper' | 'crow' | 'lantern' | 'drone' | 'hostess' | 'nurse' | 'doctor' | 'soldier' | 'dancer' | 'taiko';
 export interface Spawn { type: EType; side: 'L' | 'R' | 'T'; z?: number; delay?: number; name?: string; gun?: boolean }
 export interface Wave { at: number; spawns: Spawn[] }
 export interface PropDef { kind: 'crate' | 'boxes' | 'drum'; x: number; z: number; item?: 'rifle' | 'pistol' | 'bento' | 'coffee' }
@@ -334,6 +334,40 @@ export const ROOMS: Room[] = [
     props: [{ kind: 'drum', x: 200, z: 75 }, { kind: 'boxes', x: 880, z: 70, item: 'bento' }],
     exit: { kind: 'boss', label: '' },
   },
+  // ================= STAGES 4-6 (stage packs: pictures stream from ext/) =================
+  // ---------------- Ren stage 4: RED LANTERN ROW (the lantern street, the Hundred Mask House, the Madam's theatre) ----------------
+  {
+    id: 'r4_row', stage: 'ren', act: 4, title: 'RED LANTERN ROW - THE LANTERN STREET', bg: ['bg_r4_row'], bgFallback: ['#1a0608', '#4a1018'], wet: true, rain: true,
+    width: 2166, floorTop: 392, floorBot: 532, dark: 0.34, tint: [20, 4, 8], mirror: 'odd',
+    lamps: [...both([135, 265, 400, 495, 595, 655, 735, 890, 985, 1055], 30, 120, [255, 60, 50], 0.25), ...both([60, 325, 725, 1050], 215, 150, [255, 110, 60], 0.35), ...both([290], 240, 120, [255, 170, 90], 0.2)],
+    waves: [
+      { at: 150, spawns: [{ type: 'dancer', side: 'R', name: 'MASKED DANCER' }, { type: 'punk', side: 'R', delay: 0.5, name: 'TOUT' }, { type: 'punk', side: 'L', delay: 1.0, name: 'TOUT' }, { type: 'salary', side: 'R', delay: 1.6, name: 'PATRON' }, { type: 'salary', side: 'R', delay: 1.9, name: 'PATRON' }] },
+      { at: 850, spawns: [{ type: 'taiko', side: 'R', name: 'TAIKO DRUMMER' }, { type: 'dancer', side: 'L', delay: 0.8, name: 'MASKED DANCER' }, { type: 'lantern', side: 'R', delay: 1.6, name: 'LANTERN GHOST' }, { type: 'knife', side: 'R', delay: 2.2, name: 'YAKUZA' }] },
+      { at: 1500, spawns: [{ type: 'dancer', side: 'R', name: 'MASKED DANCER' }, { type: 'dancer', side: 'L', delay: 0.4, name: 'MASKED DANCER' }, { type: 'hostess', side: 'R', delay: 1.4, name: 'LONG-NECK HOSTESS' }, { type: 'taiko', side: 'L', delay: 2.0, name: 'TAIKO DRUMMER' }, { type: 'punk', side: 'R', delay: 2.6, name: 'TOUT' }] },
+    ],
+    props: [{ kind: 'boxes', x: 500, z: 70, item: 'coffee' }, { kind: 'crate', x: 1050, z: 35, item: 'pistol' }, { kind: 'drum', x: 1400, z: 75 }, { kind: 'boxes', x: 1900, z: 50, item: 'bento' }],
+    exit: { kind: 'door', label: 'INTO THE HUNDRED MASK HOUSE' },
+  },
+  {
+    id: 'r4_house', stage: 'ren', act: 4, title: 'RED LANTERN ROW - HUNDRED MASK HOUSE', bg: ['bg_r4_house'], bgFallback: ['#140608', '#3a1010'],
+    width: 2166, floorTop: 398, floorBot: 532, dark: 0.36, tint: [18, 6, 6], mirror: 'odd', demon: 1600,
+    lamps: [...both([150, 420, 780, 1048], 62, 190, [255, 150, 80], 0.2), ...both([128], 320, 110, [255, 190, 110], 0.15), ...both([515, 640], 110, 120, [255, 40, 40], 0.5)],
+    waves: [
+      { at: 200, spawns: [{ type: 'dancer', side: 'R', name: 'MASKED DANCER' }, { type: 'dancer', side: 'L', delay: 0.6, name: 'MASKED DANCER' }, { type: 'salary', side: 'R', delay: 1.2, name: 'PATRON' }, { type: 'salary', side: 'L', delay: 1.4, name: 'PATRON' }, { type: 'knife', side: 'R', delay: 2.0, name: 'YAKUZA' }] },
+      { at: 900, spawns: [{ type: 'taiko', side: 'R', name: 'TAIKO DRUMMER' }, { type: 'taiko', side: 'L', delay: 1.2, name: 'TAIKO DRUMMER' }, { type: 'hostess', side: 'R', delay: 2.0, name: 'LONG-NECK HOSTESS' }, { type: 'lantern', side: 'L', delay: 2.6, name: 'LANTERN GHOST' }] },
+      { at: 1550, spawns: [{ type: 'dancer', side: 'R', name: 'MASKED DANCER' }, { type: 'dancer', side: 'R', delay: 0.3, name: 'MASKED DANCER' }, { type: 'dancer', side: 'L', delay: 0.6, name: 'MASKED DANCER' }, { type: 'taiko', side: 'R', delay: 1.6, name: 'TAIKO DRUMMER' }, { type: 'cop', side: 'L', delay: 2.2, name: 'BOUNCER', gun: true }] },
+    ],
+    props: [{ kind: 'crate', x: 600, z: 40, item: 'rifle' }, { kind: 'boxes', x: 1150, z: 70, item: 'bento' }, { kind: 'drum', x: 1700, z: 75 }],
+    exit: { kind: 'stairs', label: 'UP TO THE THEATRE' },
+  },
+  {
+    id: 'r4_stage', stage: 'ren', act: 4, boss: 'madam', title: 'THE MADAM OF A HUNDRED MASKS', bg: ['bg_r4_stage'], bgFallback: ['#100406', '#3a0a10'],
+    width: 1083, floorTop: 396, floorBot: 532, dark: 0.38, tint: [18, 4, 6], demon: 0,
+    lamps: [{ x: 125, y: 165, r: 200, col: [255, 140, 80], flick: 0.3 }, { x: 955, y: 165, r: 200, col: [255, 140, 80], flick: 0.3 }, { x: 588, y: 220, r: 300, col: [255, 40, 40], flick: 0.1 }, { x: 540, y: 380, r: 340, col: [255, 190, 110], flick: 0.08 }],
+    waves: [{ at: 0, spawns: [{ type: 'boss', side: 'R', name: 'THE MADAM' }] }],
+    props: [{ kind: 'drum', x: 200, z: 75 }, { kind: 'boxes', x: 880, z: 70, item: 'bento' }],
+    exit: { kind: 'boss', label: '' },
+  },
 ];
 // phase 3 of the Conductor: he drags Ren out through the windscreen onto the roof of the runaway cab (not a room you walk into)
 export const CAB_ROOF: Room = {
@@ -346,12 +380,13 @@ export const KYO_START = ROOMS.findIndex((r) => r.id === 'k_check');
 export const heroOf = (r: Room) => r.stage || 'ren';
 export const stageOf = (r: Room) => heroOf(r) + (r.act || 1);
 // stage names and where each starts
-export const STAGE_NAME: Record<string, string> = { ren1: 'LAST TRAIN TO KUROZAKI', ren2: 'NEON SPRAWL', ren3: 'THE RIFT', kyo1: 'QUARANTINE LINE', kyo2: 'MINISTRY DOWN', kyo3: 'THOUSAND GATES' };
+export const STAGE_NAME: Record<string, string> = { ren1: 'LAST TRAIN TO KUROZAKI', ren2: 'NEON SPRAWL', ren3: 'THE RIFT', kyo1: 'QUARANTINE LINE', kyo2: 'MINISTRY DOWN', kyo3: 'THOUSAND GATES', ren4: 'RED LANTERN ROW', ren5: 'DEAD AIR', kyo4: 'THE FLOODWORKS', kyo5: 'MINISTRY TOWER', ren6: 'THE LAST STOP', kyo6: 'THE LAST STOP' };
 export const stageStart = (hero: 'ren' | 'kyo', act: number) => ROOMS.findIndex((r) => heroOf(r) === hero && (r.act || 1) === act);
 
 // the bottoms of painted furniture that pokes out onto the floor at the back, as screen y at 13 even steps across
 // one 1083 px picture (x = 0, 90, 180 ... 1083); nobody may stand with their feet behind these (Game.zTop)
 export const BACK_Y: Record<string, number[]> = {
+  bg_r4_house: [430, 430, 404, 398, 398, 400, 400, 398, 398, 398, 404, 418, 418],
   bg_k_lobby: [376, 386, 396, 382, 360, 360, 360, 360, 360, 360, 360, 360, 360],
   bg_k_theatre: [388, 394, 398, 380, 360, 360, 360, 360, 360, 360, 360, 360, 360],
   bg_car: [390, 390, 390, 390, 390, 390, 390, 390, 390, 390, 390, 390, 390],
