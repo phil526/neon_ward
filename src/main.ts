@@ -106,14 +106,14 @@ function hud(g: Game) {
   outline('×' + h.lives, 228, 30, '#ffd23a');
   c.font = '700 16px Oswald, sans-serif'; outline('SCORE', 280, 29, '#ffffff'); c.font = '700 20px Oswald, sans-serif'; outline(String(g.score).padStart(8, '0'), 332, 30, '#ffd23a');
   // health bar (slanted)
-  bar(92, 38, 330, 14, h.hp / 100, '#ff2a3a', '#5a0a10');
+  bar(92, 38, 330, 14, h.hp / 100, '#ff2a3a', '#5a0a10', lagOf(h, Math.max(0, h.hp / 100), g.time));
   // spirit: six gold segments
   c.font = '700 12px Oswald, sans-serif'; outline('SPIRIT', 92, 66, '#ffd23a');
   for (let i = 0; i < 6; i++) { const f = Math.max(0, Math.min(1, (h.spirit - i * 16.67) / 16.67)); c.fillStyle = '#2a2006'; c.fillRect(140 + i * 34, 57, 30, 10); c.fillStyle = f >= 0.99 ? '#ffd23a' : '#a08020'; c.fillRect(140 + i * 34, 57, 30 * f, 10); }
   if (h.spirit >= 100) { const k = 0.6 + 0.4 * Math.sin(g.time * 10); c.save(); c.globalAlpha = k; c.font = '700 13px Oswald, sans-serif'; outline(touch.active ? 'ULTIMATE READY: ULT' : XBOX || navigator.getGamepads?.()[0] ? 'ULTIMATE READY: LT' : 'ULTIMATE READY: Q', 350, 67, '#ffd23a'); c.restore(); }
   else if (h.spirit >= 34 && Math.floor(g.time * 4) % 2) { c.font = '700 11px Oswald, sans-serif'; outline(XBOX ? 'B: SPIRIT SLAM' : 'SPIRIT SLAM READY', 350, 66, '#ffe680'); }
   // enemy name + bar
-  const e = g.target; if (e) { c.font = '700 14px Oswald, sans-serif'; outline(e.name, 92, 92, '#ff8080'); bar(92, 97, e.type === 'boss' ? 420 : 220, 9, Math.max(0, e.hp / e.max), '#ff3050', '#300810'); }
+  const e = g.target; if (e) { c.font = '700 14px Oswald, sans-serif'; outline(e.name, 92, 92, '#ff8080'); bar(92, 97, e.type === 'boss' ? 420 : 220, 9, Math.max(0, e.hp / e.max), '#ff3050', '#300810', lagOf(e, Math.max(0, e.hp / e.max), g.time)); }
   // timer
   const m = Math.floor(g.clock / 60), s = Math.floor(g.clock % 60);
   c.save(); c.fillStyle = 'rgba(10,6,18,0.8)'; c.strokeStyle = '#ff5ab0'; c.lineWidth = 2; c.fillRect(W / 2 - 52, 10, 104, 50); c.strokeRect(W / 2 - 52, 10, 104, 50); c.restore();
@@ -152,8 +152,16 @@ function hud(g: Game) {
   if (g.bannerT > 0) { const a = Math.min(1, g.bannerT * 2, (2.2 - g.bannerT) * 4); c.save(); c.globalAlpha = a; c.translate(W / 2 + 60, 236); c.rotate(-0.04); c.fillStyle = '#c0101a'; c.beginPath(); c.moveTo(-300, -30); c.lineTo(320, -30); c.lineTo(300, 30); c.lineTo(-320, 30); c.closePath(); c.fill(); c.strokeStyle = '#ffd23a'; c.lineWidth = 3; c.stroke(); c.font = '44px Bangers, Impact'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText(g.room.title, 0, 16); c.restore(); }
 }
 function outline(t: string, x: number, y: number, col = '#fff') { c.lineWidth = 4; c.strokeStyle = '#0a0410'; c.strokeText(t, x, y); c.fillStyle = col; c.fillText(t, x, y); }
-function bar(x: number, y: number, w: number, h: number, f: number, col: string, bg: string) {
-  c.save(); c.transform(1, 0, -0.25, 1, 0, 0); const X = x + y * 0.25; c.fillStyle = '#0a0410'; c.fillRect(X - 3, y - 3, w + 6, h + 6); c.fillStyle = bg; c.fillRect(X, y, w, h); c.fillStyle = col; c.fillRect(X, y, w * Math.max(0, f), h); c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(X, y, w * Math.max(0, f), h * 0.35); c.restore();
+// delayed damage: a pale strip shows what the last hits took, holds a moment, then drains down to the real bar
+const LAG = new WeakMap<object, { v: number; hold: number; at: number }>();
+function lagOf(key: object, f: number, t: number) {
+  let L = LAG.get(key); if (!L) { L = { v: f, hold: 0, at: t }; LAG.set(key, L); }
+  const dt = Math.min(0.1, Math.max(0, t - L.at)); L.at = t;
+  if (f >= L.v) { L.v = f; L.hold = 0; } else { if (!L.hold) L.hold = t + 0.45; if (t > L.hold) L.v = Math.max(f, L.v - 0.7 * dt); }
+  return L.v;
+}
+function bar(x: number, y: number, w: number, h: number, f: number, col: string, bg: string, lag = 0) {
+  c.save(); c.transform(1, 0, -0.25, 1, 0, 0); const X = x + y * 0.25; c.fillStyle = '#0a0410'; c.fillRect(X - 3, y - 3, w + 6, h + 6); c.fillStyle = bg; c.fillRect(X, y, w, h); if (lag > f) { c.fillStyle = '#fff2d0'; c.fillRect(X, y, w * Math.min(1, lag), h); } c.fillStyle = col; c.fillRect(X, y, w * Math.max(0, f), h); c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(X, y, w * Math.max(0, f), h * 0.35); c.restore();
 }
 
 // ---------------- title ----------------
