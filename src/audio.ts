@@ -1,7 +1,7 @@
 // All sound is synthesised with Web Audio: heavy hits, guns, a dark synth score. Menu sounds are PALAX's tick + three bells.
 import { CHIMES, SR as CHIME_SR } from './chimes';
 import { RECS } from './recs';
-let ac: AudioContext | null = null; let master: GainNode; let sfxBus: GainNode; let musBus: GainNode; let noiseBuf: AudioBuffer; let verb: ConvolverNode; let dly: DelayNode; let dlyIn: GainNode; let crunch: WaveShaperNode;
+let ac: AudioContext | null = null; let master: GainNode; let recMus: GainNode | null = null; let sfxBus: GainNode; let musBus: GainNode; let noiseBuf: AudioBuffer; let verb: ConvolverNode; let dly: DelayNode; let dlyIn: GainNode; let crunch: WaveShaperNode;
 const chime: Record<string, AudioBuffer> = {};
 // recorded hits and voices (base64 MP3 in recs.ts), decoded once the audio is unlocked
 const rec: Record<string, AudioBuffer> = {};
@@ -26,6 +26,7 @@ export function unlock() {
     const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; master.connect(comp); comp.connect(ac.destination);
     sfxBus = ac.createGain(); sfxBus.gain.value = vol.sfx; sfxBus.connect(master);
     musBus = ac.createGain(); musBus.gain.value = vol.music;
+    recMus = ac.createGain(); recMus.gain.value = vol.music * REC_MUS; recMus.connect(master);
     // the 16-bit console sound: a gentle bit-step crusher and the sampler's soft top end
     const crush = ac.createWaveShaper(); const cc = new Float32Array(2048); for (let i = 0; i < 2048; i++) { const x = i / 1023.5 - 1; cc[i] = Math.round(x * 80) / 80; } crush.curve = cc;
     const mlp = ac.createBiquadFilter(); mlp.type = 'lowpass'; mlp.frequency.value = 9000; mlp.Q.value = 0.5; musBus.connect(crush); crush.connect(mlp); mlp.connect(master);
@@ -44,10 +45,11 @@ export function unlock() {
     for (const [k, f] of Object.entries(CHIMES)) { const b = f(); const ab = ac.createBuffer(1, b.length, CHIME_SR); ab.getChannelData(0).set(b); chime[k] = ab; }
   }
   if (ac.state === 'suspended') ac.resume();
+  if (song && MFILE[song] && !musFail) startFile(song);
 }
 ['pointerdown', 'keydown', 'touchend'].forEach((ev) => addEventListener(ev, unlock, { passive: true }));
 setInterval(() => { try { if (!ac && navigator.getGamepads && [...navigator.getGamepads()].some((g) => g && g.buttons.some((b) => b.pressed))) unlock(); } catch { /* */ } }, 300);
-export function setVolumes(s: number, m: number) { vol.sfx = s; vol.music = m; if (ac) { sfxBus.gain.value = s; musBus.gain.value = m; } }
+export function setVolumes(s: number, m: number) { vol.sfx = s; vol.music = m; if (ac) { sfxBus.gain.value = s; musBus.gain.value = m; if (recMus) recMus.gain.value = m * REC_MUS; } }
 
 function env(g: GainNode, t: number, a: number, peak: number, dcy: number) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dcy); }
 function noise(t: number, dur: number, f: number, q: number, peak: number, type: BiquadFilterType = 'bandpass', fEnd?: number, bus: AudioNode = sfxBus) {
@@ -77,6 +79,11 @@ export function sfx(name: string) {
     case 'bossDie': play('r_ko', 1.2, 0.8); break;
     case 'block': if (play('r_block', 0.9, r)) return; break;
     case 'upper': if (play('r_boom', 1, r)) return; break;
+    // the possessed: growls and snarls when they turn on you, claw whooshes, and wet, vicious hits when they land
+    case 'growl': if (t - (last.zg ?? 0) < 0.5) return; last.zg = t; if (play(pick(['z_growl', 'z_snarl', 'z_roar', 'z_growl']), 0.7, r * 0.92)) return; break;
+    case 'eswing': if (play(pick(['z_swipe1', 'z_swipe2', 'z_swipe3', 'z_rake']), 0.85, r)) return; noise(t, 0.14, 1800 * r, 1.3, 0.3, 'bandpass', 500); return;
+    case 'hurt': if (play(pick(['r_zhit1', 'r_zhit2', 'r_zhit3']), 1.15, r * 0.9)) { tone(t, 0.16, 110 * r, 40, 0.55, 'sine', crunch); return; } break;
+    case 'bite': if (play('r_zbite', 1.1, r)) return; tone(t, 0.1, 300, 120, 0.4, 'sawtooth'); return;
   }
   switch (name) {
     case 'blade': noise(t, 0.12, 5200 * r, 3, 0.35, 'bandpass', 2500); tone(t, 0.5, 2600 * r, 3100, 0.12, 'triangle'); tone(t + 0.01, 0.45, 3900 * r, 4300, 0.07, 'triangle'); break;
@@ -144,7 +151,8 @@ const vLast: Record<string, number> = {}; let anyV = 0;
 const VOX: Record<string, Record<string, string[]>> = {
   ren: { atk: ['ren_a1', 'ren_a2', 'ren_a3'], big: ['ren_a4', 'ren_take', 'ren_kiai'], rise: ['ren_rise'], sup: ['ren_end', 'ren_hell'], hurt: ['ren_h1', 'ren_h2', 'ren_h3'], die: ['ren_die'] },
   kyo: { atk: ['kyo_a1', 'kyo_a2', 'kyo_a3'], big: ['kyo_slow', 'kyo_take', 'kyo_kiai'], rise: ['kyo_rise'], sup: ['kyo_exo', 'kyo_gone'], hurt: ['kyo_h1', 'kyo_h2', 'kyo_h3'], die: ['kyo_die'] },
-  th: { hurt: ['th_h1', 'th_h2', 'th_h3', 'th_h4', 'th_h5'], die: ['th_die1', 'th_die2'], call: ['th_get', 'th_kill'] },
+  // the possessed (v26, Philip 5 Dec: no words, just monstrous grunts, snarls, shrieks and death rattles)
+  th: { hurt: ['z_hurt1', 'z_hurt2', 'z_hurt3', 'z_hurt4', 'z_hurt5', 'z_hurt6'], die: ['z_die1', 'z_die2'], call: ['z_call', 'z_call2'] },
 };
 for (const b of ['baron', 'abbot', 'kagami', 'fox']) VOX[b] = { laugh: [b + '_laugh'], taunt: [b + '_taunt'], atk: [b + '_atk'], die: [b + '_die'] };
 export function voice(who: string, kind: string, chance = 1, rate = 1) {
@@ -153,7 +161,7 @@ export function voice(who: string, kind: string, chance = 1, rate = 1) {
   const key = who + kind, gap = kind === 'atk' ? 0.45 : kind === 'hurt' ? 0.5 : 0.25;
   if (vLast[key] && t - vLast[key] < gap) return; if (kind !== 'die' && kind !== 'sup' && t - anyV < 0.12) return;
   const n = set.filter((k) => rec[k]); if (!n.length) return; vLast[key] = t; anyV = t;
-  play(pick(n), who === 'th' ? 0.8 : 1, rate * (0.97 + Math.random() * 0.06));
+  play(pick(n), who === 'th' ? 0.85 : 1, rate * (0.97 + Math.random() * 0.06));
 }
 
 // ---------------- music: an 80s OVA score ----------------
@@ -226,12 +234,33 @@ const SONGS: Record<string, Song> = {
     lead: [[4, 0, 81, 4], [4, 4, 82, 4], [4, 8, 81, 2], [4, 10, 79, 2], [4, 12, 77, 4], [5, 0, 76, 8], [5, 8, 77, 4], [5, 12, 79, 4], [6, 0, 81, 4], [6, 4, 84, 4], [6, 8, 82, 4], [6, 12, 81, 4], [7, 0, 80, 12], [7, 12, 76, 4]] },
 };
 SONGS.drive = SONGS.ova;
+// v26 (Philip 5 Dec: no 8-bit soundtrack, a modern anime OVA score): four recorded tracks in music/ next to the page,
+// streamed through an <audio> element into the mix. If a file can't load, the synth score below plays instead.
+const REC_MUS = 0.85;
+const MFILE: Record<string, string> = { menu: 'menu', fight: 'fight', boss: 'boss', ova: 'ova', drive: 'ova' };
+let musFail = false; const musEls: Record<string, HTMLAudioElement> = {}; let curEl: HTMLAudioElement | null = null;
+const musBase = () => ((window as any).__MUSIC_BASE as string | undefined) ?? 'music/';
+function startFile(name: string) {
+  if (!ac || !recMus) return;
+  const f = MFILE[name]; let el = musEls[f];
+  if (!el) {
+    el = new Audio(); el.preload = 'auto'; el.loop = true; el.src = musBase() + f + '.mp3'; musEls[f] = el;
+    el.addEventListener('error', () => { musFail = true; if (curEl === el) { curEl = null; step = 0; nextT = ac ? ac.currentTime + 0.05 : 0; } });
+    try { ac.createMediaElementSource(el).connect(recMus); } catch { /* */ }
+  }
+  if (curEl === el) { if (el.paused) el.play().catch(() => { /* */ }); return; }
+  if (curEl) { curEl.pause(); }
+  curEl = el; try { el.currentTime = 0; } catch { /* */ } el.play().catch(() => { /* waits for the next tap */ });
+}
+const fileSong = () => !!curEl && !musFail;
 export function music(name: string) {
   if (song === name) return; song = name; step = 0; if (ac) nextT = ac.currentTime + 0.05;
+  if (MFILE[name] && !musFail) startFile(name); else if (curEl) { curEl.pause(); curEl = null; }
   if (!musTimer) musTimer = window.setInterval(tickMusic, 25);
 }
 function tickMusic() {
   if (!ac || ac.state !== 'running' || !song) return;
+  if (fileSong()) return;
   const p = SONGS[song]; if (!p) return; const sp = 60 / p.bpm / 4;
   if (nextT < ac.currentTime) nextT = ac.currentTime + 0.02;
   while (nextT < ac.currentTime + 0.12) {
@@ -253,4 +282,5 @@ function tickMusic() {
     nextT += sp; step++;
   }
 }
-export function stopMusic() { song = ''; }
+export function stopMusic() { song = ''; if (curEl) { curEl.pause(); curEl = null; } }
+export const musState = () => ({ song, file: curEl ? curEl.src.split('/').pop() : '', paused: curEl ? curEl.paused : true, t: curEl ? Math.round(curEl.currentTime * 10) / 10 : 0, fail: musFail, recs: Object.keys(rec).length });

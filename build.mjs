@@ -33,5 +33,7 @@ const art = html.replace(/<!doctype html>\s*/i, '').replace(/<html[^>]*>\s*/i, '
 fs.writeFileSync('dist/neon-ward-artifact.html', art);
 // recorded audio (Higgsfield) sits next to the page in audio/
 if (fs.existsSync('audio/out')) { fs.rmSync('dist/audio', { recursive: true, force: true }); fs.cpSync('audio/out', 'dist/audio', { recursive: true }); }
+// the recorded OVA score (v26) streams from music/ next to the page
+if (fs.existsSync('music')) { fs.rmSync('dist/music', { recursive: true, force: true }); fs.cpSync('music', 'dist/music', { recursive: true }); }
 // GitHub Pages copy at the repo root: same page, reading the processed audio straight from audio/out/
 fs.writeFileSync('index.html', html.replace('<script>', () => "<script>window.__AUDIO_BASE='audio/out/';</script>\n<script>"));

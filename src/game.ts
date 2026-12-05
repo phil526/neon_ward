@@ -419,7 +419,7 @@ export class Game {
     const r = this.room, h = this.hero;
     if (!this.locked && this.wave < r.waves.length && (this.wave === 0 && !r.boss ? this.started && h.st !== 'cine' && this.bannerT < 1.6 : h.x > r.waves[this.wave].at + W * 0.15)) {
       const wv = r.waves[this.wave];
-      this.locked = true; this.lockL = this.cam; this.lockR = this.cam + W; if (wv.spawns.some((sp) => sp.type === 'punk' || sp.type === 'cop')) voice('th', 'call', 0.5);
+      this.locked = true; this.lockL = this.cam; this.lockR = this.cam + W; if (wv.spawns.some((sp) => sp.type !== 'boss')) voice('th', 'call', 0.6);
       if (r.id === 'cab') { this.lockL = 0; this.lockR = r.width; }
       wv.spawns.forEach((s) => this.pending.push({ s, t: s.delay || 0 })); this.waveT = 0;
       this.wave++; this.goT = 0;
@@ -1669,7 +1669,7 @@ export class Game {
         const pw: Record<string, number> = { neck: 1.5, combo3: 0.8, swipe: 1, frenzy: 0.8, bite: 1.25, lunge: 1, pounce: 0.9, smash: 1.4, charge: 1.3, grab: 0.9, pound: 1.3 };
         const wt = d.wind * (pw[e.pat] || 1) * (1 - 0.35 * this.fero);
         if (e.t > wt) {
-          e.st = 'atk'; e.t = 0; e.atkHit = false; sfx(e.type === 'brute' || e.pat === 'smash' ? 'swingH' : 'swing');
+          e.st = 'atk'; e.t = 0; e.atkHit = false; sfx('eswing'); if (e.type === 'brute' || e.pat === 'smash') sfx('swingH');
           if (e.pat === 'lunge') e.vx = e.face * 620;
           if (e.pat === 'charge') e.vx = e.face * (e.type === 'brute' ? 560 : 520);
           if (e.pat === 'bite' || e.pat === 'grab') e.vx = e.face * 380;
@@ -1701,7 +1701,7 @@ export class Game {
         }
         if ((e.pat === 'bite' || e.pat === 'grab') && !e.atkHit && e.t > 0.04 && e.t < 0.3 && touching && grabbable) {
           e.atkHit = true; if (this.tryParry(e)) break;
-          if (e.pat === 'bite') { e.st = 'hold'; e.t = 0; e.vx = 0; h.grabBy = e; h.mash = 0; h.face = -e.face; this.setH('grabbed'); h.x = e.x + e.face * 62; this.addTag('GRABBED!', 0); sfx('growl'); }
+          if (e.pat === 'bite') { e.st = 'hold'; e.t = 0; e.vx = 0; h.grabBy = e; h.mash = 0; h.face = -e.face; this.setH('grabbed'); h.x = e.x + e.face * 62; this.addTag('GRABBED!', 0); sfx('growl'); sfx('bite'); }
           else { this.hurtHero(d.dmg, e.face, true); h.vx = e.face * 460; h.vy = -620; this.addTag('THROWN', 0); this.shake = 10; }
           break;
         }

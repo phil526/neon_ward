@@ -20,8 +20,13 @@ CUTS = {
   'kyo_kiai': ('v_kyo2', 0.08, 0.84, 1), 'kyo_rise': ('v_kyo2', 1.19, 2.20, 1), 'kyo_exo': ('v_kyo2', 2.67, 3.90, 1), 'kyo_gone': ('v_kyo2', 4.28, 5.11, 1),
   'kyo_h1': ('v_kyo3', 0.08, 0.56, 1), 'kyo_h2': ('v_kyo3', 1.39, 1.78, 1), 'kyo_h3': ('v_kyo3', 2.62, 3.04, 1), 'kyo_die': ('v_kyo3', 3.97, 5.13, 1),
   # thugs
-  'th_h1': ('v_thug1', 0.18, 0.51, 1), 'th_h2': ('v_thug1', 0.76, 1.45, 1), 'th_h3': ('v_thug1', 1.90, 2.31, 1), 'th_h4': ('v_thug1', 3.03, 3.78, 1), 'th_h5': ('v_thug1', 4.68, 5.18, 1),
-  'th_die1': ('v_thug2', 0.20, 1.24, 1), 'th_die2': ('v_thug2', 1.41, 2.84, 1), 'th_get': ('v_thug2', 3.08, 3.80, 1), 'th_kill': ('v_thug2', 4.25, 5.19, 1),
+  # the possessed (v26): no words, monstrous grunts, snarls, shrieks, death rattles, claw swipes and wet hits
+  'z_hurt1': ('z_pain1', 0.45, 0.78, 1), 'z_hurt2': ('z_pain1', 1.20, 1.68, 1), 'z_hurt3': ('z_pain1', 2.03, 2.38, 1),
+  'z_hurt4': ('z_pain2', 0.00, 0.55, 1), 'z_hurt5': ('z_pain2', 0.62, 1.20, 1), 'z_hurt6': ('z_snarl', 0.00, 0.55, 1),
+  'z_die1': ('z_die1', 0.33, 2.62, 1), 'z_die2': ('z_die2', 0.00, 2.12, 1),
+  'z_call': ('z_horde', 0.00, 1.70, 1), 'z_call2': ('z_roar', 0.05, 1.60, 1), 'z_growl': ('z_growl', 1.62, 3.10, 1), 'z_snarl': ('z_snarl', 0.00, 1.33, 1), 'z_roar': ('z_roar', 1.60, 2.80, 1),
+  'z_swipe1': ('z_swipe', 0.02, 0.56, 1), 'z_swipe2': ('z_swipe', 1.15, 1.45, 1), 'z_swipe3': ('z_swipe', 2.43, 2.70, 1), 'z_rake': ('z_rake', 0.35, 1.00, 1),
+  'r_zhit1': ('z_flesh', 0.00, 0.32, 1), 'r_zhit2': ('z_flesh', 0.46, 1.00, 1), 'r_zhit3': ('z_flesh', 1.25, 1.90, 1), 'r_zbite': ('z_bite', 0.15, 0.62, 1),
   # bosses: laugh, taunt, attack shout, death
   'baron_laugh': ('v_baron', 0.08, 2.36, 1), 'baron_taunt': ('v_baron', 3.10, 5.90, 1), 'baron_atk': ('v_baron', 6.67, 8.28, 1), 'baron_die': ('v_baron', 9.09, 10.76, 1),
   'abbot_taunt': ('v_abbot', 0.19, 1.32, 1), 'abbot_atk': ('v_abbot', 2.48, 3.79, 1), 'abbot_laugh': ('v_abbot', 4.32, 6.12, 1), 'abbot_die': ('v_abbot', 7.20, 8.65, 1),
