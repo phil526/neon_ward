@@ -61,6 +61,8 @@ function tone(t: number, dur: number, f0: number, f1: number, peak: number, type
   const g = ac!.createGain(); env(g, t, a, peak, dur); o.connect(g); g.connect(bus); o.start(t); o.stop(t + dur + 0.05);
 }
 const last: Record<string, number> = {};
+// BLACK SUN's collapse: every sound cuts out for a beat, then comes back hard on the burst
+export function hush(on: boolean) { if (!ac) return; const g = master.gain, now = ac.currentTime; g.cancelScheduledValues(now); if (on) { g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(0.0001, now + 0.04); } else g.setValueAtTime(0.9, now); }
 export function sfx(name: string) {
   if (!ac || ac.state !== 'running') return;
   const t = ac.currentTime; if (last[name] && t - last[name] < 0.03) return; last[name] = t;
