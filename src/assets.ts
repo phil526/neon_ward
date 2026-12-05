@@ -21,6 +21,8 @@ import zombBP from '../assets/sprites/zomb_b.png'; import zombBJ from '../assets
 import renHeavyP from '../assets/sprites/ren_heavy.png'; import renHeavyJ from '../assets/sprites/ren_heavy.json';
 import renH4aP from '../assets/sprites/ren_h4a.png'; import renH4aJ from '../assets/sprites/ren_h4a.json';
 import renH4bP from '../assets/sprites/ren_h4b.png'; import renH4bJ from '../assets/sprites/ren_h4b.json';
+import renH5aP from '../assets/sprites/ren_h5a.png'; import renH5aJ from '../assets/sprites/ren_h5a.json';
+import renH5bP from '../assets/sprites/ren_h5b.png'; import renH5bJ from '../assets/sprites/ren_h5b.json';
 import renIdleP from '../assets/sprites/ren_idle.png'; import renIdleJ from '../assets/sprites/ren_idle.json';
 import renGunP from '../assets/sprites/ren_gun.png'; import renGunJ from '../assets/sprites/ren_gun.json';
 import punkWP from '../assets/sprites/punk_w.png'; import punkWJ from '../assets/sprites/punk_w.json';
@@ -37,6 +39,8 @@ import kyoLightP from '../assets/sprites/kyo_light.png'; import kyoLightJ from '
 import kyoHeavyP from '../assets/sprites/kyo_heavy.png'; import kyoHeavyJ from '../assets/sprites/kyo_heavy.json';
 import kyoH4aP from '../assets/sprites/kyo_h4a.png'; import kyoH4aJ from '../assets/sprites/kyo_h4a.json';
 import kyoH4bP from '../assets/sprites/kyo_h4b.png'; import kyoH4bJ from '../assets/sprites/kyo_h4b.json';
+import kyoH5aP from '../assets/sprites/kyo_h5a.png'; import kyoH5aJ from '../assets/sprites/kyo_h5a.json';
+import kyoH5bP from '../assets/sprites/kyo_h5b.png'; import kyoH5bJ from '../assets/sprites/kyo_h5b.json';
 import kyoMixP from '../assets/sprites/kyo_mix.png'; import kyoMixJ from '../assets/sprites/kyo_mix.json';
 import kyoFinP from '../assets/sprites/kyo_fin.png'; import kyoFinJ from '../assets/sprites/kyo_fin.json';
 import kyoGunP from '../assets/sprites/kyo_gun.png'; import kyoGunJ from '../assets/sprites/kyo_gun.json';
@@ -100,6 +104,8 @@ export const A = {
   renHeavy: atlas(renHeavyP, renHeavyJ, true),
   renH4a: atlas(renH4aP, renH4aJ, true),
   renH4b: atlas(renH4bP, renH4bJ, true),
+  renH5a: atlas(renH5aP, renH5aJ, true),
+  renH5b: atlas(renH5bP, renH5bJ, true),
   renMix: atlas(renMixP, renMixJ, true),
   renFin: atlas(renFinP, renFinJ, true),
   bruteX: atlas(bruteXP, bruteXJ, false),
@@ -120,6 +126,8 @@ export const A = {
   kyoHeavy: atlas(kyoHeavyP, kyoHeavyJ, true),
   kyoH4a: atlas(kyoH4aP, kyoH4aJ, true),
   kyoH4b: atlas(kyoH4bP, kyoH4bJ, true),
+  kyoH5a: atlas(kyoH5aP, kyoH5aJ, true),
+  kyoH5b: atlas(kyoH5bP, kyoH5bJ, true),
   kyoMix: atlas(kyoMixP, kyoMixJ, true),
   kyoFin: atlas(kyoFinP, kyoFinJ, true),
   kyoGun: atlas(kyoGunP, kyoGunJ, true),

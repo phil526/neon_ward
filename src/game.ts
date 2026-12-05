@@ -76,7 +76,7 @@ const thRate = (e: { type: string }) => (e.type === 'spitter' || e.type === 'sal
 import { S } from './settings';
 import { HERO } from './hero';
 import { impactFrame, reflectCanvas, mirrorAbout, blitReflections, filmLook } from './vfx';
-const KO_LEN = 0.9, GHOST_LIFE = 0.26, GHOST_MOVES = new Set(['dragon', 'upper', 'scoop', 'hspin', 'whirl', 'round', 'fknee', 'shoulder', 'slide', 'fly']);
+const KO_LEN = 0.9, GHOST_LIFE = 0.26, GHOST_MOVES = new Set(['hv3', 'hv4', 'dragon', 'upper', 'scoop', 'hspin', 'whirl', 'round', 'fknee', 'shoulder', 'slide', 'fly']);
 import { MIDS, manGun, quake } from './sets2';
 import { SetState, newSets, updateSets, edgeAir, doorSpawn, drawSetsBack, drawSetsFront, drawBeamWarning } from './sets';
 import { TrainFx, drawWindows, windowLight, updateTrain, newCans, drawCans, drawStraps, sway } from './train';
@@ -93,10 +93,10 @@ const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 // Each move plays a short strip of frames: [atlas, frame, until-time]. The last entry holds to the end.
 // fb = the older single frame, used if a new sheet is missing.
 type Key = [() => Atlas, number, number];
-interface Move { anim: Key[]; fb: [() => Atlas, number]; start: number; act: number; rec: number; dmg: number; kb: number; lift: number; reach: number; lunge: number; heavy?: boolean; aoe?: number; spirit?: number; name: string; up?: number; bounce?: boolean; arc?: 'mid' | 'up' | 'down' | 'low' | 'thrust' | 'ring'; leg?: boolean; crumple?: boolean }
+interface Move { anim: Key[]; fb: [() => Atlas, number]; start: number; act: number; rec: number; dmg: number; kb: number; lift: number; reach: number; lunge: number; heavy?: boolean; aoe?: number; spirit?: number; name: string; up?: number; bounce?: boolean; arc?: 'mid' | 'up' | 'down' | 'low' | 'thrust' | 'ring'; leg?: boolean; crumple?: boolean; stag?: boolean }
 export const MUZ_GUN: { rifle: [number, number]; pistol: [number, number] } = { rifle: [88, -173], pistol: [77, -178] };
 const KF = () => (A.kyoFx.frames.length >= 8 ? A.kyoFx : A.renHeavy);
-const RL = () => A.renLight, RH = () => A.renHeavy, P4 = () => A.renH4a, K4 = () => A.renH4b, RA = () => A.renAtk, RX = () => A.renMix, RF = () => A.renFin;
+const RL = () => A.renLight, RH = () => A.renHeavy, P4 = () => A.renH4a, K4 = () => A.renH4b, P5 = () => A.renH5a, Q5 = () => A.renH5b, RA = () => A.renAtk, RX = () => A.renMix, RF = () => A.renFin;
 const M: Record<string, Move> = {
   // light string: jab, jab, cross, hook, knee, roundhouse (6 hits)
   jab: { anim: [[RL, 0, 0.035], [RL, 1, 0.13], [RL, 0, 9]], fb: [RA, 0], start: 0.035, act: 0.05, rec: 0.08, dmg: 5, kb: 25, lift: 0, reach: 92, lunge: 50, arc: 'thrust', name: 'jab' },
@@ -110,6 +110,13 @@ const M: Record<string, Move> = {
   round: { anim: [[RL, 6, 0.06], [RL, 7, 0.24], [RL, 6, 9]], fb: [RA, 4], start: 0.07, act: 0.08, rec: 0.2, dmg: 13, kb: 640, lift: 320, reach: 124, lunge: 110, heavy: true, arc: 'mid', name: 'round', leg: true },
   // heavy enders: which one comes out depends on how far into the string you are
   hstraight: { anim: [[P4, 0, 0.08], [P4, 1, 0.14], [P4, 2, 0.32], [P4, 3, 9]], fb: [RA, 1], start: 0.14, act: 0.08, rec: 0.2, dmg: 15, kb: 720, lift: 140, reach: 112, lunge: 150, heavy: true, arc: 'thrust', name: 'hstraight' },
+  // v26 heavy string (Philip 5 Dec): pressing heavy again and again is its own four-hit string that keeps them close.
+  // Ren HELLFIRE BARRAGE = demon hook, knee to the gut, spinning flame backfist, hammer-fist floor slam.
+  // Kyoko CRIMSON DANCE (her own sheets swap in) = charm palm, spinning hook kick, rising knee, crescent axe kick.
+  hv1: { anim: [[P5, 0, 0.07], [P5, 1, 0.13], [P5, 2, 0.3], [P5, 3, 9]], fb: [RA, 1], start: 0.13, act: 0.08, rec: 0.17, dmg: 12, kb: 140, lift: 0, reach: 114, lunge: 170, heavy: true, arc: 'mid', name: 'hv1', stag: true },
+  hv2: { anim: [[P5, 4, 0.06], [P5, 5, 0.11], [P5, 6, 0.3], [P5, 7, 9]], fb: [RA, 6], start: 0.11, act: 0.08, rec: 0.17, dmg: 12, kb: 70, lift: 0, reach: 96, lunge: 150, heavy: true, arc: 'up', name: 'hv2', leg: true, stag: true, crumple: true },
+  hv3: { anim: [[Q5, 0, 0.05], [Q5, 1, 0.1], [Q5, 2, 0.3], [Q5, 3, 9]], fb: [RA, 2], start: 0.1, act: 0.09, rec: 0.17, dmg: 13, kb: 170, lift: 0, reach: 124, lunge: 150, heavy: true, arc: 'mid', name: 'hv3', stag: true },
+  hv4: { anim: [[Q5, 4, 0.1], [Q5, 5, 0.2], [Q5, 6, 0.27], [Q5, 7, 9]], fb: [RA, 7], start: 0.25, act: 0.08, rec: 0.3, dmg: 20, kb: 60, lift: 0, reach: 128, lunge: 110, heavy: true, arc: 'down', name: 'hv4', up: 260, bounce: true },
   // the long light string finished with forward + heavy: a rising, burning uppercut that carries the fighter up with it
   dragon: { anim: [[P4, 4, 0.03], [P4, 5, 0.06], [P4, 6, 0.4], [P4, 7, 9]], fb: [RA, 3], start: 0.06, act: 0.2, rec: 0.34, dmg: 17, kb: 70, lift: 1150, reach: 104, lunge: 180, heavy: true, arc: 'up', name: 'dragon', up: 330 },
   upper: { anim: [[P4, 4, 0.035], [P4, 5, 0.07], [P4, 6, 0.26], [P4, 7, 9]], fb: [RA, 3], start: 0.07, act: 0.09, rec: 0.2, dmg: 12, kb: 40, lift: 820, reach: 90, lunge: 70, heavy: true, arc: 'up', name: 'upper', up: 230 },
@@ -157,6 +164,8 @@ export const MUZ_KYO = { rifle: [87, -156] as [number, number], pistol: [86, -16
 // The heavy enders play the 4-frame sheets P4/K4; picking Kyoko swaps in her own kyoH4a/kyoH4b (hero.ts).
 // KYO_H4 is only a fallback built from her other sheets, used if one of her 4-frame sheets is missing.
 const H4 = ['hstraight', 'dragon', 'upper', 'hspin', 'haxe', 'scoop'];
+const HV_REN = { hv1: { arc: 'mid', leg: false, crumple: false }, hv2: { arc: 'up', leg: true, crumple: true }, hv3: { arc: 'mid', leg: false, crumple: false }, hv4: { arc: 'down', leg: false, crumple: false } } as const;
+const HV_KYO = { hv1: { arc: 'thrust', leg: false, crumple: false }, hv2: { arc: 'mid', leg: true, crumple: false }, hv3: { arc: 'up', leg: true, crumple: true }, hv4: { arc: 'down', leg: true, crumple: false } } as const;
 const REN_H4: Record<string, Key[]> = Object.fromEntries(H4.map((k) => [k, M[k].anim]));
 const KYO_H4: Record<string, Key[]> = {
   hstraight: [[RX, 1, 0.1], [RX, 2, 0.32], [RX, 1, 9]],
@@ -173,36 +182,37 @@ export function applyHeroMoves(id: 'ren' | 'kyoko') {
   // Kyoko's own spirit moves: CHARM STORM (hand seal, charms burst out round her) and SPIRIT ROUND (a sealed magnum round)
   M.slam.anim = id === 'kyoko' ? [[KF, 4, 9]] : REN_SLAM;
   M.blast.anim = id === 'kyoko' ? [[KF, 4, 0.1], [KF, 5, 9]] : REN_BLAST;
+  for (const [k, v] of Object.entries(id === 'kyoko' ? HV_KYO : HV_REN)) Object.assign(M[k], v);
   const m = id === 'kyoko' ? MUZ_KYO : MUZ_REN; MUZ_GUN.rifle = m.rifle; MUZ_GUN.pistol = m.pistol;
 }
 const CHAIN = ['jab', 'jab2', 'cross', 'hook', 'knee', 'round'];
 // combo routes: every mix of light (L) and heavy (H) presses has its own string of moves
 const ROUTES: Record<string, string> = {
   L: 'jab', LL: 'jab2', LLL: 'cross', LLLL: 'hook', LLLLL: 'knee', LLLLLL: 'round',
-  H: 'hstraight', HH: 'upper', HHH: 'haxe',
+  H: 'hv1', HH: 'hv2', HHH: 'hv3', HHHH: 'hv4',
   LH: 'body', LHL: 'palm', LHLH: 'upper', LHLHL: 'fknee', LHLHLH: 'hammer',
   LLH: 'sweep', LLHH: 'upper', LLHHH: 'crash', LLHHHH: 'whirl',
   LLHL: 'backfist', LLHLH: 'whirl', LHH: 'shoulder',
   LLLH: 'hspin', LLLHL: 'backfist', LLLHLH: 'shoulder', LLLLH: 'haxe', LLLLLH: 'hammer',
   HL: 'backfist', HLL: 'palm', HLH: 'shoulder', HLLH: 'hspin', HLLL: 'knee', HLLLH: 'hammer', HHL: 'fknee', HHLH: 'hammer',
 };
-const ENDERS = new Set(['round', 'slam', 'hammer', 'shoulder', 'whirl', 'haxe', 'counter', 'dragon', 'dsweep', 'backthrow', 'charm', 'tanto']);
+const ENDERS = new Set(['hv4', 'round', 'slam', 'hammer', 'shoulder', 'whirl', 'haxe', 'counter', 'dragon', 'dsweep', 'backthrow', 'charm', 'tanto']);
 // Kyoko's own strings (v21): palm and kick chains, a paper-charm toss ender and a tanto-draw finisher
 const KROUTES: Record<string, string> = { ...ROUTES,
   LLL: 'palm', LLLL: 'knee', LLLLL: 'round', LLLLLL: 'tanto',
   LH: 'body', LHL: 'palm', LHLH: 'hspin', LHLHL: 'fknee', LHLHLH: 'tanto',
   LLH: 'charm', LLHL: 'backfist', LLHLH: 'whirl',
   LLLH: 'hspin', LLLLH: 'haxe', LLLLLH: 'charm',
-  HL: 'palm', HLL: 'knee', HLLH: 'charm', HHH: 'haxe', HHL: 'fknee', HHLH: 'tanto',
+  HL: 'palm', HLL: 'knee', HLLH: 'charm', HHL: 'fknee', HHLH: 'tanto',
 };
-const KROUTE_TAG: Record<string, string> = { LLLLLL: 'TANTO DRAW', LHLHLH: 'SEVERING LINE', LLH: 'OFUDA TOSS', HLLH: 'OFUDA TOSS', LLLLLH: 'CHARM STORM', HHLH: 'IAIDO', LLHLH: 'CRANE CYCLONE' };
+const KROUTE_TAG: Record<string, string> = { HHHH: 'CRIMSON DANCE', LLLLLL: 'TANTO DRAW', LHLHLH: 'SEVERING LINE', LLH: 'OFUDA TOSS', HLLH: 'OFUDA TOSS', LLLLLH: 'CHARM STORM', HHLH: 'IAIDO', LLHLH: 'CRANE CYCLONE' };
 // held heavy (half a second) powers these up: more damage, and they crush an elite's guard
-const CHARGE = new Set(['hstraight', 'hspin', 'haxe', 'round', 'hammer', 'shoulder', 'whirl', 'dsweep', 'backthrow', 'sweep', 'charm', 'tanto']);
+const CHARGE = new Set(['hv1', 'hv4', 'hstraight', 'hspin', 'haxe', 'round', 'hammer', 'shoulder', 'whirl', 'dsweep', 'backthrow', 'sweep', 'charm', 'tanto']);
 const CHARGE_T = 0.45, BUF = 0.2;
 type EdgeKey = 'attackP' | 'tauntP' | 'jumpP' | 'dashP' | 'specialP' | 'ultP';
 const EDGE_KEYS: EdgeKey[] = ['attackP', 'tauntP', 'jumpP', 'dashP', 'specialP', 'ultP'];
 export const STYLE_RANKS = ['D', 'C', 'B', 'A', 'S'], STYLE_AT = [0, 90, 200, 340, 500];
-const ROUTE_TAG: Record<string, string> = { LHLHLH: 'HAMMER OF HELL', LLHHHH: 'DEMON CYCLONE', LLHLH: 'CYCLONE KICK', LLLHLH: 'FREIGHT TRAIN', HHLH: 'GRAVE DIGGER', HLLLH: 'COFFIN NAIL', LLLLLH: 'COFFIN NAIL' };
+const ROUTE_TAG: Record<string, string> = { HHHH: 'HELLFIRE BARRAGE', LHLHLH: 'HAMMER OF HELL', LLHHHH: 'DEMON CYCLONE', LLHLH: 'CYCLONE KICK', LLLHLH: 'FREIGHT TRAIN', HHLH: 'GRAVE DIGGER', HLLLH: 'COFFIN NAIL', LLLLLH: 'COFFIN NAIL' };
 // heavy after n light hits: 0 straight, 1-2 launcher, 3-4 spinning back kick, 5 axe kick (ground bounce)
 const HEAVY_AT = ['hstraight', 'upper', 'upper', 'hspin', 'hspin', 'haxe', 'haxe'];
 const frameOf = (m: Move, t: number): [Atlas, number] => {
@@ -572,6 +582,9 @@ export class Game {
         if (m.name === 'crash' && h.t >= m.start) { this.setH('jump'); h.vy = -820; h.vx = h.face * 110; h.airAtk = true; h.move = M.crashdive; h.hitSet.clear(); h.y = 2; sfx('jump'); break; }
         if (m.name === 'whirl' && h.t >= m.start && h.t < m.start + m.act) this.whirlHits();
         if (m.name === 'charm' && h.t >= m.start && h.t - dt < m.start) { sfx('seal'); for (let q = 0; q < 5; q++) this.parts.push({ x: h.x + h.face * 50, y: this.fy(h.z) - rnd(110, 150), vx: h.face * rnd(700, 950), vy: rnd(-90, 90), t: 0, life: 0.26, kind: 'puff', col: q % 2 ? '#f4e6c8' : '#ff3050', s: rnd(5, 8), r: 0, vr: 0 }); this.light(h.x + h.face * 120, this.fy(h.z) - 130, 220, [255, 50, 80], 0.9, 0.25); }
+        if (m.name === 'hv3' && h.t >= m.start && h.t - dt < m.start) this.hvTrail();
+        if (m.name === 'hv3' && HERO.id === 'kyoko') { const k = clamp(h.t / (m.start + m.act + 0.06), 0, 1); h.y = h.t < m.start + m.act + 0.06 ? 54 * Math.sin(Math.PI * k) : 0; }
+        if (m.name === 'hv4') { h.y = h.t < m.start ? 46 * Math.sin(Math.PI * h.t / m.start) : 0; if (h.t >= m.start && h.t - dt < m.start) this.hvBurst(); }
         if (m.name === 'tanto' && h.t >= m.start && h.t - dt < m.start) { sfx('blade'); this.light(h.x + h.face * 60, this.fy(h.z) - 120, 240, [255, 40, 70], 1, 0.25); }
         if (m.name === 'dragon') {
           // up with the fist, wrapped in demon fire (crimson for Kyoko), then back down
@@ -644,7 +657,7 @@ export class Game {
     let sq = going ? h.seq + kind : kind; if (sq.length > 7) sq = kind;
     let n = R[sq]; if (!n) { sq = kind; n = R[sq]; }
     if (kind === 'H' && p.y < -0.6) n = 'upper';
-    else if (kind === 'H' && n === 'hstraight') {
+    else if (kind === 'H' && (n === 'hstraight' || n === 'hv1')) {
       const air = this.enemies.some((e) => e.alive && e.st === 'air' && Math.abs(e.z - h.z) < 22 && (e.x - h.x) * h.face > -20 && (e.x - h.x) * h.face < 140 && e.y > 30);
       if (air) n = 'haxe';
     }
@@ -704,6 +717,22 @@ export class Game {
       const dx = (pr.x - h.x) * h.face; if (dx < -10 || dx > m.reach || Math.abs(pr.z - h.z) > 22) continue;
       h.hitSet.add(pr); this.hitProp(pr, m.dmg + 4, h.face);
     }
+  }
+  // heavy string hit 3: a spinning backfist wrapped in demon fire (Ren) or a crimson-lit knee (Kyoko)
+  hvTrail() {
+    const h = this.hero, kyo = HERO.id === 'kyoko', y = this.fy(h.z) - (kyo ? 100 : 140);
+    for (let q = 0; q < 10; q++) this.parts.push({ x: h.x + h.face * rnd(20, 110), y: y + rnd(-26, 26), vx: h.face * rnd(120, 420), vy: -rnd(40, 220), t: 0, life: rnd(0.22, 0.42), kind: 'puff', col: kyo ? (q % 2 ? '#ff3050' : '#ffb0a0') : (q % 3 ? '#ff7a20' : '#ffd060'), s: rnd(5, 11), r: 0, vr: 0 });
+    this.light(h.x + h.face * 70, y, 200, kyo ? [255, 50, 80] : [255, 120, 40], 0.9, 0.2); sfx(kyo ? 'seal' : 'burn');
+  }
+  // heavy string hit 4: the fists (or her heel) hit the floor and it bursts in fire / a crimson ward, catching anyone close
+  hvBurst() {
+    const h = this.hero, kyo = HERO.id === 'kyoko', x = h.x + h.face * 80, y = this.fy(h.z), r = 120;
+    this.parts.push({ x, y, vx: 0, vy: 0, t: 0, life: 0.45, kind: 'ring', col: kyo ? '#ff3050' : '#ff7a20', s: r, r: 0, vr: 0 });
+    if (kyo) this.parts.push({ x, y, vx: 0, vy: 0, t: 0, life: 0.35, kind: 'sealring', col: '#ff3050', s: r * 0.7, r: 0, vr: 0 });
+    else this.boom(x, y + 10, 0.75);
+    for (let i = 0; i < 12; i++) this.parts.push({ x: x + rnd(-50, 50), y: y - rnd(0, 30), vx: rnd(-320, 320), vy: -rnd(200, 600), t: 0, life: rnd(0.3, 0.6), kind: 'puff', col: kyo ? (i % 2 ? '#ff3050' : '#ffb0a0') : (i % 2 ? '#ff9030' : '#ffd060'), s: rnd(8, 18), r: 0, vr: 0 });
+    this.light(x, y - 40, 300, kyo ? [255, 50, 80] : [255, 130, 40], 1.3, 0.3); this.shake = Math.max(this.shake, 14); this.dust(x, h.z, 10); sfx('slam'); sfx(kyo ? 'seal' : 'boom');
+    for (const e of this.enemies) if (e.alive && e.st !== 'dying' && !h.hitSet.has(e) && Math.abs(e.x - x) < r && Math.abs(e.z - h.z) < 40 && e.y < 200) { h.hitSet.add(e); e.burnT = 0.2; this.hitEnemy(e, 14, Math.sign(e.x - x || h.face) * 260, 420, true, 'erupt'); }
   }
   // the leap-and-crash from the LLHHH route: demon energy erupts out of the floor
   eruption() {
@@ -1243,7 +1272,7 @@ export class Game {
     if (ender || (heavy && melee && e.type === 'boss' && ENDERS.has(by))) { this.freeze = 0.12 + Math.min(this.combo, 20) * 0.004; this.shake = Math.max(this.shake, 14); this.camKick = Math.sign(kb || h.face) * 18; this.impact = 0.09; }
     if (melee && (by === 'dragon' || by === 'super')) this.impact = Math.max(this.impact, 0.09);
     if (wasUp && e.hp <= 0 && e.type !== 'boss' && this.locked && !this.pending.length && !this.enemies.some((o) => o !== e && o.alive)) this.lastKO(e, ix, iy);
-    if (ender && by !== 'haxe' && by !== 'hammer') { kb = Math.sign(kb || h.face) * Math.max(Math.abs(kb), 780); lift = Math.max(lift, 320); }
+    if (ender && by !== 'haxe' && by !== 'hammer' && by !== 'hv4') { kb = Math.sign(kb || h.face) * Math.max(Math.abs(kb), 780); lift = Math.max(lift, 320); }
     else { this.sparks(ix, iy, 3, '#ffb040'); sfx('bullet'); }
     if (heavy) this.puff(ix, iy);
     if (heavy && by !== 'gun' && (ENDERS.has(by) || e.hp <= 0 || by === 'upper' || by === 'super' || by === 'dive')) this.panelAt(ix, iy, e.hp <= 0 || by === 'super' ? 'big' : 'hit');
@@ -1283,14 +1312,17 @@ export class Game {
     if (e.hp <= 0 && !airborne && !heavy && by !== 'gun') { heavy = true; lift = Math.max(lift, 380); kb = (kb || h.face) * 0 + h.face * 480; }
     if (light && e.hp > 0 && e.d.armor && e.armorHits++ < e.d.armor && e.st !== 'hurt') { e.flash = 0.1; return; }
     e.armorHits = 0;
-    if (airborne || heavy || lift > 0 || e.hp <= 0 && by !== 'gun') {
+    if (M[by]?.stag && !airborne && e.hp > 0 && e.st !== 'air') {
+      // the heavy string's first three hits rock them on their feet so the next one connects
+      e.st = 'hurt'; e.t = -0.17; e.vx = kb * 1.4; e.hurtF = (e.hurtF + 1) % 3; if (M[by].crumple) { e.t = -0.3; this.addTag('CRUMPLE', 20); }
+    } else if (airborne || heavy || lift > 0 || e.hp <= 0 && by !== 'gun') {
       // into the air (juggle keeps them up)
       e.st = 'air'; e.t = 0; e.bounced = false; e.otg = 0;
       e.vx = kb * (e.d.heavy ? 0.7 : 1); e.vy = -(airborne ? Math.max(380, lift * 0.75) : Math.max(lift, heavy ? 240 : 0)) * (e.d.heavy ? 0.8 : 1);
       if (airborne && !heavy) { e.vx = Math.sign(kb || h.face) * 60; }
       e.spin = (Math.random() < 0.5 ? 1 : -1) * rnd(6, 11) * (Math.abs(e.vy) > 500 ? 1 : 0.4); e.jugg++;
       if (e.hp <= 0 && heavy && by !== 'gun') this.addTag('BRUTAL HIT', 75);
-      if (by === 'haxe' || by === 'dive' || by === 'hammer') { e.gb = true; e.gbKick = by === 'dive' ? 0 : Math.sign(kb || h.face); e.vy = airborne ? 760 : 120; e.vx = Math.sign(kb || h.face) * 40; if (!airborne) e.y = Math.max(e.y, 6); this.addTag(by === 'hammer' ? 'HAMMER' : airborne ? 'SPIKE' : 'AXE KICK', 30); }
+      if (by === 'haxe' || by === 'dive' || by === 'hammer' || by === 'hv4') { e.gb = true; e.gbKick = by === 'dive' ? 0 : Math.sign(kb || h.face); e.vy = airborne ? 760 : 120; e.vx = Math.sign(kb || h.face) * 40; if (!airborne) e.y = Math.max(e.y, 6); this.addTag(by === 'hv4' ? (HERO.id === 'kyoko' ? 'CRESCENT AXE' : 'HAMMER FIST') : by === 'hammer' ? 'HAMMER' : airborne ? 'SPIKE' : 'AXE KICK', 30); }
       if (by === 'upper' && !airborne) this.addTag('LAUNCHER', 20);
     } else if (e.hp <= 0) {
       this.startDying(e);
