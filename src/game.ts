@@ -78,12 +78,31 @@ function drawBand(c: CanvasRenderingContext2D, im: HTMLImageElement, by: number,
   const sw = im.naturalWidth / z, sh = sw * bh / W, sx = (im.naturalWidth - sw) / 2, sy = clamp(im.naturalHeight * fy - sh / 2, 0, im.naturalHeight - sh);
   c.drawImage(im, sx, sy, sw, sh, 0, by, W, bh);
 }
+// v65 one cell of ult_kanji brushed on: a soft diagonal sweep (top-right to bottom-left, the way the strokes run) reveals it, a hero-coloured bleed under it
+function brushKanji(c: CanvasRenderingContext2D, cell: number, x: number, y: number, size: number, p: number, kyo: boolean) {
+  const im = IMG.ult_kanji, sh = keyed('ult_kanji', 3); if (!im?.naturalWidth || !sh || p <= 0) return;
+  const cw = im.naturalWidth / 4, ch = im.naturalHeight / 2, sx = (cell % 4) * cw, sy = Math.floor(cell / 4) * ch, tx = SCRATCH.tx, n = 256;
+  tx.save(); tx.setTransform(1, 0, 0, 1, 0, 0); tx.globalCompositeOperation = 'source-over'; tx.globalAlpha = 1; tx.clearRect(0, 0, n, n); tx.drawImage(sh, sx, sy, cw, ch, 0, 0, n, n);
+  if (p < 1) { // strokes in reading order: top to bottom, right to left, swept as a soft band
+    const g = tx.createLinearGradient(n * 0.9, 0, n * 0.1, n), e = p * 1.15; g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(clamp(e - 0.12, 0, 1), 'rgba(0,0,0,1)'); g.addColorStop(clamp(e, 0, 1), 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    tx.globalCompositeOperation = 'destination-in'; tx.fillStyle = g; tx.fillRect(0, 0, n, n); }
+  tx.restore();
+  c.save(); c.shadowColor = kyo ? 'rgba(255,40,90,0.95)' : 'rgba(170,60,255,0.95)'; c.shadowBlur = 18; c.drawImage(SCRATCH.tc, 0, 0, n, n, x - size / 2, y - size / 2, size, size);
+  c.shadowColor = 'rgba(0,0,0,0.9)'; c.shadowBlur = 4; c.shadowOffsetX = 3; c.shadowOffsetY = 3; c.drawImage(SCRATCH.tc, 0, 0, n, n, x - size / 2, y - size / 2, size, size);
+  c.restore();
+}
+// v65 a red hanko seal (ult_kanji cell 6 or 7) slammed down: big and faint, then small and solid
+function stampSeal(c: CanvasRenderingContext2D, cell: number, x: number, y: number, size: number, k: number, rot: number) {
+  const im = IMG.ult_kanji, sh = keyed('ult_kanji', 3); if (!im?.naturalWidth || !sh) return; const cw = im.naturalWidth / 4, ch = im.naturalHeight / 2;
+  c.save(); c.globalAlpha = 0.35 + 0.65 * k; c.translate(x, y); c.rotate(rot); c.drawImage(sh, (cell % 4) * cw, Math.floor(cell / 4) * ch, cw, ch, -size / 2, -size / 2, size, size); c.restore();
+}
 // one frame of a sheet, bottom-centre at (x, y), h pixels tall
 function drawFx(c: CanvasRenderingContext2D, name: string, f: number, x: number, y: number, h: number, alpha = 1, pal?: [Rgb, Rgb, Rgb], flip = false, key = false): boolean {
   const sh = key ? keyed(name) : fxSheet(name, pal); if (!sh) return false; const im = IMG[name]; const cw = im.naturalWidth / 4, ch = im.naturalHeight / 2, i = ((f % 8) + 8) % 8, w = h * cw / ch;
   c.save(); c.globalCompositeOperation = key ? 'source-over' : 'lighter'; c.globalAlpha = alpha; c.translate(x, y); if (flip) c.scale(-1, 1);
   c.drawImage(sh, (i % 4) * cw, Math.floor(i / 4) * ch, cw, ch, -w / 2, -h, w, h); c.restore(); return true;
 }
+const AURA_REN: [Rgb, Rgb, Rgb] = [[245, 225, 255], [176, 80, 255], [70, 10, 150]], AURA_KYO: [Rgb, Rgb, Rgb] = [[255, 228, 236], [255, 60, 110], [140, 0, 40]];
 const BOSS_INFO: Record<BossSkin, BossInfo> = {
   conductor: { name: 'THE CONDUCTOR', sub: 'MASTER OF THE LAST TRAIN', face: 'boss_face', down: 'CONDUCTOR DOWN', wave: [255, 60, 90], fire: HELL, minions: [['spitter', 'BLOATER'], ['brute', 'BODYGUARD'], ['punk', 'THRALL']], phase: ['PHASE 2: THE COAT SPLITS', 'PHASE 3: THE LAST STOP'] },
   matron: { name: 'THE MATRON', sub: 'HEAD NURSE OF SHINSEN GENERAL', face: 'matron_face', down: 'MATRON DOWN', wave: [255, 60, 90], fire: HELL, minions: [['nurse', 'NURSE'], ['brute', 'ORDERLY'], ['salary', 'PATIENT'], ['nurse', 'NURSE']], phase: ['PHASE 2: THE MASK SLIPS', 'PHASE 3: LIGHTS OUT IN THEATRE'] },
@@ -398,7 +417,7 @@ export class Game {
   ally: { t: number; x0: number; x1: number; z: number; s: number; hit: boolean } | null = null; allyCd = 8;
   // OVA impact panels: on a big hit the background drops out for a flat colour burst with coloured speed lines
   panel: { t: number; life: number; x: number; y: number; c1: string; c2: string; seed: number } | null = null; panelCd = 0;
-  sets: SetState = newSets(); slow = 0; lightsT = 0; flyHint = false; wflash = 0; camKick = 0; impact = 0; midIntro = 0; midBoss: Enemy | null = null; sup: Sup | null = null; supFx = 0; ultPose = 0; pin = 0; pinT = 0; parries = 0;
+  sets: SetState = newSets(); slow = 0; lightsT = 0; flyHint = false; wflash = 0; camKick = 0; impact = 0; midIntro = 0; midBoss: Enemy | null = null; sup: Sup | null = null; supFx = 0; ultPose = 0; poseKind = 0; pin = 0; pinT = 0; parries = 0;
   // v20 effects: afterimage ghosts (world x), the wet-floor reflection pass, the last-enemy KO beat, the old-tape film look
   ghosts: { a: Atlas; i: number; x: number; y: number; f: boolean; t: number }[] = []; ghostLast = 0; reflecting = false; koT = 0; koE: Enemy | null = null; filmK = 0;
   // v63 Ultimate + finisher upgrades (Philip 6 Dec 18:37 / 18:38)
@@ -1209,7 +1228,7 @@ export class Game {
   ultBlast() {
     const h = this.hero; hush(false);
     {
-      this.sup = null; this.supFx = SUPFX; this.ultPose = POSE_LEN + SUPFX; this.setH('idle'); h.inv = 0.8;
+      this.sup = null; this.poseKind = 0; this.supFx = SUPFX; this.ultPose = POSE_LEN + SUPFX; this.setH('idle'); h.inv = 0.8;
       this.shake = 24; this.freeze = 0.12; sfx('slam'); sfx('hitH'); sfx('burst');
       for (let k = 0; k < 5; k++) this.light(this.cam + W * (0.1 + k * 0.2), H * 0.45, 380, [200, 60, 255], 1.0, 0.6);
       for (const e of this.enemies) {
@@ -1233,7 +1252,7 @@ export class Game {
     this.hitEnemy(e, this.ultBase(e) * k, kbx, lift, true, 'super');
     const fy = this.fy(e.z) - 120; for (let i = 0; i < 6; i++) this.parts.push({ x: e.x + rnd(-30, 30), y: fy + rnd(-60, 40), vx: rnd(-200, 200), vy: rnd(-300, -60), t: 0, life: 0.5, kind: 'puff', col, s: rnd(6, 12), r: 0, vr: 0 });
   }
-  ultEnd(sp: Sup) { if (sp.ended) return; sp.ended = true; hush(false); const h = this.hero, name = this.superName(); this.sup = null; this.ultPose = POSE_LEN; this.setH('idle'); h.inv = 0.8; this.addTag(name, 2000); }
+  ultEnd(sp: Sup) { if (sp.ended) return; sp.ended = true; hush(false); const h = this.hero, name = this.superName(); this.poseKind = sp.kind ?? 0; this.sup = null; this.ultPose = POSE_LEN; this.setH('idle'); h.inv = 0.8; this.addTag(name, 2000); }
   ultStart(sp: Sup) {
     const h = this.hero;
     if (sp.kind === 0 && HERO.id !== 'kyoko') {
@@ -2671,7 +2690,11 @@ export class Game {
     const x = q.x - cam, y = this.fy(q.z) + 4, a = Math.min(1, q.t * 6) * Math.min(1, (SCORCH_T - q.t) / 1.2), kyo = HERO.id === 'kyoko', glow = Math.max(0, 1 - q.t / 1.6);
     if (x < -300 || x > W + 300 || a <= 0) return;
     const im = IMG.fx_scorch; c.save();
-    if (im?.naturalWidth) { const cw = im.naturalWidth / 4, ch = im.naturalHeight / 2, w = 300 * q.s, h = w * ch / cw * 0.42; c.globalAlpha = a; c.drawImage(keyed('fx_scorch') || im, (q.v % 4) * cw, 0, cw, ch, x - w / 2, y - h / 2, w, h); }
+    if (im?.naturalWidth) { const cw = im.naturalWidth / 4, ch = im.naturalHeight / 2, w = 300 * q.s, h = w * ch / cw * 0.8, sh = keyed('fx_scorch', 3) || im, cool = clamp((q.t - 0.5) / 1.4, 0, 1);
+      // v65 painted molten cracks (fx_scorch): a charred patch under them, fresh row cross-fading into the cooling row
+      c.globalAlpha = 0.6 * a; c.fillStyle = '#060306'; c.beginPath(); c.ellipse(x, y, w * 0.4, h * 0.3, 0, 0, 7); c.fill();
+      c.globalAlpha = a * (1 - cool); c.drawImage(sh, (q.v % 4) * cw, 0, cw, ch, x - w / 2, y - h / 2, w, h);
+      c.globalAlpha = a * cool; c.drawImage(sh, (q.v % 4) * cw, ch, cw, ch, x - w / 2, y - h / 2, w, h); }
     else { c.globalAlpha = 0.75 * a; c.fillStyle = '#060306'; c.beginPath(); c.ellipse(x, y, 120 * q.s, 22 * q.s, 0, 0, 7); c.fill();
       c.strokeStyle = '#000'; c.lineWidth = 3; c.beginPath(); for (let k = 0; k < 7; k++) { const an = k * 0.9 + q.v, r1 = 30 * q.s, r2 = (110 + 30 * Math.sin(k * 3.1 + q.v)) * q.s; c.moveTo(x + Math.cos(an) * r1, y + Math.sin(an) * r1 * 0.2); c.lineTo(x + Math.cos(an) * r2, y + Math.sin(an) * r2 * 0.2); } c.stroke(); }
     if (glow > 0) { c.globalCompositeOperation = 'lighter'; const col = heroCol(kyo), g = c.createRadialGradient(x, y, 0, x, y, 130 * q.s); g.addColorStop(0, `rgba(${col},${0.55 * glow})`); g.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g; c.save(); c.translate(x, y); c.scale(1, 0.25); c.translate(-x, -y); c.fillRect(x - 140 * q.s, y - 140 * q.s, 280 * q.s, 280 * q.s); c.restore(); }
@@ -2705,6 +2728,7 @@ export class Game {
     c.save(); c.globalAlpha = a; c.translate(x, y); c.rotate(-0.08); c.scale(sc, sc);
     const br = keyed('ult_brush'), bi = IMG.ult_brush; if (br && bi?.naturalWidth) { const bw = 460, bh = bw * bi.naturalHeight / bi.naturalWidth; c.drawImage(br, -bw / 2, -bh / 2, bw, bh); }
     c.textAlign = 'center'; c.font = '64px Bangers, Impact, sans-serif'; c.lineWidth = 9; c.strokeStyle = '#000'; c.strokeText('EXORCISED', 0, 22); c.fillStyle = this.stampKyo ? '#ff2a50' : '#c050ff'; c.fillText('EXORCISED', 0, 22);
+    if (t > 0.18) { const sk = clamp((t - 0.18) / 0.08, 0, 1); stampSeal(c, this.stampKyo ? 7 : 6, 200, -20, 70 * (1 + (1 - sk) * 1.6), sk, 0.18); }
     c.restore();
   }
   // the cut-in: the world darkens, a band slides across with the fighter's eyes and the move's name
@@ -2717,6 +2741,10 @@ export class Game {
     c.beginPath(); c.moveTo(0, by - 14); c.lineTo(W, by + 14); c.lineTo(W, by + bh + 14); c.lineTo(0, by + bh - 14); c.closePath(); c.save(); c.clip();
     c.fillStyle = '#000'; c.fillRect(0, by - 20, W, bh + 40); drawBand(c, im, by - 14, bh + 28, 1.04 + t * 0.05, 0.38); c.restore();
     c.strokeStyle = '#ffd23a'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, by - 14); c.lineTo(W, by + 14); c.moveTo(0, by + bh - 14); c.lineTo(W, by + bh + 14); c.stroke();
+    // v65 the move's kanji brushed on stroke by stroke, then the red hanko stamped beside it (ult_kanji: 0-2 Ren, 3-5 Kyoko, 6 祓, 7 滅)
+    const kyo = HERO.id === 'kyoko', kc = (kyo ? 3 : 0) + clamp(this.poseKind, 0, 2), kx = W - 150, ky = by + bh / 2 + 4;
+    if (t > 0.1) brushKanji(c, kc, kx, ky, 170, clamp((t - 0.1) / 0.5, 0, 1), kyo);
+    if (t > 0.66) { const sk = clamp((t - 0.66) / 0.08, 0, 1); stampSeal(c, kyo ? 7 : 6, kx + 92, ky + 52, 74 * (1 + (1 - sk) * 1.6), sk, -0.12); }
     c.restore();
   }
   drawSuper(c: CanvasRenderingContext2D, t: number) {
@@ -2727,7 +2755,13 @@ export class Game {
     c.beginPath(); c.moveTo(0, by + 18); c.lineTo(W, by - 18); c.lineTo(W, by + bh - 18); c.lineTo(0, by + bh + 18); c.closePath(); c.save(); c.clip();
     const bg = c.createLinearGradient(0, by, 0, by + bh); bg.addColorStop(0, '#2a0418'); bg.addColorStop(1, '#4a0a2a'); c.fillStyle = bg; c.fillRect(0, by - 30, W, bh + 60);
     const cn = `ult_${kyo ? 'k' : 'r'}${this.sup?.kind ?? 0}`, cut = IMG[cn], im = IMG[kyo ? 'ui_kyo_art' : 'op_eyes'];
-    if (cut?.naturalWidth) { c.globalAlpha = 0.97; drawBand(c, cut, by - 18, bh + 36, 1.02 + t * 0.08, CUT_FY[cn] ?? 0.5); c.globalAlpha = 1; }
+    const eyes = IMG[kyo ? 'cut_kyo' : 'cut_ren'], ek = eyes?.naturalWidth ? clamp((0.62 - t) / 0.12, 0, 1) : 0;
+    if (cut?.naturalWidth && ek < 1) { c.globalAlpha = 0.97 * (1 - ek); drawBand(c, cut, by - 18, bh + 36, 1.02 + t * 0.08, CUT_FY[cn] ?? 0.5); c.globalAlpha = 1; }
+    // v65 moving cut-in: four painted strips (eyes shut, snap open, glare + hair whip, push-in) before the move's own painting
+    if (ek > 0) { const f = t < 0.08 ? 0 : t < 0.17 ? 1 : t < 0.28 ? 2 : 3, sh = eyes.naturalHeight / 4, z = 1 + Math.max(0, t - 0.28) * 0.5 + (f === 3 ? 0.06 : 0), sw = sh * W / (bh + 36) / z, sh2 = sh / z, dx = (f - 1.5) * 6 + (f >= 2 ? Math.sin(t * 90) * 3 : 0);
+      c.globalAlpha = ek; c.drawImage(eyes, clamp(eyes.naturalWidth / 2 - sw / 2 + dx, 0, eyes.naturalWidth - sw), f * sh + (sh - sh2) / 2, sw, sh2, 0, by - 18, W, bh + 36); c.globalAlpha = 1;
+      if (f >= 1 && t < 0.3) { c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = `rgba(${heroCol(kyo)},${0.35 * (1 - (t % 0.09) / 0.09)})`; c.fillRect(0, by - 18, W, bh + 36); c.restore(); } }
+    else if (cut?.naturalWidth) { /* drawn above */ }
     else if (im?.naturalWidth) {
       // a slow push-in on the eyes
       const [sx, sy, sw, sh] = kyo ? [372, 292, 300, 120] : [250, 240, 860, 190]; const z = 1 + t * 0.08, dw = W * z, dh = dw * sh / sw;
@@ -3039,10 +3073,16 @@ export class Game {
       else if (this.fin.kind === 0) { if (t < 0.22) pick(X, 7, A.renLight, 0); else if (t < 0.45) pick(A.renLight, 6, A.renLight, 6); else if (t < 0.52) pick(X, 7, A.renLight, 0); else if (t < 0.75) pick(A.renLight, 6, A.renLight, 6); else if (t < 1.1) pick(X, 2, A.renLight, 2); else if (t < 1.35) pick(X, 6, A.renHeavy, 5); else if (t < 1.8) pick(A.renHeavy, 6, A.renHeavy, 6); else if (t < 2.2) pick(F, 6, A.renIdle, 0); else pick(F, 7, A.renIdle, 0); }
       else if (this.fin.kind === 1) { if (t < 0.45) pick(F, 1, A.renHeavy, 0); else if (t < 1.2) pick(F, 2, A.renHeavy, 1); else if (t < 1.75) pick(F, 3, A.renHeavy, 0); else if (t < 2.2) pick(F, 6, A.renIdle, 0); else pick(F, 7, A.renIdle, 0); }
       else { if (t < 0.3) pick(X, 7, A.renLight, 1); else if (t < 0.62) pick(F, 1, A.renHeavy, 0); else if (t < 1.3) pick(F, 2, A.renHeavy, 1); else if (t < 1.7) pick(F, 3, A.renHeavy, 0); else if (t < 2.2) pick(F, 6, A.renIdle, 0); else pick(F, 7, A.renIdle, 0); }
+      // v65 each hero's own painted killing blow (renKill / kyoKill): uppercut row for the first finisher, palm/blade row for the others
+      { const K = (A as unknown as Record<string, Atlas>)[this.fin.kyo ? 'kyoKill' : 'renKill']; if (K && K.frames.length >= 8 && this.fin.kind < 3 && !this.fin.qte) { const hs = finHits(this.fin), d = t - hs[hs.length - 1];
+        if (d > -0.24 && d < 0.62) { a = K; i = (this.fin.kind === 0 ? 0 : 4) + (d < -0.08 ? 0 : d < 0.1 ? 1 : d < 0.3 ? 2 : 3); } } }
       if (!a.frames[i]) { a = A.renMove; i = 0; }
     }
     let sc = 1;
     if (h.st === 'atk' && h.t < (h.move?.start || 0)) sc = 0.97;
+    // v65 painted spirit aura (fx_aura, greyscale 8-frame loop tinted per hero): full spirit, the Ultimate wind-up and the closing pose
+    { const full = h.spirit >= 100 && h.st !== 'dead' && h.st !== 'down', ult = !!this.sup || this.ultPose > 0, k = ult ? 1 : full ? 0.55 + 0.1 * Math.sin(this.time * 6) : 0;
+      if (k > 0 && IMG.fx_aura?.naturalWidth) drawFx(c, 'fx_aura', Math.floor(this.time * 14), x, y - bob + 10, ult ? 330 : 290, k, HERO.id === 'kyoko' ? AURA_KYO : AURA_REN, !f); }
     // afterimages: red ghosts left behind on the sprint, the air dash, the rising uppercut and the spin kicks
     { const mvn = h.move?.name ?? '', striking = (h.st === 'atk' || h.st === 'jump' && h.airAtk) && GHOST_MOVES.has(mvn) && h.t < (h.move?.start ?? 0) + (h.move?.act ?? 0) + 0.1;
       const on = h.st === 'run' || h.adT > 0 || h.dc > 0 || striking || !!this.sup?.go || this.ultPose > POSE_LEN - 0.3 || !!this.fin && h.st === 'cine' && Math.abs(h.x - (this.ghosts[this.ghosts.length - 1]?.x ?? -999)) > 4;

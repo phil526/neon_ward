@@ -124,12 +124,16 @@ import lastpassWP from '../assets/ext/sprites/lastpassW.png'; import lastpassWJ 
 import directorWP from '../assets/ext/sprites/directorW.png'; import directorWJ from '../assets/ext/sprites/directorW.json';
 import anchorWP from '../assets/ext/sprites/anchorW.png'; import anchorWJ from '../assets/ext/sprites/anchorW.json';
 import foxWP from '../assets/ext/sprites/foxW.png'; import foxWJ from '../assets/ext/sprites/foxW.json';
+import renKillP from '../assets/ext/sprites/renKill.png'; import renKillJ from '../assets/ext/sprites/renKill.json';
+import kyoKillP from '../assets/ext/sprites/kyoKill.png'; import kyoKillJ from '../assets/ext/sprites/kyoKill.json';
 export interface Atlas { img: HTMLImageElement; frames: Frame[]; faceRight: boolean }
 
 const img = (src: string) => { const i = new Image(); i.src = src; return i; };
 const atlas = (p: string, j: { frames: number[][] }, faceRight: boolean): Atlas => ({ img: img(p), frames: j.frames as Frame[], faceRight });
 
 export const A = {
+  kyoKill: atlas(kyoKillP, kyoKillJ, true),
+  renKill: atlas(renKillP, renKillJ, true),
   foxW: atlas(foxWP, foxWJ, true),
   anchorW: atlas(anchorWP, anchorWJ, true),
   directorW: atlas(directorWP, directorWJ, true),
