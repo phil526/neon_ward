@@ -327,7 +327,7 @@ export class Enemy {
 
 export interface Prop { kind: PropDef['kind']; x: number; z: number; hp: number; item?: PropDef['item']; gone: boolean; shake: number }
 export interface Item { kind: 'rifle' | 'pistol' | 'bento' | 'coffee'; x: number; z: number; y: number; vy: number; vx: number; spin: number; t: number; gone: boolean }
-interface P { x: number; y: number; vx: number; vy: number; t: number; life: number; kind: 'star' | 'spark' | 'hspark' | 'hburst' | 'debris' | 'dust' | 'ash' | 'shell' | 'glass' | 'puff' | 'ring' | 'tracer' | 'flash' | 'crack' | 'spike' | 'gore' | 'gib' | 'splat' | 'slashfx' | 'charm' | 'sealring' | 'charmfly' | 'claw' | 'steam' | 'drop' | 'ripple'; col: string; s: number; r: number; vr: number; x2?: number; y2?: number; floor?: number; front?: boolean }
+interface P { x: number; y: number; vx: number; vy: number; t: number; life: number; kind: 'star' | 'spark' | 'hspark' | 'hburst' | 'aura' | 'debris' | 'dust' | 'ash' | 'shell' | 'glass' | 'puff' | 'ring' | 'tracer' | 'flash' | 'crack' | 'spike' | 'gore' | 'gib' | 'splat' | 'slashfx' | 'charm' | 'sealring' | 'charmfly' | 'claw' | 'steam' | 'drop' | 'ripple'; col: string; s: number; r: number; vr: number; x2?: number; y2?: number; floor?: number; front?: boolean }
 interface Light { x: number; y: number; r: number; col: [number, number, number]; i: number; t: number; life: number }
 interface Tag { text: string; t: number }
 
@@ -498,7 +498,7 @@ export class Game {
   // ---------- hero ----------
   setH(st: HState) { const h = this.hero; h.st = st; h.t = 0; }
   updateHero(dt: number, p: Pad) {
-    const h = this.hero; h.t += dt * (h.st === 'atk' && h.move && !h.move.spirit ? ATK_PACE * (h.move.name === 'stomp' ? STOMP_PACE : 1) : 1); h.chainT -= dt; h.landT -= dt; if (h.chainT <= 0 && h.st !== 'atk') h.chain = 0; h.inv = Math.max(0, h.inv - dt); h.flash = Math.max(0, h.flash - dt); h.shotT = Math.max(0, h.shotT - dt); h.recoil = Math.max(0, h.recoil - dt);
+    const h = this.hero; if (S.aura) this.aura(dt); h.t += dt * (h.st === 'atk' && h.move && !h.move.spirit ? ATK_PACE * (h.move.name === 'stomp' ? STOMP_PACE : 1) : 1); h.chainT -= dt; h.landT -= dt; if (h.chainT <= 0 && h.st !== 'atk') h.chain = 0; h.inv = Math.max(0, h.inv - dt); h.flash = Math.max(0, h.flash - dt); h.shotT = Math.max(0, h.shotT - dt); h.recoil = Math.max(0, h.recoil - dt);
     const r = this.room; const zmin = 0, zmax = 100;
     const canAct = h.st === 'idle' || h.st === 'walk' || h.st === 'run';
     if (h.st === 'cine' || h.st === 'dead') return;
@@ -620,6 +620,8 @@ export class Game {
           if (h.charge >= CHARGE_T && !h.charged) { h.charged = true; sfx('burst'); this.addTag('CHARGED!', 0); this.light(h.x, this.fy(h.z) - 120, 220, HERO.id === 'kyoko' ? [255, 60, 90] : [200, 80, 255], 1, 0.3); }
         }
         if (h.t < m.start + m.act) h.x += h.face * m.lunge * dt * ATK_PACE * (m.name === 'stomp' ? STOMP_PACE : 1) * (m.name === 'slide' ? 1 : 0.9);
+        // swing trail sparks: white flecks peel off the fist or foot along the strike
+        if (S.swingSparks && !m.spirit && h.t >= m.start - 0.03 && h.t < m.start + m.act + 0.05) this.swingSparks(m, dt);
         if (m.name === 'slide' && h.t > m.start && h.t < m.start + m.act && Math.random() < 0.5) this.dust(h.x + h.face * 40, h.z, 1);
         if (h.t >= m.start && h.t < m.start + m.act) this.activeHits(m);
         if (m.name === 'slam' && h.t >= m.start && !h.hitSet.has(h as unknown as Enemy)) { h.hitSet.add(h as unknown as Enemy); this.slamFx(); }
@@ -1581,6 +1583,8 @@ export class Game {
   }
   updateFinisher(dt: number, pad?: Pad) {
     const f = this.fin!, e = f.e, h = this.hero, t0 = f.t; f.t += dt; const t = f.t;
+    // elites without the golem's own exorcism sheet crumble to white ash on their own sprite
+    { const ct = [1.55, 1.75, 1.7][f.kind] ?? 1.7; if (!f.qte && e.type !== 'brute' && e.type !== 'boss' && e.type !== 'spitter' && t0 < ct && t >= ct) this.ash(e); }
     const fz0 = this.freeze;
     if (f.qte) { this.updateQte(dt, pad); if (this.freeze > fz0 && this.freeze >= 0.15) { this.panelAt(e.x, this.fy(e.z) - 140, 'boss'); this.impact = 0.09; } return; }
     const at = (k: number) => t0 < k && t >= k;
@@ -1844,7 +1848,7 @@ export class Game {
       case 'enter': { e.face = dx > 0 ? 1 : -1; e.x += e.face * d.speed * (e.sprint ? 2.4 : 1.6) * dt; e.z += Math.sign(e.slot * 40 + 50 - e.z) * 40 * dt; if (e.x > wallL + 30 && e.x < wallR - 30) { e.st = 'idle'; e.t = 0; } break; }
       case 'idle': case 'walk': {
         if (e.type === 'boss') { this.bossAI(e, dt); break; }
-        if (e.dizzy > 0) { e.st = 'idle'; if (Math.random() < dt * 3) this.stars(e.x, this.fy(e.z) - 200, 1); break; }
+        if (e.dizzy > 0) { e.st = 'idle'; if (Math.random() < dt * 3) this.stars(e.x, this.fy(e.z) - 200, 1, true); break; }
         e.face = dx > 0 ? 1 : -1;
         e.cool -= dt;
         // up to three attack at once; the rest circle or hang back, but nobody waits for long
@@ -2276,6 +2280,7 @@ export class Game {
       else if (p.kind === 'puff' || p.kind === 'dust') { p.vx *= 0.92; p.vy *= 0.92; }
       else if (p.kind === 'charmfly') { p.vx *= 0.95; p.vy *= 0.95; p.r += p.vr * dt; }
       else if (p.kind === 'star') { p.vy += 500 * dt; p.vx *= 0.95; }
+      else if (p.kind === 'aura') { p.vx += Math.sin(p.t * 9 + p.r) * 40 * dt; p.vy *= 0.985; }
       else if (p.kind === 'hspark') { const f = Math.pow(0.004, dt); p.vx *= f; p.vy = p.vy * f + 900 * dt; }
       else if (p.kind === 'spike') { p.x -= p.vx * dt; p.y -= p.vy * dt; }
       else if (p.kind === 'gore' || p.kind === 'gib') {
@@ -2288,8 +2293,9 @@ export class Game {
     }
     this.parts = this.parts.filter((p) => p.t < p.life);
   }
-  stars(x: number, y: number, n: number) {
-    for (let i = 0; i < n; i++) { const a = rnd(0, Math.PI * 2), s = rnd(140, 320); this.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 80, t: 0, life: rnd(0.25, 0.45), kind: 'star', col: i % 3 ? '#ffd23a' : '#ffb020', s: rnd(5, 9), r: rnd(0, 6), vr: rnd(-14, 14) }); }
+  stars(x: number, y: number, n: number, force = false) {
+    // Philip 6 Dec: the gold hit stars are an option (HIT STARS, off by default); dizzy stars always show
+    if (S.hitStars || force) for (let i = 0; i < n; i++) { const a = rnd(0, Math.PI * 2), s = rnd(140, 320); this.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 80, t: 0, life: rnd(0.25, 0.45), kind: 'star', col: i % 3 ? '#ffd23a' : '#ffb020', s: rnd(5, 9), r: rnd(0, 6), vr: rnd(-14, 14) }); }
     this.sparks(x, y, n, '#ff8a20');
   }
   // Philip 6 Dec: white hit sparks (Fallen City Brawl look): bright white streaks that spray from the contact point
@@ -2299,6 +2305,24 @@ export class Game {
     const n = heavy ? 14 : 8;
     for (let i = 0; i < n; i++) { const back = i < n * 0.25, a = (dir > 0 ? 0 : Math.PI) + (back ? Math.PI : 0) + rnd(-0.85, 0.85), sp = rnd(380, heavy ? 1100 : 820) * (back ? 0.5 : 1);
       const off = rnd(8, 26); this.parts.push({ x: x + Math.cos(a) * off, y: y + Math.sin(a) * off, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - rnd(0, 160), t: 0, life: rnd(0.16, heavy ? 0.34 : 0.26), kind: 'hspark', col: '#ffffff', s: rnd(2, heavy ? 4 : 3), r: 0, vr: 0 }); }
+  }
+  swingSparks(m: Move, dt: number) {
+    const h = this.hero, k = clamp((h.t - m.start + 0.03) / (m.act + 0.08), 0, 1);
+    const hy = m.arc === 'up' ? 190 - 60 * (1 - k) : m.arc === 'down' || m.arc === 'low' || m.name === 'stomp' ? 60 + 50 * (1 - k) : m.leg ? 110 : 150;
+    const tx = h.x + h.face * (30 + (m.reach > 0 ? Math.min(m.reach, 140) : 90) * (0.35 + 0.65 * k)), ty = this.fy(h.z) - h.y - hy;
+    const n = Math.random() < dt * (m.heavy ? 90 : 55) ? (m.heavy ? 2 : 1) : 0;
+    for (let q = 0; q < n; q++) { const a = (h.face > 0 ? Math.PI : 0) + rnd(-0.5, 0.5) + (m.arc === 'up' ? (h.face > 0 ? 0.7 : -0.7) : m.arc === 'down' ? (h.face > 0 ? -0.7 : 0.7) : 0), sp = rnd(160, 420);
+      this.parts.push({ x: tx + rnd(-10, 10), y: ty + rnd(-10, 10), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - rnd(0, 80), t: 0, life: rnd(0.1, 0.2), kind: 'hspark', col: '#ffffff', s: rnd(1.2, m.heavy ? 2.4 : 1.8), r: 0, vr: 0 }); }
+  }
+  // aura: pale flecks drift up off the hero while a fight is on, thicker as spirit fills (Philip 6 Dec)
+  aura(dt: number) {
+    const h = this.hero; if (h.st === 'dead' || h.st === 'cine' || h.st === 'down') return;
+    const fighting = h.st === 'atk' || h.chainT > 0 || h.st === 'hurt' || this.enemies.some((e) => e.alive && Math.abs(e.x - h.x) < 420 && e.st !== 'enter');
+    if (!fighting) return;
+    const kyo = HERO.id === 'kyoko', rate = 16 + 26 * (h.spirit / 100) + (h.st === 'atk' ? 14 : 0);
+    let n = Math.floor(rate * dt + Math.random() * 1); if (Math.random() > rate * dt % 1) n = Math.floor(rate * dt);
+    for (let q = 0; q < n; q++) { const side = rnd(-1, 1), top = this.fy(h.z) - h.y;
+      this.parts.push({ x: h.x + side * 34 - h.face * 6, y: top - rnd(20, 175), vx: side * rnd(4, 26), vy: -rnd(60, 170), t: 0, life: rnd(0.45, 0.9), kind: 'aura', col: q % 3 === 0 ? '#ffffff' : kyo ? '#ffc4d4' : '#d8c0ff', s: rnd(2.2, 4.2), r: rnd(0, 6), vr: 0 }); }
   }
   // sparks burst from the contact point; given a direction they fly on along the blow (a 70-degree fan), not all round
   sparks(x: number, y: number, n: number, col: string, dir = 0) { for (let i = 0; i < n; i++) { const a = dir ? (dir > 0 ? 0 : Math.PI) + rnd(-0.6, 0.6) : rnd(0, Math.PI * 2), s = rnd(200, 520) * (dir ? 1.3 : 1); this.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: rnd(0.08, 0.18), kind: 'spark', col, s: rnd(2, 3), r: 0, vr: 0 }); } }
@@ -2905,15 +2929,18 @@ export class Game {
       else if (e.st === 'hurt') { a = e.hurtF === 2 && e.dizzy > 1.9 ? bx : e.hurtF === 0 ? bx : e.hurtF === 1 ? bx : e.a; i = e.dizzy > 1.9 ? 2 : e.hurtF === 0 ? 4 : e.hurtF === 1 ? 5 : d.hurt; }
       else if (e.dizzy > 0 && (e.st === 'idle' || e.st === 'walk')) { a = bx; i = 3; rot = Math.sin(this.time * 4) * 0.05; }
     }
-    let finA = 1;
+    let finA = 1, ownWhite = false;
     if (e.st === 'fin' && this.fin) {
-      const t = this.fin.t, BF = A.bruteFin.frames.length >= 8 ? A.bruteFin : null, X = bx.frames.length >= 8 ? bx : e.a;
-      const pick = (fi: number, oi: number) => { if (BF) { a = BF; i = fi; } else { a = X; i = oi; } };
+      // the golem's own exorcism sheet only for the golem; every other elite plays it out on its own sprite
+      const own = e.type !== 'brute', t = this.fin.t, BF = !own && A.bruteFin.frames.length >= 8 ? A.bruteFin : null, X = !own && bx.frames.length >= 8 ? bx : e.a;
+      // own-sprite stand-ins for the golem sheet: 0/1/3 writhing, 2/5 slumping, 4 on his back, 6 crumbling white, 7 gone
+      const OWN = (fi: number) => { a = e.a; if (fi === 4) i = d.down; else if (fi === 6) { i = d.down; ownWhite = true; } else if (fi === 7) { i = d.down; finA = 0; } else if (fi === 2 || fi === 5) { i = d.hurt; rot = -e.face * 0.18; } else { i = d.hurt; rot = Math.sin(t * 46) * 0.05; } };
+      const pick = (fi: number, oi: number) => { if (own) OWN(fi); else if (BF) { a = BF; i = fi; } else { a = X; i = oi; } };
       if (e.type === 'boss') { a = e.a; i = t < 1.3 ? 6 : 7; finA = t < 1.7 ? 1 : Math.max(0, 1 - (t - 1.7) / 0.8); }
       else if (e.type === 'spitter') { a = e.a; i = t < 0.9 ? d.hurt : t < 1.5 ? d.air : d.die; rot = t < 0.9 ? Math.sin(t * 40) * 0.04 : 0; finA = t < 1.6 ? 1 : Math.max(0, 1 - (t - 1.6) / 0.6); }
-      else if (this.fin.kind === 0) { if (t < 0.95) { a = X; i = t % 0.3 < 0.12 ? 3 : 2; } else if (t < 1.35) { a = X; i = 2; } else if (t < 1.55) pick(5, 5); else { pick(6, 5); if (!BF) finA = 1 - (t - 1.55) / 0.6; } }
-      else if (this.fin.kind === 1) { if (t < 0.45) { a = X; i = 3; } else if (t < 1.2) pick(0, 5); else if (t < 1.45) pick(1, 2); else if (t < 1.75) pick(2, 2); else if (t < 2.2) { pick(6, 5); if (!BF) finA = 1 - (t - 1.75) / 0.45; } else { pick(7, 5); if (!BF) finA = 0; } }
-      else { if (t < 0.62) { a = X; i = 3; } else if (t < 1.3) pick(3, 2); else if (t < 1.7) pick(5, 5); else if (t < 2.2) { pick(6, 5); if (!BF) finA = 1 - (t - 1.7) / 0.5; } else { pick(7, 5); if (!BF) finA = 0; } }
+      else if (this.fin.kind === 0) { if (t < 0.95) { a = X; i = own ? d.hurt : t % 0.3 < 0.12 ? 3 : 2; if (own) rot = Math.sin(t * 40) * 0.05; } else if (t < 1.35) { a = X; i = own ? d.hurt : 2; } else if (t < 1.55) pick(5, 5); else { pick(6, 5); if (!BF) finA = 1 - (t - 1.55) / 0.6; } }
+      else if (this.fin.kind === 1) { if (t < 0.45) { a = X; i = own ? d.hurt : 3; } else if (t < 1.2) pick(0, 5); else if (t < 1.45) pick(1, 2); else if (t < 1.75) pick(2, 2); else if (t < 2.2) { pick(6, 5); if (!BF) finA = 1 - (t - 1.75) / 0.45; } else { pick(7, 5); if (!BF) finA = 0; } }
+      else { if (t < 0.62) { a = X; i = own ? d.hurt : 3; } else if (t < 1.3) pick(3, 2); else if (t < 1.7) pick(5, 5); else if (t < 2.2) { pick(6, 5); if (!BF) finA = 1 - (t - 1.7) / 0.5; } else { pick(7, 5); if (!BF) finA = 0; } }
     }
     if (e.type === 'boss') {
       if (bossSkin === 'conductor' && e.phase === 1 && A.boss2.frames.length >= 8) a = A.boss2; if (bossSkin === 'conductor' && e.phase === 2 && A.boss3.frames.length >= 8) a = A.boss3;
@@ -2958,6 +2985,7 @@ export class Game {
     else if (e.st === 'wind' && e.type === 'boss' && FIERCE.has(bossSkin)) { tint = '#ff2020'; tA = Math.min(0.5, e.t * 0.6) * (0.75 + 0.25 * Math.sin(this.time * 26)); }
     else if (e.st === 'wind') { tint = '#ff3030'; tA = Math.min(0.3, e.t * 0.9); }   // a steady red build-up, no strobing
     else { const l = this.litBy(e.x, this.fy(e.z) - 100); if (l) { tint = l[0]; tA = l[1]; } }
+    if (ownWhite) { tint = '#ffffff'; tA = Math.floor(this.time * 20) % 2 ? 1 : 0.7; }
     const jit = e.hitT > 0 ? Math.sin(e.hitT * 90) * 4 * (e.hitT / 0.12) : 0;   // a quick shudder that dies away
     const cDie = e.st === 'dying' && a === A.condDeath; if (cDie) { tint = e.t > 3.2 ? '#ff5010' : undefined; tA = e.t > 3.2 ? Math.min(0.5, (e.t - 3.2) * 0.4) : 0; }
     const alpha = cDie ? (e.t < 4.2 ? 1 : Math.max(0, 1 - (e.t - 4.2) / 0.7)) : e.st === 'dying' ? (e.type === 'rival' ? Math.max(0, 1 - Math.max(0, e.t - 1.2) / 0.6) : Math.max(0, 1 - Math.max(0, e.t - DIE_ASH) / DIE_FADE)) : e.st === 'fin' ? Math.max(0, finA) : 1;
@@ -3138,6 +3166,7 @@ export class Game {
         c.save(); c.translate(x, y); c.rotate(p.r); c.fillStyle = p.col; c.strokeStyle = '#5a2a00'; c.lineWidth = 1.5; c.globalAlpha = Math.min(1, k * 2);
         c.beginPath(); for (let j = 0; j < 10; j++) { const rr = j % 2 ? p.s * 0.45 : p.s; const a = j * Math.PI / 5 - Math.PI / 2; c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } c.closePath(); c.fill(); c.stroke(); c.restore(); break;
       }
+      case 'aura': { const tw = 0.55 + 0.45 * Math.sin(p.t * 30 + p.r * 7), sz = p.s * (0.6 + 0.4 * k); c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = Math.min(1, k * 1.6) * tw; c.fillStyle = p.col; c.fillRect(x - sz / 2, y - sz / 2, sz, sz); c.globalAlpha *= 0.35; c.fillRect(x - sz * 0.15, y - sz * 2.2, sz * 0.3, sz * 4.4); c.restore(); break; }
       case 'hspark': { const k2 = 1 - p.t / p.life, len = 0.03 + 0.03 * k2; c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
         c.strokeStyle = `rgba(160,200,255,${0.35 * k2})`; c.lineWidth = p.s * 2.6; c.beginPath(); c.moveTo(x, y); c.lineTo(x - p.vx * len, y - p.vy * len); c.stroke();
         c.strokeStyle = `rgba(255,255,255,${Math.min(1, k2 * 1.4)})`; c.lineWidth = p.s; c.beginPath(); c.moveTo(x, y); c.lineTo(x - p.vx * len, y - p.vy * len); c.stroke(); c.restore(); break; }
