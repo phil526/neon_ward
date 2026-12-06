@@ -83,7 +83,7 @@ const SHE = new Set(['matron', 'fox', 'madam', 'hag']);
 const thRate = (e: { type: string }) => (e.type === 'spitter' || e.type === 'salary' ? 0.74 : e.type === 'brute' ? 0.82 : 0.95);
 import { S } from './settings';
 import { HERO } from './hero';
-import { impactFrame, reflectCanvas, mirrorAbout, blitReflections, filmLook } from './vfx';
+import { impactFrame, reflectCanvas, mirrorAbout, blitReflections, filmLook, shadowCanvas, castAbout, blitShadows } from './vfx';
 const KO_LEN = 0.9, GHOST_LIFE = 0.26, GHOST_MOVES = new Set(['hv3', 'hv4', 'dragon', 'upper', 'scoop', 'hspin', 'whirl', 'round', 'fknee', 'shoulder', 'slide', 'fly']);
 import { MIDS, manGun, quake } from './sets2';
 import { SetState, newSets, updateSets, edgeAir, doorSpawn, drawSetsBack, drawSetsFront, drawBeamWarning } from './sets';
@@ -2310,6 +2310,7 @@ export class Game {
     for (const e of this.enemies) if (!e.away && !(e.y > 120 && (e.st === 'xleap' || e.st === 'xdive'))) shadow(e.x, e.z, e.type === 'boss' ? 90 : e.type === 'brute' ? 60 : 44);
     for (const p of this.props) if (!p.gone) shadow(p.x, p.z, 40);
     for (const it of this.items) shadow(it.x, it.z, 18);
+    this.drawCastShadows(c, cam); c.fillStyle = 'rgba(0,0,0,0.45)';
     ents.push({ y: this.fy(h.z), f: () => this.drawHero(c, cam) });
     { const pz = this.allyPose(), al = this.ally; if (pz && al) { const pa = hv() === 'kyo' ? A.rivalRen : A.rivalKyo, [px, py, pf] = pz; ents.push({ y: this.fy(al.z), f: () => { const fy = this.fy(al.z); c.save(); c.globalAlpha = 0.35; c.fillStyle = '#000'; c.beginPath(); c.ellipse(px - cam, fy, 46, 10, 0, 0, 7); c.fill(); c.restore(); this.sprite(c, pa, pa.frames[pf] ? pf : 0, px - cam, fy - py, al.t < 0.8 ? al.s < 0 : al.s > 0, { tint: hv() === 'kyo' ? '#a050ff' : '#ff3060', tintA: 0.12 }); } }); } }
     for (const e of this.enemies) if (!e.away) ents.push({ y: this.fy(e.z) + (e.st === 'dying' ? 0.1 : 0), f: () => this.drawEnemy(c, e, cam) });
@@ -2647,6 +2648,16 @@ export class Game {
     if (best < 0.06) return null; return [`rgb(${col[0]},${col[1]},${col[2]})`, Math.min(0.28, best * 0.35)];
   }
   // wet floor: every body drawn again upside down about its own feet into a half-size layer, then laid on the floor with a slow ripple
+  drawCastShadows(c: CanvasRenderingContext2D, cam: number) {
+    const r = this.room, x = shadowCanvas(); if (!x) return;
+    this.reflecting = true;
+    const one = (wx: number, z: number, draw: () => void) => { x.save(); castAbout(x, wx - cam, this.fy(z)); draw(); x.restore(); };
+    try {
+      for (const e of this.enemies) if (!e.away && e.st !== 'dying' && !(e.y > 120 && (e.st === 'xleap' || e.st === 'xdive'))) one(e.x, e.z, () => this.drawEnemy(x, e, cam));
+      const h = this.hero; if (h.st !== 'dead') one(h.x, h.z, () => this.drawHero(x, cam));
+    } finally { this.reflecting = false; }
+    blitShadows(c, r.floorTop, r.blackout ? 0.34 : 0.64);
+  }
   drawReflections(c: CanvasRenderingContext2D, cam: number) {
     const r = this.room, x = reflectCanvas(); if (!x) return;
     this.reflecting = true;
