@@ -6,11 +6,19 @@ import { ROOMS, KYO_START, heroOf, stageStart, STAGE_NAME } from './level';
 import { ready, IMG, A, drawFrame, imgsReady, PACK } from './assets';
 import { drawIntro, introLen, shotAt, setIntro, STAGE_CS, csLen, drawStageCs, preloadVids, stopVids } from './intro';
 import { setHero, HERO, idleOf, pickSheet } from './hero';
-import { sfx, music, stopMusic, unlock, recCount, musState, setVolumes, voice } from './audio';
+import { sfx, music, stopMusic, unlock, recCount, musState, setVolumes, voice, mapAmb } from './audio';
 import { S, saveSettings, DIFFS } from './settings';
-import { drawStoryMap, MAP_TRAVEL } from './storymap';
+import { drawStoryMap, MAP_TRAVEL, MAP_AUTO, MAP_ORDER, type MapRes } from './storymap';
 // v48 story map between stages: the marker rides from the stage just cleared to the next one
-let mapFrom = '', mapTo = '', mapT = 0, mapChoice: string[] | null = null, mapSel = 0;
+let mapFrom = '', mapTo = '', mapT = 0, mapChoice: string[] | null = null, mapSel = 0, mapFocus = '';
+// v54: each cleared stage's grade, time and best combo, shown on the story map (this run only)
+const RES: Record<string, MapRes> = {};
+const noteRes = () => { const r = game.room; RES[heroOf(r) + (r.act || 1)] = { g: rank(game), t: game.clock, c: game.comboBest }; };
+// the cleared stages you can browse back through on the map, in route order, with the destination last
+function mapBrowse(dir: number, done: Set<string>, dest: string) {
+  const list = MAP_ORDER.filter((k) => done.has(k) || (k === 'ren6' && (done.has('ren6') || done.has('kyo6')))); if (!list.length) return;
+  const all = [...list, '']; let i = all.indexOf(mapFocus); if (i < 0) i = all.length - 1; i = (i + dir + all.length) % all.length; mapFocus = all[i]; sfx('menuMove'); void dest;
+}
 
 const cv = document.getElementById('game') as HTMLCanvasElement; const c = cv.getContext('2d')!;
 skinButtons(); initTouch(document.getElementById('touch')!);
@@ -46,7 +54,7 @@ const ok = () => pad.attackP || pad.jumpP || pad.startP;
 
 function newGame(skipIntro: boolean) {
   setHero(S.hero); applyHeroMoves(S.hero);
-  game = new Game(); applyGod(game); game.load(S.hero === 'kyoko' ? KYO_START : 0); setIntro(S.hero);
+  game = new Game(); applyGod(game); game.load(S.hero === 'kyoko' ? KYO_START : 0); setIntro(S.hero); for (const k in RES) delete RES[k];
   if (CO.on && CO.p2) { CO.ids = [S.hero, S.hero === 'kyoko' ? 'ren' : 'kyoko']; CO.done = new Set(); game.enableCoop(CO.ids); game.load(game.ri); }
   if (skipIntro) { scene = 'into'; st = 0; } else { scene = 'intro'; introT = 0; music('ova'); sfx('engine'); }
 }
@@ -456,6 +464,7 @@ function frame(now: number) {
   // v53 (Philip 6 Dec, black screen starting stage 2 on his browser): a frame that throws no longer blanks the game for good.
   // The canvas state is reset every frame, and any error is shown in a red line at the bottom so it can be reported.
   try { while (acc >= 1 / 60) { acc -= 1 / 60; step(1 / 60); } } catch (err) { acc = 0; noteErr('update', err); }
+  try { mapAmb(scene === 'map'); } catch { /* */ }
   try { c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.shadowBlur = 0; if ('filter' in c) c.filter = 'none'; render(); } catch (err) { noteErr('draw', err); try { c.restore(); } catch { /* */ } }
   if (errMsg && performance.now() - errAt < 15000) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.fillStyle = 'rgba(80,0,0,0.85)'; c.fillRect(0, H - 22, W, 22); c.fillStyle = '#fff'; c.font = '12px monospace'; c.textAlign = 'left'; c.fillText(errMsg.slice(0, 140), 6, H - 7); }
 }
@@ -493,9 +502,12 @@ function step(dt: number) {
     case 'moves': if (st > 0.2 && (ok() || pad.specialP || pausePick >= 0)) { pausePick = -1; scene = 'pause'; sfx('menuMove'); } break;
     case 'over': if (st > 1.5 && ok()) { // continue from this room
       const ri = game.ri, sc = game.score, wasCo = game.coop; game = new Game(); applyGod(game); if (wasCo) game.enableCoop(CO.ids); game.load(ri); game.score = sc; scene = 'play'; music('fight'); } break;
-    case 'map': { if (mapChoice) { if (pad.leftP || pad.rightP || pad.upP || pad.downP) { mapSel = (mapSel + 1) % mapChoice.length; sfx('menuMove'); } if (st > 0.6 && ok()) coopGo(mapChoice[mapSel]); break; }
-      const was = mapT; mapT += dt; if (was < MAP_TRAVEL[0] && mapT >= MAP_TRAVEL[0]) sfx('engine'); if (was < MAP_TRAVEL[1] && mapT >= MAP_TRAVEL[1]) sfx('menuOk'); if (was < 0.45 && mapT >= 0.45) sfx('boom');
-      if (mapT > 5.0 || (mapT > 0.8 && ok())) toStage(); break; }
+    case 'map': { const mdone = game.coop ? CO.done : mapDone();
+      if (mapChoice) { if (pad.leftP || pad.rightP) { mapSel = (mapSel + 1) % mapChoice.length; mapFocus = ''; sfx('menuMove'); } if (pad.upP || pad.downP) mapBrowse(pad.upP ? -1 : 1, mdone, mapChoice[mapSel]); if (st > 0.6 && ok()) coopGo(mapChoice[mapSel]); break; }
+      const was = mapT; mapT += dt; if (was < MAP_TRAVEL[0] && mapT >= MAP_TRAVEL[0]) sfx('engine'); if (was < MAP_TRAVEL[1] && mapT >= MAP_TRAVEL[1]) sfx('menuOk'); if (was < 0.45 && mapT >= 0.45) sfx('stamp'); if (was < 0.8 && mapT >= 0.8) sfx('pen');
+      if (mapT > MAP_TRAVEL[0] && mapT < MAP_TRAVEL[1] && Math.floor(mapT * 12) !== Math.floor(was * 12)) sfx('pen');   // the pen nib inking the route
+      if (mapT > MAP_TRAVEL[1] && (pad.leftP || pad.rightP || pad.upP || pad.downP)) mapBrowse(pad.leftP || pad.upP ? -1 : 1, mdone, mapTo);
+      if ((mapT > MAP_AUTO && !mapFocus) || (mapT > 0.8 && ok())) { mapFocus = ''; toStage(); } break; }
     case 'clear': if (st > 3.4 && ok()) { if (!nextStage()) { const k = 'end_' + heroOf(game.room); if ((game.room.act || 1) === 6 && STAGE_CS[k] && STAGE_CS[k].every((s) => !s.img || IMG[s.img])) { preloadVids(k); csKey = k; introT = 0; scene = 'cs'; st = 0; music('ova'); } else { scene = 'title'; menuI = 0; } } } break;
     case 'card': { if ((st > 3.4 || (st > 0.8 && ok())) && (roomLoaded() || st > 7)) {   // v53: never wait on a slow picture for more than a few seconds
       scene = cardNext; st = 0; if (cardNext === 'play') { game.started = true; music('fight'); } } break; }
@@ -590,9 +602,10 @@ function render() {
     case 'intro': drawIntro(c, introT); break;
     case 'cs': drawStageCs(c, csKey, introT); break;
     case 'card': drawCard(st); break;
-    case 'map': { const h = mapTo.slice(0, 3) as 'ren' | 'kyo', act = +mapTo.slice(3), done = new Set<string>(); for (let a = 1; a < act; a++) done.add(h + a);
-      if (game.coop) { const dest = mapChoice ? mapChoice[mapSel] : mapTo; drawStoryMap(c, { t: mapChoice ? st + 0.5 : mapT, heroes: ['ren', 'kyo'], cleared: CO.done, from: mapFrom, to: mapChoice ? undefined : mapTo, faces: CO.ids.map((i) => i === 'kyoko' ? 'ui_kyo_face' : 'ui_ren_face'), sub: STAGE_SUB[dest], choice: mapChoice || undefined, sel: mapSel, prompt: mapChoice ? (mapChoice.length > 1 ? 'CHOOSE WHOSE PATH TO TAKE:  ◀ ▶   THEN HIT' : 'HIT TO GO') : mapT > 0.8 ? 'PRESS HIT TO SKIP' : undefined }); break; }
-      drawStoryMap(c, { t: mapT, heroes: [h], cleared: done, from: mapFrom, to: mapTo, faces: [HERO.face], sub: STAGE_SUB[mapTo], prompt: mapT > 0.8 ? 'PRESS HIT TO SKIP' : undefined }); break; }
+    case 'map': {
+      if (game.coop) { const dest = mapChoice ? mapChoice[mapSel] : mapTo; drawStoryMap(c, { t: mapChoice ? st + 0.5 : mapT, heroes: ['ren', 'kyo'], cleared: CO.done, from: mapFrom, to: mapChoice ? undefined : mapTo, faces: CO.ids.map((i) => i === 'kyoko' ? 'ui_kyo_face' : 'ui_ren_face'), sub: STAGE_SUB[dest], choice: mapChoice || undefined, sel: mapSel, res: RES, lore: STAGE_SUB, focus: mapFocus || undefined, prompt: mapChoice ? (mapChoice.length > 1 ? '◀ ▶ CHOOSE WHOSE PATH   ▲ ▼ CASE FILES   HIT TO GO' : '▲ ▼ CASE FILES   HIT TO GO') : mapT > 0.8 ? 'HIT TO SKIP' : undefined }); break; }
+      const h = mapTo.slice(0, 3) as 'ren' | 'kyo';
+      drawStoryMap(c, { t: mapT, heroes: [h], cleared: mapDone(), from: mapFrom, to: mapTo, faces: [HERO.face], sub: STAGE_SUB[mapTo], res: RES, lore: STAGE_SUB, focus: mapFocus || undefined, prompt: mapFocus ? '◀ ▶ CASE FILES   HIT TO GO' : mapT > MAP_TRAVEL[1] ? '◀ ▶ CASE FILES   HIT TO GO' : mapT > 0.8 ? 'HIT TO SKIP' : undefined }); break; }
     case 'into': drawInto(st); break;
     case 'play': case 'pause': case 'over': case 'clear': case 'moves': {
       game.draw(c); if (!game.introMusic()) hud(game);
@@ -608,28 +621,30 @@ function render() {
 // v50 co-op: after each stage the two players pick whose path to take next: the next stage on Ren's route or on Kyoko's.
 // A route with five stages done offers the shared finale instead.
 function coopNext(): boolean {
-  const r = game.room, k = heroOf(r) + (r.act || 1); CO.done.add(k); if ((r.act || 1) >= 6) return false;
+  const r = game.room, k = heroOf(r) + (r.act || 1); CO.done.add(k); noteRes(); if ((r.act || 1) >= 6) return false;
   const nx = (h: 'ren' | 'kyo') => { let a = 1; while (a < 6 && CO.done.has(h + a)) a++; const ri = stageStart(h, a); return ri >= 0 && IMG[ROOMS[ri].bg[0]] ? h + a : ''; };
   let opts = [nx('ren'), nx('kyo')].filter(Boolean);
   if (opts.length === 2 && opts.every((o) => o.endsWith('6'))) opts = [CO.ids[0] === 'kyoko' ? 'kyo6' : 'ren6'];
   if (!opts.length) return false;
-  mapFrom = k; mapChoice = opts; mapSel = 0; mapTo = ''; mapT = 0.5; scene = 'map'; st = 0; music('menu'); return true;
+  mapFrom = k; mapChoice = opts; mapSel = 0; mapTo = ''; mapT = 0.5; mapFocus = ''; scene = 'map'; st = 0; music('menu'); return true;
 }
 function coopGo(k: string) {
   const h = k.slice(0, 3) as 'ren' | 'kyo', ri = stageStart(h, +k.slice(3)); const o = game;
   game = new Game(); applyGod(game); game.enableCoop(CO.ids); game.load(ri); game.score = o.score;
   game.heroes.forEach((q, i) => { const p = o.heroes[i]; if (!p) return; q.lives = p.st === 'dead' ? 2 : p.lives; q.spirit = p.spirit; });
-  mapTo = k; mapChoice = null; mapT = MAP_TRAVEL[0] - 0.3; sfx('menuOk');
+  mapTo = k; mapChoice = null; mapFocus = ''; mapT = MAP_TRAVEL[0]; sfx('menuOk');
 }
 // after a stage clear: on to the fighter's next stage, keeping score, lives and spirit
 function nextStage(): boolean {
   if (game.coop) return coopNext();
+  noteRes();
   const r = game.room, act = (r.act || 1) + 1, ri = stageStart(heroOf(r), act); if (ri < 0) return false;
   // a stage whose painted plates aren't in yet stays locked (the clear screen goes back to the title)
   if (!IMG[ROOMS[ri].bg[0]]) return false;
   const o = game; game = new Game(); applyGod(game); game.load(ri); game.score = o.score; game.hero.lives = o.hero.lives; game.hero.spirit = o.hero.spirit;
-  mapFrom = heroOf(r) + (r.act || 1); mapTo = heroOf(r) + act; mapT = 0; scene = 'map'; st = 0; music('menu'); return true;
+  mapFrom = heroOf(r) + (r.act || 1); mapTo = heroOf(r) + act; mapT = 0; mapFocus = ''; scene = 'map'; st = 0; music('menu'); return true;
 }
+function mapDone() { const h = mapTo.slice(0, 3), act = +mapTo.slice(3), d = new Set<string>(); for (let a = 1; a < act; a++) d.add(h + a); return d; }
 const stageTag = () => { const r = game.room, k = heroOf(r) + (r.act || 1); return `STAGE ${r.act || 1}: ${STAGE_NAME[k] || ''}`; };
 const STAGE_SUB: Record<string, string> = {
   ren1: 'Kurozaki Line. The last train never reached the depot.', ren2: 'The shotengai burns. The Baron is collecting souls.', ren3: 'The sky has split open. Mio is on the other side.', ren4: 'The dancers took Mio. The Row never sleeps.', ren5: 'Every screen in the city is showing her face.',
@@ -689,6 +704,6 @@ function drawClear() {
 }
 
 // test hooks (Playwright)
-(window as any).__nw = { get game() { return game; }, CO, coopStart: (room: number, ids: ['ren' | 'kyoko', 'ren' | 'kyoko']) => { CO.on = true; CO.p2 = 'test'; CO.ids = ids; CO.done = new Set(); S.hero = ids[0]; setHero(ids[0]); applyHeroMoves(ids[0]); game = new Game(); game.enableCoop(ids); game.load(room); scene = 'play'; game.started = true; }, get mapChoice() { return mapChoice; }, render: () => render(), mus: () => musState(), get S() { return S; }, get selI() { return selI; }, get scene() { return scene; }, next: () => nextStage(), recs: () => recCount(), god: () => G, ult: (h: 'ren' | 'kyoko', k: number) => { S.ult[h] = k; }, godGo: () => godGo(), setScene2: (s: Scene) => { scene = s; }, start: (room = 0, hero?: 'ren' | 'kyoko') => { G.inv = false; if (hero) { S.hero = hero; } setHero(S.hero); applyHeroMoves(S.hero); game = new Game(); game.load(room); scene = 'play'; game.started = true; }, setScene: (s: Scene) => { scene = s; st = 0; }, ROOMS, intro: (hero?: 'ren' | 'kyoko') => { if (hero) S.hero = hero; newGame(false); }, KYO_START, music: (s: string) => music(s), introAt: (t: number) => { introT = t; }, cs: (k: string) => { csKey = k; introT = 0; scene = 'cs'; st = 0; }, map: (from: string, to: string, t = 0) => { mapFrom = from; mapTo = to; mapT = t; scene = 'map'; st = 0; } };
+(window as any).__nw = { get game() { return game; }, CO, coopStart: (room: number, ids: ['ren' | 'kyoko', 'ren' | 'kyoko']) => { CO.on = true; CO.p2 = 'test'; CO.ids = ids; CO.done = new Set(); S.hero = ids[0]; setHero(ids[0]); applyHeroMoves(ids[0]); game = new Game(); game.enableCoop(ids); game.load(room); scene = 'play'; game.started = true; }, get mapChoice() { return mapChoice; }, render: () => render(), mus: () => musState(), get S() { return S; }, get selI() { return selI; }, get scene() { return scene; }, next: () => nextStage(), recs: () => recCount(), god: () => G, ult: (h: 'ren' | 'kyoko', k: number) => { S.ult[h] = k; }, godGo: () => godGo(), setScene2: (s: Scene) => { scene = s; }, start: (room = 0, hero?: 'ren' | 'kyoko') => { G.inv = false; if (hero) { S.hero = hero; } setHero(S.hero); applyHeroMoves(S.hero); game = new Game(); game.load(room); scene = 'play'; game.started = true; }, setScene: (s: Scene) => { scene = s; st = 0; }, ROOMS, intro: (hero?: 'ren' | 'kyoko') => { if (hero) S.hero = hero; newGame(false); }, KYO_START, music: (s: string) => music(s), introAt: (t: number) => { introT = t; }, cs: (k: string) => { csKey = k; introT = 0; scene = 'cs'; st = 0; }, map: (from: string, to: string, t = 0, focus = '') => { mapFrom = from; mapTo = to; mapT = t; mapFocus = focus; mapChoice = null; scene = 'map'; st = 0; }, RES };
 applyVol();
 ready().then(() => { document.fonts?.ready.then(() => 0); requestAnimationFrame(frame); });
