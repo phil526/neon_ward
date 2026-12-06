@@ -1,6 +1,11 @@
 // The moving train: see-through windows onto a rushing tunnel, bursting out into the burning ward,
 // a train thundering past the other way, the carriage swaying, straps swinging and cans rolling about.
 import { S } from './settings';
+import { IMG } from './assets';
+// v51: painted strips (ChatGPT) replace the code-drawn views where they have loaded
+// tr_props.png boxes: two straps, a red can, a silver can
+const PROP: [number, number, number, number][] = [[0, 0, 75, 180], [79, 0, 75, 180], [158, 0, 56, 32], [218, 0, 56, 31]];
+const pic = (k: string) => { const im = IMG[k]; return im?.naturalWidth ? im : null; };
 
 const W = 960, H = 540;
 // glass in the 1083 px carriage plate (same layout in every carriage picture)
@@ -40,6 +45,12 @@ export function clipWindows(c: CanvasRenderingContext2D, cam: number, width: num
 // what's beyond the glass, drawn across the whole window band
 function drawTunnel(c: CanvasRenderingContext2D, t: number, cam: number, sweepEvery: number, col: [number, number, number], dim: number) {
   const y0 = 160, y1 = 278;
+  const T = pic('tr_tunnel');
+  if (T) { // the painted tunnel wall streaming past, smeared by the speed (dimmed: the carriage light is brighter than out there)
+    const tw = T.naturalWidth, th = T.naturalHeight, off = (t * 1500 + cam * 0.9) % tw; c.fillStyle = '#050406'; c.fillRect(0, y0, W, y1 - y0);
+    const ba = c.globalAlpha; for (let q = 0; q < 5; q++) { c.globalAlpha = ba * (q === 0 ? 0.55 : 0.16); for (let x = -off - q * 22; x < W + 30; x += tw) c.drawImage(T, x, y0 - 10, tw, th); }
+    c.globalAlpha = ba;
+  } else {
   const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#07060a'); g.addColorStop(0.5, '#140e0c'); g.addColorStop(1, '#050406');
   c.fillStyle = g; c.fillRect(0, y0, W, y1 - y0);
   // cables along the wall (parallel to travel, so they hold still and only shimmer)
@@ -49,6 +60,7 @@ function drawTunnel(c: CanvasRenderingContext2D, t: number, cam: number, sweepEv
   for (let x = -off - 40; x < W + 40; x += gap) {
     const gg = c.createLinearGradient(x - 30, 0, x + 30, 0); gg.addColorStop(0, 'rgba(0,0,0,0)'); gg.addColorStop(0.5, 'rgba(0,0,0,0.75)'); gg.addColorStop(1, 'rgba(0,0,0,0)');
     c.fillStyle = gg; c.fillRect(x - 30, y0, 60, y1 - y0);
+  }
   }
   // speed streaks
   c.save(); c.globalCompositeOperation = 'lighter';
@@ -65,6 +77,11 @@ function drawTunnel(c: CanvasRenderingContext2D, t: number, cam: number, sweepEv
 
 function drawWard(c: CanvasRenderingContext2D, t: number, cam: number) {
   const y0 = 160, y1 = 278, hz = 262;
+  const P = pic('tr_ward');
+  if (P) { // the painted ward, sliding by slowly (it is far away), then the near rooftops a little faster
+    const tw = P.naturalWidth, th = P.naturalHeight, off = (t * 70 + cam * 0.2) % tw;
+    for (let x = -off; x < W; x += tw) c.drawImage(P, x, y0 - 40, tw, th);
+  } else {
   const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#12040e'); g.addColorStop(0.55, '#4a0a1c'); g.addColorStop(0.8, '#a01a20'); g.addColorStop(1, '#2a0608');
   c.fillStyle = g; c.fillRect(0, y0, W, y1 - y0);
   // the gate: a slow red pulse low on the horizon, drifting by
@@ -85,6 +102,7 @@ function drawWard(c: CanvasRenderingContext2D, t: number, cam: number) {
   };
   layer(90, hz, 16, 60, '#1c0612', 0.06, 11, false);
   layer(420, hz + 8, 20, 80, '#0e0308', 0.12, 31, true);
+  }
   // fire glow at the street, under everything
   c.fillStyle = `rgba(255,90,30,${0.25 + 0.1 * Math.sin(t * 9)})`; c.fillRect(0, y1 - 10, W, 10);
   // elevated-track posts whipping by right at the glass
@@ -99,6 +117,12 @@ function drawPassing(c: CanvasRenderingContext2D, k: number, dir: number) {
   const head = dir > 0 ? k * (W + len) : W - k * (W + len);
   const x0 = dir > 0 ? head - len : head, x1 = dir > 0 ? head : head + len;
   const a = Math.max(0, x0), b = Math.min(W, x1); if (b <= a) return;
+  const P = pic('tr_pass');
+  if (P) { // the painted carriage side, repeated along the train and smeared by the speed
+    const tw = P.naturalWidth, th = P.naturalHeight; c.save(); c.beginPath(); c.rect(a, y0, b - a, y1 - y0); c.clip();
+    for (const [dx, al] of [[0, 1], [-26 * dir, 0.35], [-52 * dir, 0.18]] as [number, number][]) { c.globalAlpha = al; for (let x = x0 + dx; x < x1 + dx; x += tw) { if (x > W || x + tw < 0) continue; c.drawImage(P, x, y0 - 14, tw, th); } }
+    c.restore(); return;
+  }
   c.fillStyle = '#1a1c22'; c.fillRect(a, y0, b - a, y1 - y0);
   c.fillStyle = '#2c303a'; c.fillRect(a, y0 + 10, b - a, 3); c.fillRect(a, y1 - 22, b - a, 3);
   for (let x = x0 + 30; x < x1 - 60; x += 120) {
@@ -167,6 +191,8 @@ export function drawCans(c: CanvasRenderingContext2D, fx: TrainFx, fy: (z: numbe
     const x = cn.x - fx.cam, y = fy(cn.z) - 5; if (x < -20 || x > W + 20) continue;
     c.save(); c.translate(x, y);
     c.fillStyle = 'rgba(0,0,0,0.4)'; c.beginPath(); c.ellipse(0, 5, 10, 2.5, 0, 0, 7); c.fill();
+    const Pp = pic('tr_props');
+    if (Pp) { const [sx, sy, sw, sh] = PROP[2 + (fx.cans.indexOf(cn) % 2)], w = 24, h = w * sh / sw, wob = Math.sin(cn.r * 6.28) * 0.6; if (cn.vx < 0) c.scale(-1, 1); c.drawImage(Pp, sx, sy, sw, sh, -w / 2, 5 - h + wob, w, h); c.restore(); continue; }
     c.fillStyle = '#b01a22'; c.fillRect(-8, -5, 16, 10);
     const s = ((cn.r % 1) + 1) % 1; c.fillStyle = '#f0e0d0'; c.fillRect(-8, -5 + s * 8, 16, 2);
     c.fillStyle = '#c8c8d0'; c.beginPath(); c.ellipse(-8, 0, 2.2, 5, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(8, 0, 2.2, 5, 0, 0, 7); c.fill();
@@ -184,6 +210,7 @@ export function drawStraps(c: CanvasRenderingContext2D, fx: TrainFx, room: any) 
   for (let x = -off; x < W + gap; x += gap) {
     const i = Math.round((x + cam * 1.25) / gap), a = -sw * 0.28 + Math.sin(fx.time * 3 + i) * 0.03;
     c.save(); c.translate(x, 8); c.rotate(a);
+    const Pp = pic('tr_props'); if (Pp) { const [sx, sy, sw, sh] = PROP[((i % 2) + 2) % 2], h = 94, w = h * sw / sh; c.drawImage(Pp, sx, sy, sw, sh, -w / 2, -6, w, h); c.restore(); continue; }
     c.fillStyle = '#121418'; c.fillRect(-4, 0, 8, 58);
     c.strokeStyle = '#1a1d22'; c.lineWidth = 6; c.beginPath(); c.moveTo(0, 58); c.lineTo(-17, 88); c.lineTo(17, 88); c.closePath(); c.stroke();
     c.strokeStyle = 'rgba(160,180,190,0.35)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(-15, 86); c.lineTo(15, 86); c.stroke();
