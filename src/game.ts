@@ -26,6 +26,10 @@ const REN_FIRE: [Rgb, Rgb, Rgb] = [[255, 225, 255], [190, 70, 255], [90, 0, 170]
 const SUPFX = 0.9, POSE_LEN = 1.3;
 // where each painted cut-in's eyes/action sit (fraction of the height), so the band crop frames them
 const CUT_FY: Record<string, number> = { ult_r0: 0.45, ult_r1: 0.42, ult_r2: 0.49, ult_k0: 0.47, ult_k1: 0.45, ult_k2: 0.56 };
+const SCRATCH: { lc: HTMLCanvasElement; lx: CanvasRenderingContext2D; tc: HTMLCanvasElement; tx: CanvasRenderingContext2D; split: HTMLCanvasElement | null } = (() => {
+  const lc = document.createElement('canvas'); lc.width = 960; lc.height = 540; const tc = document.createElement('canvas'); tc.width = 512; tc.height = 512;
+  return { lc, lx: lc.getContext('2d')!, tc, tx: tc.getContext('2d')!, split: null };
+})();
 function fxSheet(name: string, pal?: [Rgb, Rgb, Rgb]): CanvasImageSource | null {
   const im = IMG[name]; if (!im || !im.naturalWidth) return null; if (!pal || pal === HELL) return im;
   const key = name + ':' + pal.join('|'); const got = fxCache.get(key); if (got) return got;
@@ -404,10 +408,10 @@ export class Game {
   }
   booms: { x: number; y: number; t: number; s: number }[] = [];
   style = 0; styleRank = 0; styleRecent: string[] = [];
-  lc = document.createElement('canvas'); lx: CanvasRenderingContext2D; tc = document.createElement('canvas'); tx: CanvasRenderingContext2D;
+  // v55: one set of scratch canvases shared by every Game (a new Game per stage used to allocate fresh ones; iPad Safari is slow to free canvas memory)
+  lc = SCRATCH.lc; lx: CanvasRenderingContext2D; tc = SCRATCH.tc; tx: CanvasRenderingContext2D;
   constructor() {
-    this.lc.width = W; this.lc.height = H; this.lx = this.lc.getContext('2d')!;
-    this.tc.width = 512; this.tc.height = 512; this.tx = this.tc.getContext('2d')!;
+    this.lx = SCRATCH.lx; this.tx = SCRATCH.tx;
   }
 
   // ---------- rooms ----------
@@ -1340,10 +1344,10 @@ export class Game {
     c.restore();
   }
   // MOONLIGHT IAIDO's cut: the whole picture slides apart along one huge diagonal for a beat, then rejoins
-  splitC: HTMLCanvasElement | null = null;
+  splitC: HTMLCanvasElement | null = SCRATCH.split;
   drawSplit(c: CanvasRenderingContext2D, k: number) {
     if (k <= 0) return;
-    if (!this.splitC) { this.splitC = document.createElement('canvas'); this.splitC.width = W; this.splitC.height = H; }
+    if (!this.splitC) { this.splitC = SCRATCH.split = document.createElement('canvas'); this.splitC.width = W; this.splitC.height = H; }
     const sx = this.splitC.getContext('2d')!; sx.clearRect(0, 0, W, H); sx.drawImage(c.canvas, 0, 0);
     const ax = -60, ay = H * 0.82, bx = W + 60, by = H * 0.14, L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L, nx = -uy, ny = ux, d = 48 * k;
     c.save(); c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
