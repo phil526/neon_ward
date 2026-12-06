@@ -157,7 +157,7 @@ const vLast: Record<string, number> = {}; let anyV = 0; const vPrev: Record<stri
 // who: 'ren' | 'kyo' | 'th' (thugs; pitched down for the possessed) | boss key. kind picks the line set.
 const VOX: Record<string, Record<string, string[]>> = {
   ren: { atk: ['ren_a1', 'ren_a2', 'ren_a3'], big: ['ren_a4', 'ren_take', 'ren_kiai'], rise: ['ren_rise'], sup: ['ren_end', 'ren_hell'], hurt: ['ren_h1', 'ren_h2', 'ren_h3'], die: ['ren_die'] },
-  kyo: { atk: ['kyo_a1', 'kyo_a2', 'kyo_a3'], big: ['kyo_slow', 'kyo_take', 'kyo_kiai'], rise: ['kyo_rise'], sup: ['kyo_exo', 'kyo_gone'], hurt: ['kyo_h1', 'kyo_h2', 'kyo_h3'], die: ['kyo_die'] },
+  kyo: { atk: ['kyo_a1', 'kyo_a2', 'kyo_a3', 'kyo_a4'], big: ['kyo_osoi', 'kyo_slow', 'kyo_ikuzo', 'kyo_take', 'kyo_kiai'], rise: ['kyo_rise', 'kyo_rise2'], sup: ['kyo_exo', 'kyo_gone'], hurt: ['kyo_h1', 'kyo_h2', 'kyo_h3'], die: ['kyo_die'] },
   // the possessed (v26, Philip 5 Dec: no words, just monstrous grunts, snarls, shrieks and death rattles)
   th: { hurt: ['z_hurt1', 'z_hurt2', 'z_hurt3', 'z_hurt4', 'z_hurt5', 'z_hurt6'], die: ['z_die1', 'z_die2'], call: ['z_call', 'z_call2'] },
 };
