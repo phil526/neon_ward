@@ -44,6 +44,25 @@ export function blitReflections(c: CanvasRenderingContext2D, top: number, alpha:
   c.restore();
 }
 
+// ---------- v38 cast shadows (Philip 6 Dec: "characters in this game have shadows") ----------
+// every body is drawn again, half size, flattened onto the floor and leaned back, then filled black and laid over the floor softly
+let sc2: HTMLCanvasElement | null = null, sx: CanvasRenderingContext2D | null = null;
+export function shadowCanvas(): CanvasRenderingContext2D | null {
+  if (!sc2) { sc2 = document.createElement('canvas'); sc2.width = W / 2; sc2.height = H / 2; sx = sc2.getContext('2d'); }
+  if (!sx) return null;
+  sx.setTransform(1, 0, 0, 1, 0, 0); sx.globalAlpha = 1; sx.globalCompositeOperation = 'source-over'; sx.clearRect(0, 0, W / 2, H / 2);
+  sx.setTransform(0.5, 0, 0, 0.5, 0, 0);
+  return sx;
+}
+// lay one body down on its own floor line: squashed to a third of its height and leaned back to the right, as if lit from the front left
+export function castAbout(x: CanvasRenderingContext2D, footX: number, floorY: number, lean = -0.62, squash = 0.3) { x.translate(footX, floorY); x.transform(1, 0, lean, squash, 0, 0); x.translate(-footX, -floorY); }
+export function blitShadows(c: CanvasRenderingContext2D, top: number, alpha: number) {
+  if (!sc2 || !sx) return;
+  sx.setTransform(1, 0, 0, 1, 0, 0); sx.globalAlpha = 1; sx.globalCompositeOperation = 'source-in'; sx.fillStyle = '#05040a'; sx.fillRect(0, 0, W / 2, H / 2); sx.globalCompositeOperation = 'source-over';
+  c.save(); c.beginPath(); c.rect(0, top - 6, W, H - top + 6); c.clip(); c.globalAlpha = alpha; c.imageSmoothingEnabled = true;
+  c.drawImage(sc2, 0, 0, W / 2, H / 2, 0, 0, W, H); c.restore();
+}
+
 // ---------- 10: old OVA tape look ----------
 let grain: HTMLCanvasElement | null = null, gc: HTMLCanvasElement | null = null, gx: CanvasRenderingContext2D | null = null;
 function grainTile() {
