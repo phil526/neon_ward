@@ -121,6 +121,7 @@ export function sfx(name: string) {
     case 'warn': for (let i = 0; i < 3; i++) tone(t + i * 0.16, 0.1, 1200, 1200, 0.25, 'square'); break;
     case 'bell': tone(t, 0.22, 880, 880, 0.22, 'square'); tone(t, 0.22, 1320, 1320, 0.1, 'square'); tone(t + 0.25, 0.22, 784, 784, 0.2, 'square'); break;
     case 'horn': tone(t, 1.0, 220, 205, 0.4, 'sawtooth'); tone(t, 1.0, 277, 262, 0.3, 'sawtooth'); tone(t, 1.0, 330, 315, 0.22, 'square'); break;
+    case 'ding': tone(t, 0.7, 1318, 1318, 0.2, 'sine'); tone(t + 0.32, 1.0, 1046, 1046, 0.2, 'sine'); break;
     case 'glint': tone(t, 0.12, 2400, 3600, 0.18, 'square'); tone(t + 0.05, 0.2, 3600, 3000, 0.1, 'triangle'); break;
     case 'chime': tone(t, 0.3, 988, 988, 0.22, 'triangle'); tone(t + 0.3, 0.45, 784, 784, 0.22, 'triangle'); break;
     case 'summon': tone(t, 0.8, 50, 200, 0.5, 'sawtooth'); noise(t, 0.8, 300, 2, 0.4, 'bandpass', 3000); break;

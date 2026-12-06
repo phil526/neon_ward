@@ -97,6 +97,8 @@ import { HERO } from './hero';
 import { impactFrame, reflectCanvas, mirrorAbout, blitReflections, filmLook, shadowCanvas, castAbout, blitShadows } from './vfx';
 const KO_LEN = 0.9, GHOST_LIFE = 0.26, GHOST_MOVES = new Set(['hv3', 'hv4', 'dragon', 'upper', 'scoop', 'hspin', 'whirl', 'round', 'fknee', 'shoulder', 'slide', 'fly']);
 import { MIDS, manGun, quake } from './sets2';
+import { updateLift, drawLiftBg } from './lift';
+import { drawTvs } from './tvs';
 import { SetState, newSets, updateSets, edgeAir, doorSpawn, drawSetsBack, drawSetsFront, drawBeamWarning } from './sets';
 import { TrainFx, drawWindows, windowLight, updateTrain, newCans, drawCans, drawStraps, sway } from './train';
 
@@ -446,7 +448,7 @@ export class Game {
     if (this.fin) { this.updateFinisher(dt, pad); this.updateParts(dt); for (const l of this.lights) l.t += dt; this.lights = this.lights.filter((l) => l.t < l.life); for (const t of this.tags) t.t -= dt; this.tags = this.tags.filter((t) => t.t > 0); return; }
     { const pp: Pad = { ...blankPad(), ...pad }; for (const k of EDGE_KEYS) if (this.pe[k]) pp[k] = true; this.pe = {}; this.updateHero(dt, pp); }
     this.edgeCheck(dt);
-    this.updateWaves(dt);
+    if (this.room.lift) updateLift(this, dt); else this.updateWaves(dt);
     updateSets(this, dt);
     for (const e of this.enemies) this.updateEnemy(e, dt);
     this.enemies = this.enemies.filter((e) => !e.gone);
@@ -2675,6 +2677,7 @@ export class Game {
   }
   drawBg(c: CanvasRenderingContext2D, cam: number) {
     const r = this.room;
+    if (r.lift && !IMG[r.bg[0]]?.naturalWidth) { drawLiftBg(this, c, cam); return; }
     const imgs = r.bg.map((k) => IMG[k]).filter((i) => i && i.naturalWidth);
     if (imgs.length && r.roof) {
       // the picture's top (tunnel wall) streams past; the bottom (the train roof) moves with the camera
@@ -2693,6 +2696,7 @@ export class Game {
         if (r.roof) break;
       }
       if (r.roof) this.drawTunnel(c, cam);
+      if (r.id === 'r5_lobby') drawTvs(c, this.time, cam, r.width, r.mirror === 'odd');
       this.tfx.time = this.time; this.tfx.cam = cam; drawWindows(c, this.tfx, r);
     } else {
       const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, r.bgFallback[0]); g.addColorStop(1, r.bgFallback[1]); c.fillStyle = g; c.fillRect(0, 0, W, H);
