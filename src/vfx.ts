@@ -6,7 +6,7 @@ const W = 960, H = 540;
 
 // ---------- 1: impact frame ----------
 // the picture so far is cut to two tones: bright shapes go crimson on black, then (second half) black on crimson
-export function impactFrame(c: CanvasRenderingContext2D, k: number, phase: number) {
+export function impactFrame(c: CanvasRenderingContext2D, k: number, phase: number, bw = false) {
   let img: ImageData;
   try { img = c.getImageData(0, 0, c.canvas.width, c.canvas.height); } catch { return; }
   const d = img.data, n = d.length;
@@ -14,7 +14,8 @@ export function impactFrame(c: CanvasRenderingContext2D, k: number, phase: numbe
   let sum = 0, cnt = 0; for (let i = 0; i < n; i += 4 * 97) { sum += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; cnt++; }
   const thr = Math.max(34, Math.min(170, (sum / Math.max(1, cnt)) * 1.6));
   const inv = phase % 2 === 1;
-  const hiR = inv ? 10 : 236, hiG = inv ? 0 : 26, hiB = inv ? 6 : 44, loR = inv ? 196 : 10, loG = inv ? 14 : 0, loB = inv ? 30 : 6;
+  // v63: the Ultimate's impact frames are stark black and white (a negative on the second frame)
+  const hiR = bw ? (inv ? 0 : 255) : inv ? 10 : 236, hiG = bw ? hiR : inv ? 0 : 26, hiB = bw ? hiR : inv ? 6 : 44, loR = bw ? 255 - hiR : inv ? 196 : 10, loG = bw ? loR : inv ? 14 : 0, loB = bw ? loR : inv ? 30 : 6;
   for (let i = 0; i < n; i += 4) {
     const l = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
     if (l > thr) { d[i] = hiR; d[i + 1] = hiG; d[i + 2] = hiB; } else { d[i] = loR; d[i + 1] = loG; d[i + 2] = loB; }
@@ -99,4 +100,18 @@ export function filmLook(c: CanvasRenderingContext2D, k: number, t: number) {
   c.globalCompositeOperation = 'source-over'; c.globalAlpha = k;
   const g = c.createRadialGradient(cw / 2, ch / 2, ch * 0.3, cw / 2, ch / 2, cw * 0.6); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(10,0,4,0.55)'); c.fillStyle = g; c.fillRect(0, 0, cw, ch);
   c.restore();
+}
+
+// v63 ink-wash freeze: drains the colour from what is drawn so far (the stage) and darkens it a touch, like an ink painting
+export function inkWash(c: CanvasRenderingContext2D, k: number) {
+  if (k <= 0.01) return;
+  c.save(); c.globalCompositeOperation = 'saturation'; c.globalAlpha = Math.min(1, k); c.fillStyle = '#808080'; c.fillRect(-W, -H, W * 3, H * 3);
+  c.globalCompositeOperation = 'multiply'; c.globalAlpha = 0.45 * k; c.fillStyle = '#9890a0'; c.fillRect(-W, -H, W * 3, H * 3); c.restore();
+}
+// v63 the heavier OVA look while an Ultimate plays: tight scanlines tinted in the hero's colour and a faint picture weave
+export function ovaLines(c: CanvasRenderingContext2D, t: number, kyo: boolean, k: number) {
+  if (k <= 0.01) return;
+  c.save(); c.globalCompositeOperation = 'multiply'; c.globalAlpha = 0.16 * k; c.fillStyle = '#000'; for (let y = (Math.floor(t * 60) % 2); y < H; y += 2) c.fillRect(0, y, W, 1);
+  c.globalCompositeOperation = 'overlay'; c.globalAlpha = 0.18 * k; c.fillStyle = kyo ? '#ff2050' : '#a040ff'; c.fillRect(0, 0, W, H);
+  const wy = ((t * 140) % (H + 60)) - 30; c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.06 * k; c.fillStyle = '#fff'; c.fillRect(0, wy, W, 3); c.restore();
 }
