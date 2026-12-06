@@ -102,7 +102,6 @@ function drawFx(c: CanvasRenderingContext2D, name: string, f: number, x: number,
   c.save(); c.globalCompositeOperation = key ? 'source-over' : 'lighter'; c.globalAlpha = alpha; c.translate(x, y); if (flip) c.scale(-1, 1);
   c.drawImage(sh, (i % 4) * cw, Math.floor(i / 4) * ch, cw, ch, -w / 2, -h, w, h); c.restore(); return true;
 }
-const AURA_REN: [Rgb, Rgb, Rgb] = [[245, 225, 255], [176, 80, 255], [70, 10, 150]], AURA_KYO: [Rgb, Rgb, Rgb] = [[255, 228, 236], [255, 60, 110], [140, 0, 40]];
 const BOSS_INFO: Record<BossSkin, BossInfo> = {
   conductor: { name: 'THE CONDUCTOR', sub: 'MASTER OF THE LAST TRAIN', face: 'boss_face', down: 'CONDUCTOR DOWN', wave: [255, 60, 90], fire: HELL, minions: [['spitter', 'BLOATER'], ['brute', 'BODYGUARD'], ['punk', 'THRALL']], phase: ['PHASE 2: THE COAT SPLITS', 'PHASE 3: THE LAST STOP'] },
   matron: { name: 'THE MATRON', sub: 'HEAD NURSE OF SHINSEN GENERAL', face: 'matron_face', down: 'MATRON DOWN', wave: [255, 60, 90], fire: HELL, minions: [['nurse', 'NURSE'], ['brute', 'ORDERLY'], ['salary', 'PATIENT'], ['nurse', 'NURSE']], phase: ['PHASE 2: THE MASK SLIPS', 'PHASE 3: LIGHTS OUT IN THEATRE'] },
@@ -149,6 +148,7 @@ export const W = 960, H = 540;
 const RIVAL_Y = 197, RIVAL_H = 250;
 const hash = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 const GRAV = 1900;
+const GROUNDED = new Set(['idle', 'walk', 'run', 'skid', 'shoot', 'hurt', 'pick', 'duck', 'hold', 'grabbed', 'getup', 'down', 'dead']);
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 
@@ -813,6 +813,9 @@ export class Game {
     }
     // crates and drums are solid: Ren stops against them instead of walking through
     if (h.y < 40) for (const pr of this.props) if (!pr.gone && Math.abs(pr.z - h.z) < 14 && Math.abs(pr.x - h.x) < 38) h.x = pr.x + Math.sign(h.x - pr.x || -h.face) * 38;
+    // v66 never left hanging in the air: a light hit mid-jump puts Ren in 'hurt' with his height kept, and the grounded states that follow
+    // (idle, walk, the pistol walk...) never applied gravity, so he stood on nothing (Philip 6 Dec). Grounded states now drop to the floor.
+    if (h.y > 0 && GROUNDED.has(h.st)) { h.vy = Math.max(h.vy, 0) + GRAV * dt; h.y = Math.max(0, h.y - h.vy * dt); if (h.y === 0) h.vy = 0; }
     h.x = clamp(h.x, xmin, xmax); h.z = clamp(h.z, zmin, Math.min(zmax, this.zTop(h.x)));
   }
   // the next move of a combo route: the string of light/heavy presses so far picks it
@@ -3080,9 +3083,6 @@ export class Game {
     }
     let sc = 1;
     if (h.st === 'atk' && h.t < (h.move?.start || 0)) sc = 0.97;
-    // v65 painted spirit aura (fx_aura, greyscale 8-frame loop tinted per hero): full spirit, the Ultimate wind-up and the closing pose
-    { const full = h.spirit >= 100 && h.st !== 'dead' && h.st !== 'down', ult = !!this.sup || this.ultPose > 0, k = ult ? 1 : full ? 0.55 + 0.1 * Math.sin(this.time * 6) : 0;
-      if (k > 0 && IMG.fx_aura?.naturalWidth) drawFx(c, 'fx_aura', Math.floor(this.time * 14), x, y - bob + 10, ult ? 330 : 290, k, HERO.id === 'kyoko' ? AURA_KYO : AURA_REN, !f); }
     // afterimages: red ghosts left behind on the sprint, the air dash, the rising uppercut and the spin kicks
     { const mvn = h.move?.name ?? '', striking = (h.st === 'atk' || h.st === 'jump' && h.airAtk) && GHOST_MOVES.has(mvn) && h.t < (h.move?.start ?? 0) + (h.move?.act ?? 0) + 0.1;
       const on = h.st === 'run' || h.adT > 0 || h.dc > 0 || striking || !!this.sup?.go || this.ultPose > POSE_LEN - 0.3 || !!this.fin && h.st === 'cine' && Math.abs(h.x - (this.ghosts[this.ghosts.length - 1]?.x ?? -999)) > 4;
