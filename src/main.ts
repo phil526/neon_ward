@@ -6,7 +6,7 @@ import { ROOMS, KYO_START, heroOf, stageStart, STAGE_NAME } from './level';
 import { ready, IMG, A, drawFrame, imgsReady, PACK } from './assets';
 import { drawIntro, introLen, shotAt, setIntro, STAGE_CS, csLen, drawStageCs, preloadVids, stopVids } from './intro';
 import { setHero, HERO, idleOf, pickSheet } from './hero';
-import { sfx, music, stopMusic, unlock, recCount, musState } from './audio';
+import { sfx, music, stopMusic, unlock, recCount, musState, setVolumes, voice } from './audio';
 import { S, saveSettings, DIFFS } from './settings';
 
 const cv = document.getElementById('game') as HTMLCanvasElement; const c = cv.getContext('2d')!;
@@ -15,7 +15,7 @@ const touchEl = document.getElementById('touch')!;
 function fit() { const k = Math.min(innerWidth / W, innerHeight / H); cv.style.width = W * k + 'px'; cv.style.height = H * k + 'px'; }
 addEventListener('resize', fit); fit();
 
-type Scene = 'title' | 'select' | 'intro' | 'into' | 'play' | 'pause' | 'over' | 'clear' | 'card' | 'god' | 'moves' | 'cs';
+type Scene = 'title' | 'select' | 'intro' | 'into' | 'play' | 'pause' | 'over' | 'clear' | 'card' | 'god' | 'moves' | 'cs' | 'options';
 let csKey = '';
 // the story cutscene for the stage just loaded, then its title card
 // v37 (Philip 6 Dec: "slow the pace of the game down around 10%"): the fight runs at 90% speed (animations, movement, timers alike)
@@ -71,7 +71,7 @@ function godGo() {
 function godActivate(i: number) {
   if (i <= 5) { godChange(i, 1); return; }
   if (i === 6) { godGo(); return; }
-  sfx('menuOk'); if (godFrom === 'pause') { applyGod(game); scene = 'pause'; menuI = 2; } else { scene = 'title'; menuI = 2; } st = 0;
+  sfx('menuOk'); if (godFrom === 'pause') { applyGod(game); scene = 'pause'; menuI = 3; } else { scene = 'title'; menuI = 3; } st = 0;
 }
 function godUpdate() {
   const n = GOD_ITEMS().length;
@@ -98,12 +98,22 @@ function drawGod() {
 }
 
 // ---------------- HUD ----------------
-const comboCol = (n: number) => (n < 10 ? '#ffb020' : n < 25 ? '#3adf5a' : n < 50 ? '#2a8cff' : n < 100 ? '#ff3ab0' : '#ff2a2a');
+const comboCol = (n: number) => (n < 10 ? '#ffffff' : n < 25 ? '#ffd23a' : n < 50 ? '#ff8a20' : '#ff2a2a');
+let lastRank = 0, rankT = -9;
 function hud(g: Game) {
-  const h = g.hero;
-  // portrait
-  c.save(); c.fillStyle = '#0a0612'; c.strokeStyle = '#e8e0ff'; c.lineWidth = 3; c.beginPath(); c.rect(14, 12, 68, 68); c.fill();
-  const face = IMG[HERO.face]; if (face?.naturalWidth) c.drawImage(face, 14, 12, 68, 68); c.stroke(); c.restore();
+  const h = g.hero, kyo = HERO.id === 'kyoko', hc = kyo ? '#ff4a6a' : '#8a5aff';
+  // (5) an angled VHS-era panel behind the bars
+  c.save(); c.beginPath(); c.moveTo(6, 4); c.lineTo(478, 4); c.lineTo(462, 78); c.lineTo(6, 78); c.closePath(); c.fillStyle = 'rgba(8,4,16,0.62)'; c.fill();
+  c.clip(); c.fillStyle = 'rgba(255,255,255,0.035)'; for (let yy = 6; yy < 78; yy += 3) c.fillRect(6, yy, 472, 1); c.restore();
+  c.save(); c.strokeStyle = hc; c.lineWidth = 2; c.beginPath(); c.moveTo(6, 78); c.lineTo(462, 78); c.lineTo(478, 4); c.stroke(); c.restore();
+  // the portrait reacts: knocked about when hit, bruised red when low, burning with spirit when full
+  const low = h.hp < 30, hit = h.flash > 0, full = h.spirit >= 100, jx = hit ? (Math.random() - 0.5) * 6 : low ? Math.sin(g.time * 30) * 1 : 0;
+  c.save(); c.translate(jx, hit ? 2 : 0); c.fillStyle = '#0a0612'; c.strokeStyle = full ? hc : low ? '#ff3040' : '#e8e0ff'; c.lineWidth = 3; c.beginPath(); c.rect(14, 12, 68, 68); c.fill();
+  const face = IMG[HERO.face]; if (face?.naturalWidth) c.drawImage(face, 14, 12, 68, 68);
+  if (low) { c.fillStyle = `rgba(200,0,20,${0.25 + 0.15 * Math.sin(g.time * 6)})`; c.fillRect(14, 12, 68, 68); c.strokeStyle = 'rgba(40,0,0,0.7)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(24, 16); c.lineTo(34, 34); c.lineTo(30, 46); c.moveTo(70, 60); c.lineTo(62, 72); c.stroke(); }
+  if (hit) { c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(14, 12, 68, 68); }
+  if (full) { c.globalCompositeOperation = 'lighter'; c.fillStyle = kyo ? `rgba(255,60,100,${0.2 + 0.15 * Math.sin(g.time * 10)})` : `rgba(150,80,255,${0.2 + 0.15 * Math.sin(g.time * 10)})`; c.fillRect(14, 12, 68, 68); c.globalCompositeOperation = 'source-over'; c.shadowColor = hc; c.shadowBlur = 14; }
+  c.lineWidth = 3; c.strokeRect(14, 12, 68, 68); c.restore();
   c.font = '700 20px Oswald, sans-serif'; c.fillStyle = '#fff'; c.textAlign = 'left'; outline(HERO.name, 92, 30);
   outline('×' + h.lives, 228, 30, '#ffd23a');
   c.font = '700 16px Oswald, sans-serif'; outline('SCORE', 280, 29, '#ffffff'); c.font = '700 20px Oswald, sans-serif'; outline(String(g.score).padStart(8, '0'), 332, 30, '#ffd23a');
@@ -115,7 +125,12 @@ function hud(g: Game) {
   if (h.spirit >= 100) { const k = 0.6 + 0.4 * Math.sin(g.time * 10); c.save(); c.globalAlpha = k; c.font = '700 13px Oswald, sans-serif'; outline(touch.active ? 'ULTIMATE READY: ULT' : XBOX || navigator.getGamepads?.()[0] ? 'ULTIMATE READY: LT' : 'ULTIMATE READY: Q', 350, 67, '#ffd23a'); c.restore(); }
   else if (h.spirit >= 34 && Math.floor(g.time * 4) % 2) { c.font = '700 11px Oswald, sans-serif'; outline(XBOX ? 'B: SPIRIT SLAM' : 'SPIRIT SLAM READY', 350, 66, '#ffe680'); }
   // enemy name + bar
-  const e = g.target; if (e) { c.font = '700 14px Oswald, sans-serif'; outline(e.name, 92, 92, '#ff8080'); bar(92, 97, e.type === 'boss' ? 420 : 220, 9, Math.max(0, e.hp / e.max), '#ff3050', '#300810', lagOf(e, Math.max(0, e.hp / e.max), g.time)); }
+  const e = g.target; if (e) { const boss = e.type === 'boss';
+    if (boss && !BOSS_SEEN.has(e)) { BOSS_SEEN.set(e, g.time); sfx('boom'); }
+    const bt = boss ? g.time - (BOSS_SEEN.get(e) ?? -9) : 9, fill = Math.min(1, Math.max(0, (bt - 0.5) / 1.1));
+    if (boss && bt < 1.7 && Math.floor(bt * 30) !== Math.floor((bt - 1 / 60) * 30) && bt > 0.5) sfx('menuMove');
+    c.font = '700 14px Oswald, sans-serif'; outline(e.name, 92, 96, '#ff8080'); bar(92, 101, boss ? 420 : 220, 9, Math.max(0, e.hp / e.max) * (boss ? fill : 1), '#ff3050', '#300810', boss && fill < 1 ? 0 : lagOf(e, Math.max(0, e.hp / e.max), g.time));
+    if (boss && bt < 2.6) bossDrop(e.name, bt); }
   // timer
   const m = Math.floor(g.clock / 60), s = Math.floor(g.clock % 60);
   c.save(); c.fillStyle = 'rgba(10,6,18,0.8)'; c.strokeStyle = '#ff5ab0'; c.lineWidth = 2; c.fillRect(W / 2 - 52, 10, 104, 50); c.strokeRect(W / 2 - 52, 10, 104, 50); c.restore();
@@ -129,12 +144,17 @@ function hud(g: Game) {
   // combo counter
   if (g.combo >= 2) {
     const k = Math.min(1, (2.4 - g.comboT) * 12); const pop = 1 + Math.max(0, 0.25 - (2.4 - g.comboT)) * 1.6;
-    c.save(); c.translate(26, 170); c.rotate(-0.06); c.scale(pop, pop); c.textAlign = 'left';
+    const shk = Math.min(5, g.combo / 10) * (g.comboT > 2.0 ? 1 : 0.35); c.save(); c.translate(26 + (Math.random() - 0.5) * shk, 170 + (Math.random() - 0.5) * shk); c.rotate(-0.06); c.scale(pop, pop); c.textAlign = 'left';
+    if (g.combo >= 25) { c.shadowColor = comboCol(g.combo); c.shadowBlur = 16; }
     c.font = '78px Bangers, Impact, sans-serif'; c.lineWidth = 8; c.strokeStyle = '#120808'; c.strokeText(String(g.combo), 0, 0); c.fillStyle = comboCol(g.combo); c.fillText(String(g.combo), 0, 0);
     const w = c.measureText(String(g.combo)).width; c.font = '38px Bangers, Impact, sans-serif'; c.strokeText('HITS!', w + 6, 0); c.fillStyle = '#fff'; c.fillText('HITS!', w + 6, 0);
     c.restore(); void k;
   }
   // style rank (v21): D C B A S, with a bar to the next letter
+  if (g.styleRank > lastRank && g.styleRank > 0) { rankT = g.time; sfx('slam'); } lastRank = g.styleRank;
+  if (g.time - rankT < 0.7) { const t = g.time - rankT, r = g.styleRank, k = Math.min(1, t / 0.14), sc = 3.2 - 2.2 * k, col = ['#9a90b0', '#60c0ff', '#60ff90', '#ffd23a', '#ff3050'][r];
+    c.save(); c.globalAlpha = Math.min(1, (0.7 - t) * 4); c.translate(W - 150, 200); c.rotate(-0.12); c.scale(sc, sc); c.textAlign = 'center'; c.font = '90px Bangers, Impact, sans-serif'; c.lineWidth = 8; c.strokeStyle = '#0a0410'; c.strokeText(STYLE_RANKS[r], 0, 30); c.fillStyle = col; c.fillText(STYLE_RANKS[r], 0, 30);
+    c.font = '22px Bangers, Impact'; c.lineWidth = 5; c.strokeText(['', 'COOL', 'BRUTAL', 'AWESOME', 'SAVAGE!'][r] || '', 0, 58); c.fillStyle = '#fff'; c.fillText(['', 'COOL', 'BRUTAL', 'AWESOME', 'SAVAGE!'][r] || '', 0, 58); c.restore(); }
   if (g.style > 1 || g.styleRank > 0) {
     const r = g.styleRank, lo = STYLE_AT[r], hi = STYLE_AT[r + 1] ?? 700, k = Math.min(1, (g.style - lo) / (hi - lo)), x = W - 28, y = h.gun ? 128 : 100;
     const col = ['#9a90b0', '#60c0ff', '#60ff90', '#ffd23a', '#ff3050'][r];
@@ -143,7 +163,16 @@ function hud(g: Game) {
     c.fillStyle = 'rgba(10,4,16,0.8)'; c.fillRect(x - 96, y - 14, 52, 7); c.fillStyle = col; c.fillRect(x - 95, y - 13, 50 * k, 5);
   }
   let ty = 206; c.textAlign = 'left';
-  for (const t of g.tags) { c.globalAlpha = Math.min(1, t.t * 3); c.save(); c.fillStyle = 'rgba(20,10,0,0.75)'; c.strokeStyle = '#ffd23a'; c.lineWidth = 2; c.font = '22px Bangers, Impact, sans-serif'; const w = c.measureText(t.text).width; c.fillRect(24, ty - 20, w + 20, 28); c.strokeRect(24, ty - 20, w + 20, 28); c.fillStyle = '#ffd23a'; c.fillText(t.text, 34, ty + 1); c.restore(); ty += 34; c.globalAlpha = 1; }
+  for (const t of g.tags) { c.globalAlpha = Math.min(1, t.t * 3); c.save(); c.fillStyle = 'rgba(20,10,0,0.75)'; c.strokeStyle = '#ffd23a'; c.lineWidth = 2; c.font = '22px Bangers, Impact, sans-serif';
+    const bs = TAG_BTN[t.text], txt = bs ? '' : t.text; let w = c.measureText(txt).width; if (bs) { c.font = '18px Bangers, Impact, sans-serif'; w = bs.reduce((s2, [a2, l2]) => s2 + btnW(a2) + 6 + c.measureText(l2).width + 14, -14); }
+    c.fillRect(24, ty - 20, w + 20, 28); c.strokeRect(24, ty - 20, w + 20, 28); c.fillStyle = '#ffd23a';
+    if (bs) { let bx = 34; for (const [a2, l2] of bs) { btn(a2, bx, ty - 6); bx += btnW(a2) + 6; c.font = '18px Bangers, Impact, sans-serif'; c.fillStyle = '#ffd23a'; c.fillText(l2, bx, ty); bx += c.measureText(l2).width + 14; } } else c.fillText(t.text, 34, ty + 1);
+    c.restore(); ty += 34; c.globalAlpha = 1; }
+  // prompts over the fighters: FINISH over a reeling elite, PARRY over a boss winding up close by
+  for (const en of g.enemies) { if (!en.alive || en.away) continue; const ex = en.x - g.cam, ey = g.fy(en.z) - en.y - (en.type === 'boss' ? 330 : 250);
+    const fin = en.finT > 0 && en.st !== 'dying', par = en.type === 'boss' && en.st === 'wind' && Math.abs(en.x - h.x) < 520;
+    if (!fin && !par) continue; const lbl = fin ? 'FINISH' : 'PARRY', bob = Math.sin(g.time * 10) * 3; c.save(); c.globalAlpha = fin ? 1 : 0.85; c.font = '20px Bangers, Impact'; const tw = btnW('taunt') + 6 + c.measureText(lbl).width;
+    c.fillStyle = 'rgba(10,4,16,0.75)'; c.fillRect(ex - tw / 2 - 8, ey - 16 + bob, tw + 16, 30); btn('taunt', ex - tw / 2, ey - 1 + bob); c.fillStyle = fin ? '#ffd23a' : '#ff6070'; c.fillText(lbl, ex - tw / 2 + btnW('taunt') + 6, ey + 7 + bob); c.restore(); }
   // GO arrow
   if (g.goT > 0 && Math.floor(g.time * 4) % 2 === 0 || (!g.locked && g.wave >= g.room.waves.length && g.room.exit.kind !== 'boss' && Math.floor(g.time * 3) % 2 === 0)) {
     c.save(); c.translate(W - 150, 250); c.rotate(-0.08); c.font = '64px Bangers, Impact'; c.lineWidth = 7; c.strokeStyle = '#1a0800'; c.textAlign = 'center'; c.strokeText('GO!', 0, 0); c.fillStyle = '#ff9a20'; c.fillText('GO!', 0, 0);
@@ -152,6 +181,17 @@ function hud(g: Game) {
   }
   // room banner (red slanted)
   if (g.bannerT > 0) { const a = Math.min(1, g.bannerT * 2, (2.2 - g.bannerT) * 4); c.save(); c.globalAlpha = a; c.translate(W / 2 + 60, 236); c.rotate(-0.04); c.fillStyle = '#c0101a'; c.beginPath(); c.moveTo(-300, -30); c.lineTo(320, -30); c.lineTo(300, 30); c.lineTo(-320, 30); c.closePath(); c.fill(); c.strokeStyle = '#ffd23a'; c.lineWidth = 3; c.stroke(); c.font = '44px Bangers, Impact'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText(g.room.title, 0, 16); c.restore(); }
+}
+// (6) the boss name slams onto the screen on a red slash with a kanji seal, like an OVA title drop
+const BOSS_SEEN = new WeakMap<object, number>();
+function bossDrop(name: string, t: number) {
+  const a = Math.min(1, t * 6, (2.6 - t) * 3), sw = Math.min(1, t / 0.18), sl = (1 - Math.min(1, t / 0.22)) * 400;
+  c.save(); c.globalAlpha = Math.max(0, a); c.translate(W / 2, H / 2 - 40); c.rotate(-0.07);
+  c.fillStyle = '#000'; c.fillRect(-W * 0.6, -54, W * 1.2 * sw, 108); c.fillStyle = '#b8101e'; c.fillRect(-W * 0.6, -46, W * 1.2 * sw, 92);
+  c.fillStyle = '#f2e6cc'; c.beginPath(); c.arc(-260 + sl, 0, 40, 0, 7); c.fill(); c.fillStyle = '#b8101e'; c.font = 'bold 50px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('鬼', -260 + sl, 3);
+  c.textBaseline = 'alphabetic'; let fs = 70; c.font = `${fs}px Bangers, Impact`; while (c.measureText(name).width > 560 && fs > 34) { fs -= 4; c.font = `${fs}px Bangers, Impact`; }
+  c.textAlign = 'left'; c.lineWidth = 8; c.strokeStyle = '#140206'; c.strokeText(name, -200 - sl, 24); c.fillStyle = '#fff'; c.fillText(name, -200 - sl, 24); c.restore();
+  if (t < 0.12) { c.fillStyle = `rgba(255,255,255,${0.5 - t * 4})`; c.fillRect(0, 0, W, H); }
 }
 function outline(t: string, x: number, y: number, col = '#fff') { c.lineWidth = 4; c.strokeStyle = '#0a0410'; c.strokeText(t, x, y); c.fillStyle = col; c.fillText(t, x, y); }
 // delayed damage: a pale strip shows what the last hits took, holds a moment, then drains down to the real bar
@@ -171,21 +211,105 @@ const TOUCH_LBL = () => 'TOUCH CONTROLS: ' + (S.dpad ? 'D-PAD' : 'JOYSTICK');
 // Philip 6 Dec: hit stars can be switched off (off by default)
 const STARS_LBL = () => 'HIT STARS: ' + (S.hitStars ? 'ON' : 'OFF');
 function toggleStars() { S.hitStars = !S.hitStars; saveSettings(); sfx('menuMove'); }
-const MENU = () => ['NEW GAME', 'DIFFICULTY: ' + DIFFS[S.diff], 'GOD MODE' + (godOn() ? ' (ON)' : '') + '  ▸', 'NEW GAME (SKIP THE OPENING)', TOUCH_LBL(), STARS_LBL()];
+const MENU = () => ['NEW GAME', 'NEW GAME (SKIP THE OPENING)', 'OPTIONS  ▸', 'GOD MODE' + (godOn() ? ' (ON)' : '') + '  ▸'];
+// ---- UI pass (Philip 6 Dec, all 10 ideas) ----
+// (2) one OPTIONS screen for every setting
+const onOff = (b: boolean) => (b ? 'ON' : 'OFF'), pct = (v: number) => Math.round(v * 100) + '%';
+const OPTS: { k: string; v: () => string; ch: (d: number) => void }[] = [
+  { k: 'DIFFICULTY', v: () => DIFFS[S.diff], ch: (d) => { S.diff = (S.diff + 3 + d) % 3; } },
+  { k: 'MUSIC VOLUME', v: () => pct(S.music), ch: (d) => { S.music = Math.round(Math.max(0, Math.min(1, S.music + d * 0.1)) * 10) / 10; } },
+  { k: 'SOUND VOLUME', v: () => pct(S.sfx), ch: (d) => { S.sfx = Math.round(Math.max(0, Math.min(1, S.sfx + d * 0.1)) * 10) / 10; } },
+  { k: 'SCREEN SHAKE', v: () => onOff(S.shake), ch: () => { S.shake = !S.shake; } },
+  { k: 'HIT STARS', v: () => onOff(S.hitStars), ch: () => { S.hitStars = !S.hitStars; } },
+  { k: 'HIT AURA', v: () => onOff(S.aura), ch: () => { S.aura = !S.aura; } },
+  { k: 'SWING SPARKS', v: () => onOff(S.swingSparks), ch: () => { S.swingSparks = !S.swingSparks; } },
+  { k: 'TOUCH CONTROLS', v: () => (S.dpad ? 'D-PAD' : 'JOYSTICK'), ch: () => { S.dpad = !S.dpad; applyDpad(); } },
+  { k: 'BACK', v: () => '', ch: () => 0 },
+];
+let optI = 0, optFrom: 'title' | 'pause' = 'title';
+// the settings' defaults (sound 0.8, music 0.7) map onto the mix the game always had (0.85 / 0.5)
+const applyVol = () => setVolumes(Math.min(1, S.sfx * 0.85 / 0.8), S.music * 0.5 / 0.7);
+function optChange(i: number, d: number) { if (i >= OPTS.length - 1) return; OPTS[i].ch(d); saveSettings(); applyVol(); sfx('menuMove'); }
+function optBack() { sfx('menuMove'); scene = optFrom; menuI = 2; st = 0; }
+function optionsUpdate() {
+  const n = OPTS.length;
+  if (pad.upP) { optI = (optI + n - 1) % n; sfx('menuMove'); } if (pad.downP) { optI = (optI + 1) % n; sfx('menuMove'); }
+  if (pad.leftP || pad.rightP) optChange(optI, pad.rightP ? 1 : -1);
+  if ((pad.specialP && !pad.attackP) || pad.startP) { optBack(); return; }
+  if (pad.attackP || pad.jumpP) { if (optI === n - 1) { optBack(); return; } optChange(optI, 1); okFx(); }
+}
+const OPT_Y = 118, OPT_ROW = 40;
+function drawOptions() {
+  if (optFrom === 'pause') { game.draw(c); c.fillStyle = 'rgba(0,0,0,0.8)'; c.fillRect(0, 0, W, H); }
+  else { drawTitle(true); c.fillStyle = 'rgba(4,2,10,0.9)'; c.fillRect(0, 0, W, H); }
+  c.textAlign = 'center'; c.font = '60px Bangers, Impact'; c.lineWidth = 8; c.strokeStyle = '#120410'; c.strokeText('OPTIONS', W / 2, 86);
+  const tg = c.createLinearGradient(0, 36, 0, 86); tg.addColorStop(0, '#ffe680'); tg.addColorStop(1, '#ff5ab0'); c.fillStyle = tg; c.fillText('OPTIONS', W / 2, 86); c.textAlign = 'left';
+  OPTS.forEach((o, i) => {
+    const y = OPT_Y + i * OPT_ROW + (i === OPTS.length - 1 ? 10 : 0), on = i === optI;
+    if (on) { c.fillStyle = 'rgba(255,90,176,0.2)'; c.fillRect(150, y - 2, W - 300, OPT_ROW - 6); cursor(170, y + 17); }
+    c.font = '700 22px Oswald, sans-serif'; c.fillStyle = on ? '#fff' : '#a898c0'; c.fillText(o.k, 200, y + 26);
+    const v = o.v(); if (v) { c.textAlign = 'right'; c.fillStyle = v === 'OFF' ? '#706080' : on ? '#ffd23a' : '#e8d8a0'; c.fillText((on ? '◀  ' : '') + v + (on ? '  ▶' : ''), W - 170, y + 26); c.textAlign = 'left';
+      if (o.k.endsWith('VOLUME')) { const f = o.k.startsWith('MUSIC') ? S.music : S.sfx; c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(W - 420, y + 14, 140, 6); c.fillStyle = on ? '#ffd23a' : '#a08850'; c.fillRect(W - 420, y + 14, 140 * f, 6); } }
+  });
+  c.textAlign = 'center'; c.font = '700 14px Oswald, sans-serif'; c.fillStyle = 'rgba(255,255,255,0.6)';
+  c.fillText(touch.active ? 'TAP A LINE TO CHANGE IT' : XBOX || navigator.getGamepads?.()[0] ? '▲▼ CHOOSE    ◀ ▶ CHANGE    B: BACK' : '▲▼ CHOOSE    ◀ ▶ CHANGE    H: BACK', W / 2, H - 22);
+  c.textAlign = 'left'; drawMenuFx();
+}
+// (3) the menu cursor: a red ofuda talisman with a claw slash; picking something bursts hit sparks off it
+let curX = 0, curY = 0; const mfx: { x: number; y: number; vx: number; vy: number; t: number; life: number }[] = [];
+function cursor(x: number, y: number) {
+  curX = x; curY = y; const b = Math.sin(st * 6) * 2;
+  c.save(); c.translate(x + b, y); c.rotate(-0.18 + Math.sin(st * 3) * 0.05);
+  c.fillStyle = 'rgba(255,60,90,0.25)'; c.fillRect(-12, -17, 24, 34);
+  c.fillStyle = '#f2e6cc'; c.fillRect(-8, -14, 16, 28); c.strokeStyle = '#b8101e'; c.lineWidth = 2; c.strokeRect(-6, -12, 12, 24);
+  c.fillStyle = '#b8101e'; c.font = 'bold 13px serif'; c.textAlign = 'center'; c.fillText('封', 0, 5); c.restore();
+  c.save(); c.globalCompositeOperation = 'lighter'; c.strokeStyle = `rgba(255,80,120,${0.5 + 0.3 * Math.sin(st * 8)})`; c.lineWidth = 2; c.lineCap = 'round';
+  for (let q = 0; q < 3; q++) { c.beginPath(); c.moveTo(x + 14 + q * 3, y - 12 + q * 8); c.lineTo(x + 26 + q * 3, y - 16 + q * 8); c.stroke(); } c.restore(); c.textAlign = 'left';
+}
+function okFx() { for (let q = 0; q < 14; q++) { const a = Math.random() * Math.PI * 2, sp = 140 + Math.random() * 380; mfx.push({ x: curX, y: curY, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: 0, life: 0.18 + Math.random() * 0.2 }); } }
+function drawMenuFx() {
+  const dt = 1 / 60; c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+  for (const p of mfx) { p.t += dt; p.vx *= 0.9; p.vy = p.vy * 0.9 + 14; p.x += p.vx * dt; p.y += p.vy * dt; const k = 1 - p.t / p.life; c.strokeStyle = `rgba(255,255,255,${Math.max(0, k)})`; c.lineWidth = 2; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x - p.vx * 0.04, p.y - p.vy * 0.04); c.stroke(); }
+  c.restore(); for (let i = mfx.length - 1; i >= 0; i--) if (mfx[i].t >= mfx[i].life) mfx.splice(i, 1);
+}
+// (10) the real buttons on prompts: Xbox face buttons, keyboard keys, or the touch button names
+type Act = 'attack' | 'taunt' | 'jump' | 'special';
+const XB: Record<Act, [string, string]> = { attack: ['X', '#2a7cff'], taunt: ['Y', '#f0c020'], jump: ['A', '#30c040'], special: ['B', '#e03030'] };
+const TB: Record<Act, string> = { attack: 'HIT', taunt: 'HEAVY', jump: 'JUMP', special: 'SPIRIT' };
+function btnW(a: Act) { if (touch.active) { c.font = '700 13px Oswald, sans-serif'; return c.measureText(TB[a]).width + 14; } return XBOX || navigator.getGamepads?.()[0] ? 24 : 26; }
+function btn(a: Act, x: number, y: number) {
+  c.save(); c.textAlign = 'center'; c.textBaseline = 'middle';
+  if (touch.active) { const w = btnW(a); c.fillStyle = 'rgba(20,10,30,0.9)'; c.strokeStyle = '#ffd23a'; c.lineWidth = 2; c.beginPath(); c.roundRect?.(x, y - 11, w, 22, 11); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.font = '700 13px Oswald, sans-serif'; c.fillText(TB[a], x + w / 2, y + 1); }
+  else if (XBOX || navigator.getGamepads?.()[0]) { const [l, col] = XB[a]; c.fillStyle = '#101010'; c.beginPath(); c.arc(x + 12, y, 12, 0, 7); c.fill(); c.strokeStyle = col; c.lineWidth = 2.5; c.stroke(); c.fillStyle = col; c.font = 'bold 14px Oswald, sans-serif'; c.fillText(l, x + 12, y + 1); }
+  else { const code = S.kb.kbA[a] || ''; const k = code.replace(/^Key|^Digit/, '').replace('ShiftLeft', 'SH').slice(0, 3); c.fillStyle = '#e8e0f0'; c.fillRect(x, y - 12, 24, 24); c.fillStyle = '#7a7088'; c.fillRect(x, y + 8, 24, 4); c.fillStyle = '#14081c'; c.font = 'bold 14px Oswald, sans-serif'; c.fillText(k, x + 12, y); }
+  c.restore();
+}
+const TAG_BTN: Record<string, [Act, string][]> = { 'FINISH!': [['taunt', 'FINISH']], 'GRABBED!': [['attack', 'MASH']], 'MASH TO BREAK FREE!': [['attack', 'MASH']], 'FWD+L THROW / H KICK': [['attack', '→ + THROW'], ['taunt', 'KICK']] };
 function toggleDpad() { S.dpad = !S.dpad; saveSettings(); applyDpad(); sfx('menuMove'); }
-function drawTitle() {
+function drawTitle(bgOnly = false) {
   const bg = IMG['op_face'] || IMG['op_skyline']; c.fillStyle = '#05030a'; c.fillRect(0, 0, W, H);
   if (bg?.naturalWidth) { const sc = Math.max(W / bg.naturalWidth, H / bg.naturalHeight) * 1.05; c.globalAlpha = 0.75; c.drawImage(bg, W / 2 - bg.naturalWidth * sc / 2 + Math.sin(st * 0.2) * 10, H / 2 - bg.naturalHeight * sc / 2, bg.naturalWidth * sc, bg.naturalHeight * sc); c.globalAlpha = 1; }
   const g = c.createLinearGradient(0, 0, W, 0); g.addColorStop(0, 'rgba(5,3,10,0.95)'); g.addColorStop(0.55, 'rgba(5,3,10,0.6)'); g.addColorStop(1, 'rgba(5,3,10,0.1)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
   // light bar sliding across, like a passing street lamp
   c.save(); c.globalCompositeOperation = 'lighter'; const x = W * 1.4 - ((st * 0.35) % 1) * W * 1.8; const lg = c.createLinearGradient(x - 160, 0, x + 160, 0); lg.addColorStop(0, 'rgba(120,170,255,0)'); lg.addColorStop(0.5, 'rgba(120,170,255,0.16)'); lg.addColorStop(1, 'rgba(120,170,255,0)'); c.fillStyle = lg; c.fillRect(x - 160, 0, 320, H); c.restore();
-  c.save(); c.translate(60, 170); c.rotate(-0.05);
+  // (1) Ren and Kyoko back to back in the rain, neon flicker behind them
+  { const ra = idleOf('ren'), ka = idleOf('kyoko'), fl = Math.random() < 0.04 ? 0.3 : 1, by = H - 66, br = 1 + 0.006 * Math.sin(st * 2.2);
+    c.save(); c.globalCompositeOperation = 'lighter'; const ng = c.createRadialGradient(W - 230, by - 230, 10, W - 230, by - 230, 260); ng.addColorStop(0, `rgba(255,60,150,${0.28 * fl})`); ng.addColorStop(1, 'rgba(255,60,150,0)'); c.fillStyle = ng; c.fillRect(W - 500, by - 500, 540, 540); c.restore();
+    c.save(); c.fillStyle = 'rgba(0,0,0,0.45)'; c.beginPath(); c.ellipse(W - 230, by, 130, 14, 0, 0, 7); c.fill(); c.restore();
+    if (ka?.frames?.[7]) { c.save(); c.translate(W - 196, by); c.scale(1, br); drawFrame(c, ka, 7, 0, 0, true, 0.86); c.restore(); }
+    if (ra?.frames?.[7]) { c.save(); c.translate(W - 258, by); c.scale(1, 1 + 0.006 * Math.sin(st * 2.2 + 1)); drawFrame(c, ra, 7, 0, 0, false, 0.86); c.restore(); }
+    c.save(); c.strokeStyle = 'rgba(180,200,255,0.35)'; c.lineWidth = 1; for (let q = 0; q < 90; q++) { const rx = ((q * 137.3 + st * 900 * (0.8 + (q % 5) * 0.08)) % (W + 200)) - 100, ry = ((q * 59.7 + st * 1400 * (0.9 + (q % 3) * 0.1)) % (H + 60)) - 30; c.beginPath(); c.moveTo(rx, ry); c.lineTo(rx - 6, ry + 22); c.stroke(); } c.restore(); }
+  if (bgOnly) return;
+  const slam = Math.max(0, 1 - st / 0.35), ls = 1 + slam * slam * 1.8;
+  c.save(); c.translate(60 + (slam > 0 ? (Math.random() - 0.5) * 10 * slam : 0), 170); c.rotate(-0.05); c.scale(ls, ls);
   c.font = '112px Bangers, Impact'; c.lineWidth = 10; c.strokeStyle = '#120410'; c.strokeText('NEON WARD', 0, 0);
   const tg = c.createLinearGradient(0, -90, 0, 0); tg.addColorStop(0, '#ffe680'); tg.addColorStop(0.5, '#ff5ab0'); tg.addColorStop(1, '#8a2aff'); c.fillStyle = tg; c.fillText('NEON WARD', 0, 0);
   c.font = '700 20px Oswald, sans-serif'; c.fillStyle = '#ffd23a'; c.fillText('TOKYO, 1999  •  THE WARD IS FALLING', 6, 40); c.restore();
+  if (st < 0.5) { c.fillStyle = `rgba(255,255,255,${Math.max(0, 0.7 - Math.abs(st - 0.35) * 5)})`; c.fillRect(0, 0, W, H); }
   c.font = '700 13px Oswald, sans-serif'; c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillText('WORKING TITLE  •  VERTICAL SLICE', 66, 236);
   const items = MENU(); c.font = '700 26px Oswald, sans-serif';
-  items.forEach((t, i) => { const y = 280 + i * 34; const on = i === menuI; if (on) { c.fillStyle = 'rgba(255,90,176,0.25)'; c.fillRect(56, y - 26, 380, 34); c.fillStyle = '#ffd23a'; c.fillText('▶', 64, y); } c.fillStyle = on ? '#fff' : '#a898c0'; c.fillText(t, 96, y); });
+  items.forEach((t, i) => { const y = 290 + i * 40; const on = i === menuI; const sx = Math.max(0, 1 - (st - 0.3 - i * 0.07) / 0.25) * -300; c.save(); c.translate(sx, 0); if (on) { c.fillStyle = 'rgba(255,90,176,0.25)'; c.fillRect(56, y - 28, 380, 38); cursor(76, y - 9); c.font = '700 26px Oswald, sans-serif'; } c.fillStyle = on ? '#fff' : '#a898c0'; c.fillText(t, 104, y); c.restore(); });
+  drawMenuFx();
   c.font = '700 14px Oswald, sans-serif'; c.fillStyle = 'rgba(255,255,255,0.6)';
   c.fillText(touch.active ? 'HIT: combo   HEAVY: launch / finisher   SPIRIT: slam   DASH: run / air dash   ULT: ultimate' : XBOX || navigator.getGamepads?.()[0] ? 'X: hit   Y: heavy   A: jump   B: spirit slam (forward + B: demon bolt)   LB: run / air dash   LT: ultimate   Menu: pause' : 'WASD move   F hit   R heavy   G jump   H spirit (forward + H: demon bolt)   U run / air dash   Q ultimate   P pause', 60, H - 52);
   c.fillStyle = 'rgba(255,210,58,0.55)'; c.fillText('Walk into a dazed enemy: GRAB    Heavy just before a hit: PARRY    Full spirit: ULTIMATE hits everyone on screen', 60, H - 30);
@@ -193,23 +317,18 @@ function drawTitle() {
 function titleUpdate() {
   const n = MENU().length;
   if (pad.upP) { menuI = (menuI + n - 1) % n; sfx('menuMove'); } if (pad.downP) { menuI = (menuI + 1) % n; sfx('menuMove'); }
-  if (menuI === 1 && (pad.leftP || pad.rightP)) { S.diff = (S.diff + (pad.rightP ? 1 : 2)) % 3; saveSettings(); sfx('menuMove'); }
-  if (menuI === 4 && (pad.leftP || pad.rightP)) toggleDpad();
-  if (menuI === 4 && ok()) { toggleDpad(); return; }
-  if (menuI === 5 && (pad.leftP || pad.rightP)) toggleStars();
-  if (menuI === 5 && ok()) { toggleStars(); return; }
-  if (ok() || (menuI === 1 && pad.attackP)) {
-    unlock(); sfx('menuOk');
-    if (menuI === 0 || menuI === 3) { skipOpen = menuI === 3; selI = S.hero === 'kyoko' ? 1 : 0; scene = 'select'; st = 0; }
-    else if (menuI === 1) { S.diff = (S.diff + 1) % 3; saveSettings(); } else if (menuI === 2) { godFrom = 'title'; godI = 0; scene = 'god'; st = 0; }
+  if (ok()) {
+    unlock(); sfx('menuOk'); okFx(); applyVol();
+    if (menuI === 0 || menuI === 1) { skipOpen = menuI === 1; selI = S.hero === 'kyoko' ? 1 : 0; scene = 'select'; st = 0; }
+    else if (menuI === 2) { optFrom = 'title'; optI = 0; scene = 'options'; st = 0; } else if (menuI === 3) { godFrom = 'title'; godI = 0; scene = 'god'; st = 0; }
   }
 }
 
 // ---------------- character select (after NEW GAME) ----------------
 let selI = 0, skipOpen = false, selPick = -1;
 const FIGHTERS = [
-  { id: 'ren' as const, name: 'REN ASAGIRI', role: 'PRIVATE EYE  •  DEMON ARM', stage: 'LAST TRAIN TO KUROZAKI', art: 'op_face', crop: [0.18, 0.0, 0.52, 1], col: '#5ab0ff', lines: ['Burned-out detective with a demon in his right arm.', 'Brawler: heavy fists, demon bolt, three ultimates.'] },
-  { id: 'kyoko' as const, name: 'KYOKO SHIBA', role: 'MINISTRY EXORCIST  •  TANTO & CHARMS', stage: 'QUARANTINE LINE', art: 'op_k_face', crop: [0.16, 0.0, 0.5, 1], col: '#ff4a6a', lines: ['Government exorcist sent past the quarantine line.', 'Fast blade and sealing charms, three ultimates.'] },
+  { id: 'ren' as const, name: 'REN ASAGIRI', role: 'PRIVATE EYE  •  DEMON ARM', stage: 'LAST TRAIN TO KUROZAKI', art: 'op_face', crop: [0.18, 0.0, 0.52, 1], col: '#5ab0ff', lines: ['Burned-out detective with a demon in his right arm.', 'Brawler: heavy fists, demon bolt, three ultimates.'], stats: [['POWER', 5], ['SPEED', 3], ['REACH', 4]] as [string, number][] },
+  { id: 'kyoko' as const, name: 'KYOKO SHIBA', role: 'MINISTRY EXORCIST  •  TANTO & CHARMS', stage: 'QUARANTINE LINE', art: 'op_k_face', crop: [0.16, 0.0, 0.5, 1], col: '#ff4a6a', lines: ['Government exorcist sent past the quarantine line.', 'Fast blade and sealing charms, three ultimates.'], stats: [['POWER', 3], ['SPEED', 5], ['REACH', 4]] as [string, number][] },
 ];
 const panelX = (k: number) => 40 + k * 450;
 function drawSelect() {
@@ -218,7 +337,7 @@ function drawSelect() {
   c.textAlign = 'center'; c.font = '54px Bangers, Impact'; c.lineWidth = 8; c.strokeStyle = '#120410'; c.strokeText('SELECT YOUR FIGHTER', W / 2, 62);
   const tg = c.createLinearGradient(0, 20, 0, 62); tg.addColorStop(0, '#ffe680'); tg.addColorStop(1, '#ff5ab0'); c.fillStyle = tg; c.fillText('SELECT YOUR FIGHTER', W / 2, 62); c.textAlign = 'left';
   FIGHTERS.forEach((f, k) => {
-    const on = k === selI, chosen = selPick === k, x = panelX(k), y = 86, w = 430, h = 360, sk = 26;
+    const on = k === selI, chosen = selPick === k, ein = Math.min(1, st / 0.45), x = panelX(k) + (1 - ein) * (1 - ein) * (k ? 520 : -520), y = 86, w = 430, h = 360, sk = 26;
     const pulse = on ? 0.5 + 0.5 * Math.sin(st * 6) : 0;
     c.save(); c.beginPath(); c.moveTo(x + sk, y); c.lineTo(x + w, y); c.lineTo(x + w - sk, y + h); c.lineTo(x, y + h); c.closePath(); c.save(); c.clip();
     c.fillStyle = '#120818'; c.fillRect(x, y, w, h);
@@ -233,6 +352,9 @@ function drawSelect() {
     c.font = '700 30px Oswald, sans-serif'; c.lineWidth = 6; c.strokeStyle = '#000'; c.strokeText(f.name, x + 22, y + h - 92); c.fillStyle = on ? '#fff' : '#9a8aa8'; c.fillText(f.name, x + 22, y + h - 92);
     c.font = '700 13px Oswald, sans-serif'; c.fillStyle = on ? f.col : '#6a5a78'; c.fillText(f.role, x + 22, y + h - 70);
     c.font = '13px Oswald, sans-serif'; c.fillStyle = on ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.4)'; f.lines.forEach((l, li) => c.fillText(l, x + 20, y + h - 48 + li * 17));
+    // stat bars: power, speed, reach (five pips each), filling up as the panel slides in
+    f.stats.forEach(([nm, v], si) => { const sy = y + 84 + si * 22; c.font = '700 12px Oswald, sans-serif'; c.fillStyle = on ? '#fff' : '#8a7a98'; c.fillText(nm, x + 36, sy + 10);
+      for (let q = 0; q < 5; q++) { const lit = q < v * Math.min(1, Math.max(0, (st - 0.3 - si * 0.1) * 3)); c.fillStyle = lit ? (on ? f.col : '#5a4a68') : 'rgba(255,255,255,0.1)'; c.beginPath(); c.moveTo(x + 96 + q * 26, sy); c.lineTo(x + 118 + q * 26, sy); c.lineTo(x + 114 + q * 26, sy + 12); c.lineTo(x + 92 + q * 26, sy + 12); c.closePath(); c.fill(); } });
     c.restore();
     c.lineWidth = on ? 4 : 2; c.strokeStyle = chosen ? '#ffffff' : on ? `rgba(255,210,58,${0.7 + 0.3 * pulse})` : 'rgba(150,120,190,0.4)'; c.stroke(); c.restore();
     // stage name tag
@@ -259,12 +381,13 @@ function selectUpdate() {
   if (pad.specialP && !pad.attackP) { scene = 'title'; menuI = 0; sfx('menuMove'); return; }
   if (pad.attackP || pad.jumpP || pad.startP) pickFighter();
 }
-function pickFighter() { unlock(); selPick = selI; selT = st; sfx('menuOk'); sfx(selI === 1 ? 'blade' : 'hitH'); }
+function pickFighter() { unlock(); applyVol(); selPick = selI; selT = st; sfx('menuOk'); sfx(selI === 1 ? 'blade' : 'hitH'); setTimeout(() => voice(selI === 1 ? 'kyo' : 'ren', 'big'), 120); }
 cv.addEventListener('pointerdown', (ev) => {
   const r = cv.getBoundingClientRect(); const px = (ev.clientX - r.left) / r.width * W, py = (ev.clientY - r.top) / r.height * H;
   if (scene === 'god') { const n = GOD_ITEMS().length; for (let i = 0; i < n; i++) { const y = GOD_Y + i * GOD_ROW + (i >= 6 ? 14 : i >= 4 ? 7 : 0); if (py >= y - 2 && py < y + GOD_ROW - 6 && px > 100 && px < W - 100) { godI = i; godActivate(i); return; } } return; }
-  if (scene === 'title') { const n = MENU().length; for (let i = 0; i < n; i++) { const y = 280 + i * 34; if (py >= y - 24 && py < y + 8 && px > 50 && px < 440) { menuI = i; if (i === 4) { toggleDpad(); return; } if (i === 5) { toggleStars(); return; } if (i === 2) { unlock(); sfx('menuOk'); godFrom = 'title'; godI = 0; scene = 'god'; st = 0; } return; } } return; }
-  if (scene === 'pause') { for (let i = 0; i < 6; i++) { const y = 240 + i * 42; if (py >= y - 30 && py < y + 12 && px > W / 2 - 200 && px < W / 2 + 200) { pausePick = i; return; } } return; }
+  if (scene === 'title') { const n = MENU().length; for (let i = 0; i < n; i++) { const y = 290 + i * 40; if (py >= y - 28 && py < y + 10 && px > 50 && px < 440) { menuI = i; unlock(); sfx('menuOk'); okFx(); applyVol(); if (i <= 1) { skipOpen = i === 1; selI = S.hero === 'kyoko' ? 1 : 0; scene = 'select'; st = 0; } else if (i === 2) { optFrom = 'title'; optI = 0; scene = 'options'; st = 0; } else { godFrom = 'title'; godI = 0; scene = 'god'; st = 0; } return; } } return; }
+  if (scene === 'options') { for (let i = 0; i < OPTS.length; i++) { const y = OPT_Y + i * OPT_ROW + (i === OPTS.length - 1 ? 10 : 0); if (py >= y - 2 && py < y + OPT_ROW - 6 && px > 150 && px < W - 150) { optI = i; if (i === OPTS.length - 1) optBack(); else optChange(i, 1); return; } } return; }
+  if (scene === 'pause') { for (let i = 0; i < 5; i++) { const y = PAUSE_Y + i * 44; if (py >= y - 30 && py < y + 12 && px > PAUSE_X - 30 && px < PAUSE_X + 330) { pausePick = i; return; } } return; }
   if (scene === 'moves') { pausePick = 0; return; }
   if (scene !== 'select') return;
   if (py >= 90 && py < 150) { selUlt = px < W / 2 ? 0 : 1; return; }
@@ -300,6 +423,7 @@ function step(dt: number) {
     case 'title': titleUpdate(); music('menu'); break;
     case 'select': selectUpdate(); music('menu'); break;
     case 'god': godUpdate(); if (godFrom === 'title') music('menu'); break;
+    case 'options': optionsUpdate(); if (optFrom === 'title') music('menu'); break;
     case 'cs': introT += dt; if (introT >= csLen(csKey) || (st > 0.4 && (pad.startP || pad.attackP))) { stopVids(); if (csKey.startsWith('end_')) { scene = 'title'; menuI = 0; st = 0; music('menu'); break; } scene = 'card'; cardNext = 'play'; st = 0; sfx('boom'); } break;
     case 'intro': { const was = shotAt(introT); introT += dt; const now = shotAt(introT); if (now !== was && now.fx === 'title') sfx('boom'); if (now !== was && (now.img === 'op_arrive' || now.img === 'op_k_gate')) sfx('engine'); } if (introT >= introLen() || pad.startP || pad.attackP) { scene = 'card'; cardNext = 'into'; st = 0; sfx('boom'); } break;
     case 'into': if (st > 1.8 || (st > 0.4 && ok())) { scene = 'play'; game.hero.st = 'idle'; music('fight'); game.started = true; } break;
@@ -313,9 +437,7 @@ function step(dt: number) {
       break;
     }
     case 'pause': {
-      if (pad.upP) { menuI = (menuI + 5) % 6; sfx('menuMove'); } if (pad.downP) { menuI = (menuI + 1) % 6; sfx('menuMove'); }
-      if (menuI === 3 && (pad.leftP || pad.rightP)) toggleDpad();
-      if (menuI === 4 && (pad.leftP || pad.rightP)) toggleStars();
+      if (pad.upP) { menuI = (menuI + 4) % 5; sfx('menuMove'); } if (pad.downP) { menuI = (menuI + 1) % 5; sfx('menuMove'); }
       if (pausePick >= 0) { menuI = pausePick; pausePick = -1; if (menuI === 0) { scene = 'play'; sfx('menuOk'); break; } pauseGo(); break; }
       if (pad.startP || (ok() && menuI === 0)) { scene = 'play'; sfx('menuOk'); }
       else if (ok()) pauseGo();
@@ -324,18 +446,40 @@ function step(dt: number) {
     case 'moves': if (st > 0.2 && (ok() || pad.specialP || pausePick >= 0)) { pausePick = -1; scene = 'pause'; sfx('menuMove'); } break;
     case 'over': if (st > 1.5 && ok()) { // continue from this room
       const ri = game.ri, sc = game.score; game = new Game(); applyGod(game); game.load(ri); game.score = sc; scene = 'play'; music('fight'); } break;
-    case 'clear': if (st > 3 && ok()) { if (!nextStage()) { const k = 'end_' + heroOf(game.room); if ((game.room.act || 1) === 6 && STAGE_CS[k] && STAGE_CS[k].every((s) => !s.img || IMG[s.img])) { preloadVids(k); csKey = k; introT = 0; scene = 'cs'; st = 0; music('ova'); } else { scene = 'title'; menuI = 0; } } } break;
+    case 'clear': if (st > 3.4 && ok()) { if (!nextStage()) { const k = 'end_' + heroOf(game.room); if ((game.room.act || 1) === 6 && STAGE_CS[k] && STAGE_CS[k].every((s) => !s.img || IMG[s.img])) { preloadVids(k); csKey = k; introT = 0; scene = 'cs'; st = 0; music('ova'); } else { scene = 'title'; menuI = 0; } } } break;
     case 'card': { if ((st > 3.4 || (st > 0.8 && ok())) && roomLoaded()) { scene = cardNext; st = 0; if (cardNext === 'play') { game.started = true; music('fight'); } } break; }
   }
 }
 const rank = (g: Game) => { const s = g.comboBest * 2 + g.kills * 3 - g.damageTaken * 0.4 - g.clock * 0.15; return s > 260 ? 'S' : s > 170 ? 'A' : s > 100 ? 'B' : s > 40 ? 'C' : 'D'; };
 let pausePick = -1;
 function pauseGo() {
+  okFx();
   if (menuI === 1) { scene = 'moves'; st = 0; sfx('menuOk'); }
-  else if (menuI === 2) { godFrom = 'pause'; godI = 0; scene = 'god'; st = 0; sfx('menuOk'); }
-  else if (menuI === 3) toggleDpad();
-  else if (menuI === 4) toggleStars();
-  else if (menuI === 5) { scene = 'title'; menuI = 0; sfx('menuOk'); }
+  else if (menuI === 2) { optFrom = 'pause'; optI = 0; scene = 'options'; st = 0; sfx('menuOk'); }
+  else if (menuI === 3) { godFrom = 'pause'; godI = 0; scene = 'god'; st = 0; sfx('menuOk'); }
+  else if (menuI === 4) { scene = 'title'; menuI = 0; st = 0; sfx('menuOk'); }
+}
+// (7) the pause screen: a painted hero pose, the menu, and a map of the stage with the current room marked
+const PAUSE_X = 560, PAUSE_Y = 214;
+function drawPause() {
+  c.fillStyle = 'rgba(4,2,10,0.72)'; c.fillRect(0, 0, W, H);
+  const kyo = HERO.id === 'kyoko', im = IMG[kyo ? 'ult_end_kyo' : 'ult_end_ren'] || IMG[kyo ? 'op_k_face' : 'op_face'];
+  if (im?.naturalWidth) { const sc = H / im.naturalHeight, w = im.naturalWidth * sc, sl = Math.max(0, 1 - st / 0.3) * -120; c.save(); c.beginPath(); c.moveTo(0, 0); c.lineTo(520, 0); c.lineTo(440, H); c.lineTo(0, H); c.clip(); c.globalAlpha = Math.min(1, st * 4); c.drawImage(im, sl + 260 - w / 2, 0, w, H);
+    const g = c.createLinearGradient(260, 0, 520, 0); g.addColorStop(0, 'rgba(4,2,10,0)'); g.addColorStop(1, 'rgba(4,2,10,0.95)'); c.fillStyle = g; c.fillRect(0, 0, 520, H); c.restore();
+    c.save(); c.strokeStyle = kyo ? '#ff4a6a' : '#8a5aff'; c.lineWidth = 4; c.beginPath(); c.moveTo(520, 0); c.lineTo(440, H); c.stroke(); c.restore(); }
+  c.textAlign = 'left'; c.font = '72px Bangers, Impact'; c.lineWidth = 8; c.strokeStyle = '#120410'; c.strokeText('PAUSED', PAUSE_X, 150); c.fillStyle = '#ffd23a'; c.fillText('PAUSED', PAUSE_X, 150);
+  c.font = '700 26px Oswald, sans-serif'; ['RESUME', 'MOVE LIST', 'OPTIONS  ▸', 'GOD MODE' + (godOn() ? ' (ON)' : '') + '  ▸', 'QUIT TO TITLE'].forEach((t, i) => { const y = PAUSE_Y + i * 44, on = i === menuI; if (on) { c.fillStyle = 'rgba(255,90,176,0.2)'; c.fillRect(PAUSE_X - 20, y - 30, 340, 40); cursor(PAUSE_X - 2, y - 10); } c.fillStyle = on ? '#fff' : '#9080b0'; c.fillText(t, PAUSE_X + 26, y); });
+  // the stage map: one node per room, current one pulsing
+  const r = game.room, hh = heroOf(r), act = r.act || 1, rooms = ROOMS.filter((q) => heroOf(q) === hh && (q.act || 1) === act), cur = rooms.indexOf(r), n = rooms.length;
+  if (n > 0) { const x0 = PAUSE_X, x1 = W - 40, y = H - 62, dx = n > 1 ? (x1 - x0) / (n - 1) : 0;
+    c.font = '700 13px Oswald, sans-serif'; c.fillStyle = '#ffd23a'; c.fillText(stageTag(), x0, y - 30);
+    c.strokeStyle = 'rgba(200,180,255,0.35)'; c.lineWidth = 3; c.beginPath(); c.moveTo(x0, y); c.lineTo(x0 + dx * (n - 1), y); c.stroke();
+    c.strokeStyle = '#ff5ab0'; c.beginPath(); c.moveTo(x0, y); c.lineTo(x0 + dx * Math.max(0, cur), y); c.stroke();
+    rooms.forEach((q, i) => { const x = x0 + dx * i, on = i === cur, done = i < cur, boss = q.exit.kind === 'boss' || !!q.boss; const R = on ? 9 + Math.sin(st * 8) * 2 : boss ? 8 : 6;
+      c.fillStyle = on ? '#ff5ab0' : done ? '#c080ff' : '#3a2a4a'; c.strokeStyle = boss ? '#ff3040' : '#e8e0ff'; c.lineWidth = 2; c.beginPath(); if (boss) { c.moveTo(x, y - R - 2); c.lineTo(x + R + 2, y); c.lineTo(x, y + R + 2); c.lineTo(x - R - 2, y); c.closePath(); } else c.arc(x, y, R, 0, 7); c.fill(); c.stroke();
+      if (on) { c.font = '700 11px Oswald, sans-serif'; c.textAlign = i === n - 1 ? 'right' : i === 0 ? 'left' : 'center'; c.fillStyle = '#fff'; c.fillText(q.title.replace(/^.* - /, '').slice(0, 30), x, y + 26); c.textAlign = 'left'; } });
+  }
+  drawMenuFx();
 }
 // the move list (pause menu, v21): every string, the enders and the advanced tricks for the fighter in play
 function drawMoves() {
@@ -391,6 +535,7 @@ function render() {
     case 'title': drawTitle(); break;
     case 'select': drawSelect(); break;
     case 'god': drawGod(); break;
+    case 'options': drawOptions(); break;
     case 'intro': drawIntro(c, introT); break;
     case 'cs': drawStageCs(c, csKey, introT); break;
     case 'card': drawCard(st); break;
@@ -398,8 +543,7 @@ function render() {
     case 'play': case 'pause': case 'over': case 'clear': case 'moves': {
       game.draw(c); if (!game.introMusic()) hud(game);
       if (game.fade > 0) { c.fillStyle = `rgba(0,0,0,${game.fade})`; c.fillRect(0, 0, W, H); }
-      if (scene === 'pause') { c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(0, 0, W, H); c.textAlign = 'center'; c.font = '64px Bangers, Impact'; c.fillStyle = '#ffd23a'; c.fillText('PAUSED', W / 2, 190);
-        c.font = '700 26px Oswald'; ['RESUME', 'MOVE LIST', 'GOD MODE' + (godOn() ? ' (ON)' : '') + '  ▸', TOUCH_LBL(), STARS_LBL(), 'QUIT TO TITLE'].forEach((t, i) => { c.fillStyle = i === menuI ? '#fff' : '#9080b0'; c.fillText((i === menuI ? '▶ ' : '') + t, W / 2, 240 + i * 42); }); c.textAlign = 'left'; }
+      if (scene === 'pause') drawPause();
       if (scene === 'moves') drawMoves();
       if (scene === 'over') { c.fillStyle = 'rgba(40,0,0,0.6)'; c.fillRect(0, 0, W, H); c.textAlign = 'center'; c.font = '90px Bangers, Impact'; c.fillStyle = '#ff3040'; c.fillText('GAME OVER', W / 2, 240); c.font = '700 22px Oswald'; c.fillStyle = '#fff'; if (st > 1.5) c.fillText('PRESS HIT TO CONTINUE FROM ' + ROOMS[game.ri].title, W / 2, 300); c.textAlign = 'left'; }
       if (scene === 'clear') drawClear();
@@ -449,17 +593,31 @@ function drawCard(t: number) {
   const fo = st > 3.0 ? Math.min(1, (st - 3.0) / 0.4) : 0; if (fo > 0) { c.fillStyle = `rgba(0,0,0,${fo})`; c.fillRect(0, 0, W, H); }
   if (st > 3.4 && !roomLoaded()) { c.save(); c.textAlign = 'right'; c.font = '700 18px Oswald, sans-serif'; c.fillStyle = '#ffd23a'; c.globalAlpha = 0.55 + 0.45 * Math.sin(t * 6); c.fillText('LOADING' + '.'.repeat(1 + (Math.floor(t * 3) % 3)), W - 40, H - 34); c.restore(); }
 }
+// (9) the stage-clear results: the hero's painted victory pose, a ranked tally, and a letter grade that slams in
+let gradeHit = false;
 function drawClear() {
-  const g = game; c.fillStyle = `rgba(0,0,0,${Math.min(0.7, st)})`; c.fillRect(0, 0, W, H);
-  c.save(); c.translate(W / 2, 140); c.rotate(-0.05); c.fillStyle = '#c0101a'; c.beginPath(); c.moveTo(-360, -50); c.lineTo(380, -50); c.lineTo(360, 40); c.lineTo(-380, 40); c.closePath(); c.fill(); c.strokeStyle = '#ffd23a'; c.lineWidth = 4; c.stroke();
-  c.font = '84px Bangers, Impact'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText('STAGE CLEAR', 0, 22); c.restore();
-  const rows: [string, string][] = [['TIME', `${Math.floor(g.clock / 60)}:${String(Math.floor(g.clock % 60)).padStart(2, '0')}`], ['BEST COMBO', g.comboBest + ' HITS'], ['DEMONS BANISHED', String(g.kills)], ['SCORE', String(g.score)]];
-  c.font = '700 26px Oswald'; rows.forEach(([k, v], i) => { if (st < 0.6 + i * 0.4) return; c.textAlign = 'left'; c.fillStyle = '#c8b8e8'; c.fillText(k, W / 2 - 240, 250 + i * 44); c.textAlign = 'right'; c.fillStyle = '#ffd23a'; c.fillText(v, W / 2 + 240, 250 + i * 44); });
-  if (st > 2.4) { c.textAlign = 'center'; c.font = '120px Bangers, Impact'; c.fillStyle = '#ff5ab0'; c.lineWidth = 8; c.strokeStyle = '#120410'; c.strokeText(rank(g), W / 2 + 330, 330); c.fillText(rank(g), W / 2 + 330, 330); c.font = '700 18px Oswald'; c.fillStyle = '#fff'; c.fillText('RANK', W / 2 + 330, 210); }
-  if (st > 3) { c.textAlign = 'center'; c.font = 'italic 600 20px Georgia, serif'; c.fillStyle = '#f4f0e0'; { const r = game.room; c.fillText(STAGE_END[heroOf(r) + (r.act || 1)] || '', W / 2, H - 40); } }
+  const g = game, kyo = HERO.id === 'kyoko'; c.fillStyle = `rgba(0,0,0,${Math.min(0.78, st)})`; c.fillRect(0, 0, W, H);
+  const im = IMG[kyo ? 'ult_end_kyo' : 'ult_end_ren'];
+  if (im?.naturalWidth && st > 0.3) { const sc = H / im.naturalHeight, w = im.naturalWidth * sc, a = Math.min(1, (st - 0.3) * 2.5), sl = (1 - a) * -80; c.save(); c.beginPath(); c.moveTo(0, 0); c.lineTo(380, 0); c.lineTo(300, H); c.lineTo(0, H); c.clip(); c.globalAlpha = a; c.drawImage(im, sl + 190 - w / 2, 0, w, H);
+    const gg = c.createLinearGradient(160, 0, 380, 0); gg.addColorStop(0, 'rgba(0,0,0,0)'); gg.addColorStop(1, 'rgba(0,0,0,0.9)'); c.fillStyle = gg; c.fillRect(0, 0, 380, H); c.restore(); }
+  c.save(); c.translate(W / 2 + 120, 104); c.rotate(-0.05); c.fillStyle = '#c0101a'; c.beginPath(); c.moveTo(-320, -46); c.lineTo(340, -46); c.lineTo(320, 36); c.lineTo(-340, 36); c.closePath(); c.fill(); c.strokeStyle = '#ffd23a'; c.lineWidth = 4; c.stroke();
+  c.font = '76px Bangers, Impact'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText('STAGE CLEAR', 0, 20); c.restore();
+  const rows: [string, string][] = [['TIME', `${Math.floor(g.clock / 60)}:${String(Math.floor(g.clock % 60)).padStart(2, '0')}`], ['MAX COMBO', g.comboBest + ' HITS'], ['DEMONS BANISHED', String(g.kills)], ['FINISHERS', String(g.finishers)], ['DAMAGE TAKEN', String(Math.round(g.damageTaken))], ['SCORE', String(g.score)]];
+  const X0 = 390, X1 = 690; c.font = '700 24px Oswald'; rows.forEach(([k, v], i) => { const t0 = 0.6 + i * 0.25; if (st < t0) return; const y = 186 + i * 40, sl = Math.max(0, 1 - (st - t0) / 0.15) * 40;
+    c.textAlign = 'left'; c.fillStyle = 'rgba(255,255,255,0.06)'; c.fillRect(X0 - 10, y - 26, X1 - X0 + 20, 34); c.fillStyle = '#c8b8e8'; c.fillText(k, X0 + sl, y); c.textAlign = 'right'; c.fillStyle = '#ffd23a'; c.fillText(v, X1 + sl, y); });
+  const gt = 0.6 + rows.length * 0.25 + 0.3;
+  if (st > gt) { const t = st - gt, k = Math.min(1, t / 0.16), sc = 3.4 - 2.4 * k, R = rank(g), col = R === 'S' ? '#ff3050' : R === 'A' ? '#ffd23a' : R === 'B' ? '#60ff90' : R === 'C' ? '#60c0ff' : '#9a90b0';
+    if (k >= 1 && !gradeHit) { gradeHit = true; sfx('slam'); sfx('boom'); }
+    const sh = k >= 1 && t < 0.4 ? (Math.random() - 0.5) * 10 * (0.4 - t) / 0.4 : 0;
+    c.save(); c.translate(820 + sh, 330 + sh); c.rotate(-0.1); c.scale(sc, sc); c.textAlign = 'center'; c.font = '150px Bangers, Impact'; c.lineWidth = 10; c.strokeStyle = '#120410'; c.strokeText(R, 0, 50); c.fillStyle = col; c.fillText(R, 0, 50); c.restore();
+    c.textAlign = 'center'; c.font = '700 18px Oswald'; c.fillStyle = '#fff'; c.fillText('RANK', 820, 200);
+    if (t < 0.12 && k >= 1) { c.fillStyle = 'rgba(255,255,255,0.4)'; c.fillRect(0, 0, W, H); } }
+  else gradeHit = false;
+  if (st > gt + 0.6) { c.textAlign = 'center'; c.font = 'italic 600 18px Georgia, serif'; c.fillStyle = '#f4f0e0'; { const r = game.room; c.fillText(STAGE_END[heroOf(r) + (r.act || 1)] || '', W / 2 + 120, H - 34); } }
   c.textAlign = 'left';
 }
 
 // test hooks (Playwright)
 (window as any).__nw = { get game() { return game; }, render: () => render(), mus: () => musState(), get S() { return S; }, get selI() { return selI; }, get scene() { return scene; }, next: () => nextStage(), recs: () => recCount(), god: () => G, ult: (h: 'ren' | 'kyoko', k: number) => { S.ult[h] = k; }, godGo: () => godGo(), setScene2: (s: Scene) => { scene = s; }, start: (room = 0, hero?: 'ren' | 'kyoko') => { G.inv = false; if (hero) { S.hero = hero; } setHero(S.hero); applyHeroMoves(S.hero); game = new Game(); game.load(room); scene = 'play'; game.started = true; }, setScene: (s: Scene) => { scene = s; st = 0; }, ROOMS, intro: (hero?: 'ren' | 'kyoko') => { if (hero) S.hero = hero; newGame(false); }, KYO_START, music: (s: string) => music(s), introAt: (t: number) => { introT = t; }, cs: (k: string) => { csKey = k; introT = 0; scene = 'cs'; st = 0; } };
+applyVol();
 ready().then(() => { document.fonts?.ready.then(() => 0); requestAnimationFrame(frame); });

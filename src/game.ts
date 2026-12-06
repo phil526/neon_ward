@@ -355,7 +355,7 @@ export class Game {
   godSpirit = false; godGun: '' | 'pistol' | 'rifle' = ''; godPower = false; godGunT = 0;
   tfx: TrainFx = { time: 0, cam: 0, ri: 0, pass: 0, passDir: 1, nextPass: 6, burst: 0, wasOut: false, cans: [] };
   fin: { e: Enemy; t: number; kind: number; kyo?: boolean; qte?: { fill: number; n: number; rt: number } } | null = null; finGun: { kind: 'rifle' | 'pistol'; ammo: number } | null = null; finCount = 0; finZoom = 0;
-  ultNag = -9; lampHit = new Map<object, number>(); steamT = 0; stepT = 0; bossIntro = 0; bossIntroLen = 2.6; bossSeen = false; rflash = 0; lurch = 0; lurchDir = 1; waves: { x: number; z: number; dir: number; t: number; hit: boolean }[] = []; fires: { x: number; z: number; t: number; life: number; tick: number }[] = []; fireT = 0;
+  ultNag = -9; lampHit = new Map<object, number>(); steamT = 0; stepT = 0; finishers = 0; bossIntro = 0; bossIntroLen = 2.6; bossSeen = false; rflash = 0; lurch = 0; lurchDir = 1; waves: { x: number; z: number; dir: number; t: number; hit: boolean }[] = []; fires: { x: number; z: number; t: number; life: number; tick: number }[] = []; fireT = 0;
   // the Conductor's set pieces: the uncoupled gap, lights out, the windscreen drag to the roof, the rival train
   gapX = 0; uncT = 0; carBack = 0; edgeCd = 0; darkT = 0; darkCd = 0; drag: { t: number; e: Enemy } | null = null; dragFade = 0; onRoof = false; rival: { t: number; life: number } | null = null; rivalCd = 0;
   // the finale: the other fighter leaps in now and then and hits the Last Passenger
@@ -428,7 +428,7 @@ export class Game {
     if (this.style > 0) { this.style = Math.max(0, this.style - dt * (14 + this.style * 0.05)); let r = 0; for (let i = 0; i < STYLE_AT.length; i++) if (this.style >= STYLE_AT[i]) r = i; this.styleRank = Math.min(this.styleRank, r); }
     this.shake = Math.max(0, this.shake - dt * 30);
     const rs = (this.room.shake || 0) * (S.shake ? 1 : 0);
-    this.shakeX = (Math.random() - 0.5) * this.shake + Math.sin(this.time * 9) * rs * 0.6; this.shakeY = (Math.random() - 0.5) * this.shake + Math.sin(this.time * 13.7) * rs;
+    { const sk = S.shake ? 1 : 0; this.shakeX = ((Math.random() - 0.5) * this.shake + Math.sin(this.time * 9) * rs * 0.6) * sk; this.shakeY = ((Math.random() - 0.5) * this.shake + Math.sin(this.time * 13.7) * rs) * sk; }
     this.finZoom += ((this.fin ? 1 : 0) - this.finZoom) * Math.min(1, dt * 6);
     this.tfx.time = this.time; this.tfx.cam = this.cam; updateTrain(this.tfx, this.room, dt, [this.hero, ...this.enemies], sfx);
     if (this.tfx.pass > 1.0 && this.tfx.pass - dt <= 1.0) this.shake = Math.max(this.shake, 5);
@@ -1620,7 +1620,7 @@ export class Game {
     if (t > 2.6) {
       this.fin = null;
       if (f.kind === 3) { e.hp = 0; this.killBoss(e); h.spirit = 100; this.setH('idle'); h.inv = 3; return; }
-      e.hp = 0; e.gone = true; this.enemies = this.enemies.filter((o) => !o.gone); this.kills++; this.score += [2000, 3000, 4000][f.kind] ?? 3000; this.addTag('EXORCISED', 3000); this.addCombo(5);
+      e.hp = 0; e.gone = true; this.enemies = this.enemies.filter((o) => !o.gone); this.kills++; this.finishers++; this.score += [2000, 3000, 4000][f.kind] ?? 3000; this.addTag('EXORCISED', 3000); this.addCombo(5);
       h.spirit = Math.min(100, h.spirit + 50); this.addTag('SPIRIT +50', 0); h.hp = Math.min(100, h.hp + 10); this.setH('idle'); h.inv = 0.6; h.chainT = 0; h.seq = '';
     }
   }
@@ -1669,7 +1669,7 @@ export class Game {
     if (k > 0.7 && k - dt <= 0.7) { this.freeze = 0.18; this.shake = 26; sfx('hitH'); sfx('slam'); this.addTag(SHE.has(bossSkin) ? 'HER OWN CLAW' : 'HIS OWN CLAW', 0); this.light(cx, fl - 140, 300, [255, 60, 40], 1, 0.4);
       this.gore(cx, fl - 140, 70, h.face, 1.1, 1, fl); this.gore(cx, fl - 140, 30, -h.face, 0.8, 0.8, fl); this.parts.push({ x: cx, y: fl - 140, vx: 0, vy: 0, t: 0, life: 0.6, kind: 'ring', col: '#ff3040', s: 240, r: 0, vr: 0 }); }
     if (k > 0.7 && k < 1.6 && Math.random() < 0.7) this.parts.push({ x: cx + rnd(-50, 50), y: fl - rnd(10, 200), vx: rnd(-30, 30), vy: -rnd(30, 90), t: 0, life: 1.4, kind: 'ash', col: Math.random() < 0.5 ? '#1a1418' : '#3a2a2e', s: rnd(3, 6), r: rnd(0, 6), vr: rnd(-4, 4) });
-    if (k > 1.7) { this.fin = null; e.hp = 0; this.killBoss(e); h.spirit = 100; this.setH('idle'); h.inv = 3; }
+    if (k > 1.7) { this.fin = null; e.hp = 0; this.finishers++; this.killBoss(e); h.spirit = 100; this.setH('idle'); h.inv = 3; }
   }
   // ---------- Kyoko's three finishers (her own: tanto, charm + magnum, sealing circle) ----------
   kyoFinisher(kind: number, t0: number, t: number, cx: number, chest: number, fl: number) {
