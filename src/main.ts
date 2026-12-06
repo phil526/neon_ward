@@ -21,6 +21,12 @@ function mapBrowse(dir: number, done: Set<string>, dest: string) {
 }
 
 const cv = document.getElementById('game') as HTMLCanvasElement; const c = cv.getContext('2d')!;
+// v55 (Philip's iPad photo 6 Dec: stage 2 drawn as one giant tilted STYLE bar on black). A drawing step that stops part-way
+// (Safari only) left a zoom/clip in place, so every later frame drew off screen. Every save is counted now, and whatever a
+// frame leaves open is undone before the next one, so one bad step can't wreck the picture for good.
+const BUILD = 'v55'; let ctxDepth = 0, leakNote = '';
+{ const sv = c.save.bind(c), rs = c.restore.bind(c); c.save = () => { ctxDepth++; sv(); }; c.restore = () => { if (ctxDepth > 0) { ctxDepth--; rs(); } }; }
+function unwind(where: string) { if (ctxDepth > 0) { if (!leakNote) { leakNote = `${where}: ${ctxDepth} unclosed (${scene})`; console.warn('[NW] ' + leakNote); } while (ctxDepth > 0) c.restore(); } }
 skinButtons(); initTouch(document.getElementById('touch')!);
 const touchEl = document.getElementById('touch')!;
 function fit() { const k = Math.min(innerWidth / W, innerHeight / H); cv.style.width = W * k + 'px'; cv.style.height = H * k + 'px'; }
@@ -341,7 +347,7 @@ function drawTitle(bgOnly = false) {
   const tg = c.createLinearGradient(0, -90, 0, 0); tg.addColorStop(0, '#ffe680'); tg.addColorStop(0.5, '#ff5ab0'); tg.addColorStop(1, '#8a2aff'); c.fillStyle = tg; c.fillText('NEON WARD', 0, 0);
   c.font = '700 20px Oswald, sans-serif'; c.fillStyle = '#ffd23a'; c.fillText('TOKYO, 1999  •  THE WARD IS FALLING', 6, 40); c.restore();
   if (st < 0.5) { c.fillStyle = `rgba(255,255,255,${Math.max(0, 0.7 - Math.abs(st - 0.35) * 5)})`; c.fillRect(0, 0, W, H); }
-  c.font = '700 13px Oswald, sans-serif'; c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillText('WORKING TITLE  •  VERTICAL SLICE', 66, 236);
+  c.font = '700 13px Oswald, sans-serif'; c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillText('WORKING TITLE  •  VERTICAL SLICE  •  ' + BUILD.toUpperCase(), 66, 236);
   const items = MENU(); c.font = '700 26px Oswald, sans-serif';
   items.forEach((t, i) => { const y = 290 + i * 40; const on = i === menuI; const sx = Math.max(0, 1 - (st - 0.3 - i * 0.07) / 0.25) * -300; c.save(); c.translate(sx, 0); if (on) { c.fillStyle = 'rgba(255,90,176,0.25)'; c.fillRect(56, y - 28, 380, 38); cursor(76, y - 9); c.font = '700 26px Oswald, sans-serif'; } c.fillStyle = on ? '#fff' : '#a898c0'; c.fillText(t, 104, y); c.restore(); });
   drawMenuFx();
@@ -465,11 +471,14 @@ function frame(now: number) {
   // The canvas state is reset every frame, and any error is shown in a red line at the bottom so it can be reported.
   try { while (acc >= 1 / 60) { acc -= 1 / 60; step(1 / 60); } } catch (err) { acc = 0; noteErr('update', err); }
   try { mapAmb(scene === 'map'); } catch { /* */ }
-  try { c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.shadowBlur = 0; if ('filter' in c) c.filter = 'none'; render(); } catch (err) { noteErr('draw', err); try { c.restore(); } catch { /* */ } }
-  if (errMsg && performance.now() - errAt < 15000) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.fillStyle = 'rgba(80,0,0,0.85)'; c.fillRect(0, H - 22, W, 22); c.fillStyle = '#fff'; c.font = '12px monospace'; c.textAlign = 'left'; c.fillText(errMsg.slice(0, 140), 6, H - 7); }
+  unwind('start'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.shadowBlur = 0; c.shadowOffsetX = c.shadowOffsetY = 0; c.shadowColor = 'transparent'; c.setLineDash([]); c.lineDashOffset = 0; c.imageSmoothingEnabled = true; if ('filter' in c) c.filter = 'none';
+  try { render(); } catch (err) { noteErr('draw', err); }
+  unwind('draw'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.shadowBlur = 0;
+  // the error line stays up for a minute after the last error (with the build, so a photo of it says which version)
+  if (errMsg && performance.now() - errAt < 60000) { c.fillStyle = 'rgba(80,0,0,0.85)'; c.fillRect(0, H - 22, W, 22); c.fillStyle = '#fff'; c.font = '12px monospace'; c.textAlign = 'left'; c.fillText((BUILD + ' ' + errMsg).slice(0, 150), 6, H - 7); }
 }
 let errMsg = '', errAt = 0;
-function noteErr(where: string, err: unknown) { const e = err as Error; const m = `${where} ${scene}: ${e?.message || err} ${(e?.stack || '').split('\n')[1]?.trim() || ''}`; if (m !== errMsg) console.error(m); errMsg = m; errAt = performance.now(); }
+function noteErr(where: string, err: unknown) { const e = err as Error; const fr = (e?.stack || '').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith(e?.name || 'Error')).slice(0, 2).map((l) => l.replace(/\(?(https?|file|blob|data):\S*?(:\d+:\d+)\)?$/, '$2')).join(' < '); const m = `${where} ${scene} ${game?.room?.id || ''}: ${e?.message || err} @ ${fr}`; if (m !== errMsg) console.error(m); errMsg = m; errAt = performance.now(); }
 let ultEl: HTMLElement | null = null;
 function step(dt: number) {
   lastDevs = readPad(); st += dt;
@@ -608,7 +617,9 @@ function render() {
       drawStoryMap(c, { t: mapT, heroes: [h], cleared: mapDone(), from: mapFrom, to: mapTo, faces: [HERO.face], sub: STAGE_SUB[mapTo], res: RES, lore: STAGE_SUB, focus: mapFocus || undefined, prompt: mapFocus ? '◀ ▶ CASE FILES   HIT TO GO' : mapT > MAP_TRAVEL[1] ? '◀ ▶ CASE FILES   HIT TO GO' : mapT > 0.8 ? 'HIT TO SKIP' : undefined }); break; }
     case 'into': drawInto(st); break;
     case 'play': case 'pause': case 'over': case 'clear': case 'moves': {
-      game.draw(c); if (!game.introMusic()) hud(game);
+      // v55: the world and the HUD draw separately, so a step that fails in one can't take the other down with it
+      try { game.draw(c); } catch (err) { noteErr('world', err); } unwind('world'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+      try { if (!game.introMusic()) hud(game); } catch (err) { noteErr('hud', err); } unwind('hud'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
       if (game.fade > 0) { c.fillStyle = `rgba(0,0,0,${game.fade})`; c.fillRect(0, 0, W, H); }
       if (scene === 'pause') drawPause();
       if (scene === 'moves') drawMoves();
