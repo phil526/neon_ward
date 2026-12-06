@@ -18,6 +18,8 @@ addEventListener('resize', fit); fit();
 type Scene = 'title' | 'select' | 'intro' | 'into' | 'play' | 'pause' | 'over' | 'clear' | 'card' | 'god' | 'moves' | 'cs';
 let csKey = '';
 // the story cutscene for the stage just loaded, then its title card
+// v36 (Philip 6 Dec: "slow the pace of the game down around 10%"): the fight runs at 90% speed (animations, movement, timers alike)
+const PACE = 0.9;
 function toStage() { const r = game.room, k = heroOf(r) + (r.act || 1); if ((r.act || 1) === 6) preloadVids('end_' + heroOf(r)); if (STAGE_CS[k] && STAGE_CS[k].every((s) => !s.img || IMG[s.img])) { csKey = k; introT = 0; scene = 'cs'; st = 0; music('menu'); return; } scene = 'card'; cardNext = 'play'; st = 0; sfx('boom'); music('menu'); }
 let cardNext: Scene = 'play';
 // stage packs (stages 4-6) stream in after boot: the card holds until the room's pictures are here
@@ -290,7 +292,7 @@ function step(dt: number) {
     case 'into': if (st > 1.8 || (st > 0.4 && ok())) { scene = 'play'; game.hero.st = 'idle'; music('fight'); game.started = true; } break;
     case 'play': {
       if (pad.startP) { scene = 'pause'; menuI = 0; sfx('menuMove'); break; }
-      game.update(dt, pad);
+      game.update(dt * PACE, pad);
       const im = game.introMusic(); if (im === 'hush') stopMusic(); else if (im === 'boss') music(bossTheme());
       else if (game.room.exit.kind === 'boss' && game.enemies.some((e) => e.type === 'boss')) music(bossTheme());
       if (game.over) { scene = 'over'; st = 0; }

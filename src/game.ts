@@ -153,6 +153,8 @@ const M: Record<string, Move> = {
   counter: { anim: [[RH, 0, 0.04], [RH, 1, 9]], fb: [RA, 1], start: 0.05, act: 0.08, rec: 0.16, dmg: 18, kb: 560, lift: 220, reach: 136, lunge: 260, heavy: true, name: 'counter', arc: 'thrust' },
   // grabs: knee to the gut while holding, then the throw
   toss: { anim: [[RX, 5, 9]], fb: [RA, 5], start: 0.02, act: 0.01, rec: 0.22, dmg: 0, kb: 0, lift: 0, reach: -100, lunge: 0, name: 'toss' },
+  // v36 (Philip 6 Dec): heavy while holding = a roundhouse that sends them flying (knee chambered, then the high side kick)
+  rhouse: { anim: [[RL, 6, 0.1], [RH, 4, 9]], fb: [RA, 4], start: 0.1, act: 0.01, rec: 0.3, dmg: 0, kb: 0, lift: 0, reach: -100, lunge: 0, heavy: true, leg: true, name: 'rhouse' },
   pile: { anim: [[RX, 7, 0.12], [RH, 7, 9]], fb: [RA, 5], start: 9, act: 0, rec: 0, dmg: 0, kb: 0, lift: 0, reach: -100, lunge: 0, name: 'pile' },
   // forward + spirit: a bolt of demon energy thrown from the palm
   blast: { anim: [[RH, 0, 0.1], [RH, 1, 9]], fb: [RA, 1], start: 0.1, act: 0.02, rec: 0.24, dmg: 0, kb: 0, lift: 0, reach: 0, lunge: 30, heavy: true, spirit: 17, name: 'blast' },
@@ -326,7 +328,7 @@ export class Hero {
   x = 160; z = 60; y = 0; vx = 0; vy = 0; face = 1; hp = 100; lives = 5; spirit = 34; st: HState = 'idle'; t = 0;
   move: Move | null = null; chain = 0; queued = ''; hitSet = new Set<Enemy | Prop>(); inv = 0; walkT = 0;
   gun: { kind: 'rifle' | 'pistol'; ammo: number } | null = null; fireT = 0; shotT = 0; lastTapX = 0; tapT = 0; airAtk = false; flash = 0; chainT = 0; lights = 0; skidT = 0; landT = 0; seq = ''; bumpT = 0; mash = 0; recoil = 0; grabBy: Enemy | null = null;
-  hold: Enemy | null = null; holdN = 0; kneeT = 0; airDash = false; adT = 0; wallK = false; pile: Enemy | null = null; parryAt = -9; lAt = -9; hAt = -9;
+  hold: Enemy | null = null; holdN = 0; kneeT = 0; rh: Enemy | null = null; rhT = 0; airDash = false; adT = 0; wallK = false; pile: Enemy | null = null; parryAt = -9; lAt = -9; hAt = -9;
   bufA = -9; bufH = -9; launchT = 0; chase = false; airN = 0; charge = 0; charged = false; dcN = 0; dc = 0; qD = -9; qS = -9; qSx = 0;
 }
 
@@ -492,6 +494,7 @@ export class Game {
     if (h.st === 'cine' || h.st === 'dead') return;
     if (manGun(this, dt, p)) return;
     h.kneeT -= dt;
+    if (h.rh) { const e = h.rh; if (h.st !== 'atk' || h.move !== M.rhouse || !e.alive) { if (e.st === 'held') { e.st = 'hurt'; e.t = 0; } h.rh = null; } else { e.x = h.x + h.face * 60; e.z = h.z; e.y = 0; h.rhT -= dt; if (h.rhT <= 0) this.roundLand(); } }
     if (p.attackP) h.lAt = this.time; if (p.tauntP) { h.hAt = this.time; h.parryAt = this.time; }
     h.launchT -= dt; h.dc -= dt;
     // press buffer: a hit pressed while still recovering (stagger, skid, getting up, an ender's follow-through, just before landing) comes out as soon as Ren can move
@@ -527,8 +530,11 @@ export class Game {
       if (h.st === 'walk' && !h.gun && mx * h.face > 0.3) for (const e of this.enemies) {
         if (!e.alive || e.type === 'boss' || e.y > 5) continue;
         const stunned = (e.st === 'hurt' && e.t > -0.05) || (e.dizzy > 0 && (e.st === 'idle' || e.st === 'walk' || e.st === 'hurt'));
-        if (!stunned || (e.d.elite && e.dizzy <= 0)) continue;
-        const dx = (e.x - h.x) * h.face; if (dx < 20 || dx > 80 || Math.abs(e.z - h.z) > 16) continue;
+        // v36 (Philip 6 Dec: both heroes grapple): any ordinary zombie that isn't mid-attack can be grabbed by walking right up to it, Final Fight style;
+        // elites still need to be dizzy, mid-bosses and bosses can't be held
+        const free = !e.d.elite && !MIDS.has(e.type) && (e.st === 'idle' || e.st === 'walk');
+        if ((!stunned && !free) || (e.d.elite && e.dizzy <= 0) || MIDS.has(e.type)) continue;
+        const dx = (e.x - h.x) * h.face; if (dx < 20 || dx > (stunned ? 80 : 62) || Math.abs(e.z - h.z) > 16) continue;
         this.grab(e); return;
       }
       if (h.st !== 'run') { if (Math.abs(mx) + Math.abs(mz) > 0.15) { if (h.st !== 'walk') this.setH('walk'); h.walkT += dt * (0.6 + Math.hypot(mx, mz)); } else if (h.st !== 'idle') this.setH('idle'); }
@@ -642,15 +648,17 @@ export class Game {
         break;
       }
       case 'hold': {
-        // holding a staggered enemy: light = knee (three max), heavy or the third knee = throw, back + attack = throw behind, jump = let go
+        // v36 grapple (Philip 6 Dec): light = knee (two), then forward + light (or a third light) = throw, heavy = roundhouse that sends them flying;
+        // back + light = throw behind, up/down + heavy = throw into the depth of the scene, jump = let go
         const e = h.hold;
         if (!e || e.st !== 'held') { h.hold = null; this.setH('idle'); break; }
         e.x = h.x + h.face * 60; e.z = h.z; e.face = -h.face; e.y = 0;
         const back = p.x * h.face < -0.5;
         // up or down + heavy throws them into the depth of the scene: off the platform edge, out of an open door, off the roof
         if (p.tauntP && Math.abs(p.y) > 0.5 && !back) { this.tossZ(p.y > 0 ? -1 : 1); break; }
-        if ((p.tauntP || (p.attackP && back)) || (p.attackP && h.holdN >= 2)) { this.toss(back ? -h.face : h.face); break; }
-        if (p.attackP) { h.holdN++; h.kneeT = 0.15; h.t = Math.min(h.t, 0.6); this.holdHit(e); if (h.st !== 'hold') break; }
+        if (p.tauntP) { this.roundhouse(); break; }
+        if ((p.attackP && back) || (p.attackP && h.holdN >= 2)) { this.toss(back ? -h.face : h.face); break; }
+        if (p.attackP) { h.holdN++; if (h.holdN === 2) this.addTag('FWD+L THROW / H KICK', 0); h.kneeT = 0.15; h.t = Math.min(h.t, 0.6); this.holdHit(e); if (h.st !== 'hold') break; }
         if (p.jumpP || h.t > 1.6) this.letGo();
         break;
       }
@@ -1002,6 +1010,21 @@ export class Game {
     const ix = e.x - h.face * 10, iy = this.fy(e.z) - 100; this.stars(ix, iy, 4); this.freeze = 0.05; this.shake = Math.max(this.shake, 5); sfx('hit');
     this.addTag(h.holdN > 1 ? 'KNEE x' + h.holdN : 'KNEE', 10);
     if (e.hp <= 0) this.toss(h.face);
+  }
+  roundhouse() {
+    const h = this.hero, e = h.hold; if (!e) return; h.hold = null;
+    h.rh = e; h.rhT = M.rhouse.start; e.st = 'held'; e.t = 0;
+    this.move(M.rhouse); this.setH('atk'); h.hitSet.clear(); h.queued = ''; h.seq = ''; h.chainT = 0; sfx('swingH');
+  }
+  // the kick lands: the body flies across the screen, bowling over anyone in the way and splatting on the wall
+  roundLand() {
+    const h = this.hero, e = h.rh; h.rh = null; if (!e || !e.alive) return;
+    const ch = h.spirit / 100;
+    e.st = 'air'; e.t = 0; e.bounced = false; e.otg = 0; e.x = h.x + h.face * 70; e.y = 60; e.vx = h.face * 1350; e.vy = -330; e.vz = 0; e.spin = h.face * 13; e.jugg++;
+    e.hp -= 16 * (1 + 0.6 * ch); e.hitT = 0.15; e.flash = 0.08; e.hits++; e.lastHitBy = 'round';
+    this.addCombo(1); h.spirit = Math.min(100, h.spirit + 5); this.target = e; this.targetT = 2.5;
+    const ix = e.x - h.face * 20, iy = this.fy(e.z) - 150; this.stars(ix, iy, 8); this.panelAt(ix, iy, 'hit'); this.freeze = 0.09; this.shake = Math.max(this.shake, 14);
+    sfx('hitH'); this.addTag('ROUNDHOUSE', 60);
   }
   toss(dir: number) {
     const h = this.hero, e = h.hold; if (!e) return; h.hold = null;
