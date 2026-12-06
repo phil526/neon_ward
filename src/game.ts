@@ -3033,6 +3033,8 @@ export class Game {
     if (e.burnT > 0 && e.st !== 'dying') { if (Math.floor(this.time * 28) % 2 === 0) { tint = '#ff8a20'; tA = 0.9; } }
     else if (e.st === 'dying' && e.type !== 'rival') { const t = e.t; if (t >= DIE_WHITE) { tint = '#ffffff'; tA = 1; } else if (t >= DIE_FALL * 0.6) { tint = '#ffffff'; tA = Math.floor(t * (9 + t * 16)) % 2 ? 0.92 : 0.12; } }
     if (tint) { /* shot strobe or dying */ }
+    // v48 (Philip 6 Dec): an armoured golem flashes yellow when hit; once the armour breaks it flashes white like everyone else
+    else if (e.flash > 0 && e.burnT <= 0 && this.armoured(e)) { tint = '#ffcc20'; tA = 0.75 * Math.min(1, e.flash / 0.06); }
     else if (e.flash > 0 && e.burnT <= 0) { tint = '#fff4dc'; tA = 0.38 * Math.min(1, e.flash / 0.06); }
     else if (e.st === 'wind' && e.type === 'boss' && FIERCE.has(bossSkin)) { tint = '#ff2020'; tA = Math.min(0.5, e.t * 0.6) * (0.75 + 0.25 * Math.sin(this.time * 26)); }
     else if (e.st === 'wind') { tint = '#ff3030'; tA = Math.min(0.3, e.t * 0.9); }   // a steady red build-up, no strobing
