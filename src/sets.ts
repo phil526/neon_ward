@@ -33,7 +33,7 @@ const free = (e: Enemy) => e.alive && e.type !== 'boss' && e.st !== 'dying' && e
 export function ringOut(g: Game, e: Enemy, tag: string, pts: number, col = '#ffd060') {
   if (e.st === 'dying') return;
   e.hp = 0; g.startDying(e); e.y = 0; g.score += pts; g.addCombo(2); g.addTag(tag, pts); g.shake = Math.max(g.shake, 10); sfx('clank'); sfx('burst');
-  g.hero.spirit = Math.min(100, g.hero.spirit + 8);
+  g.hero.spirit = Math.min(100, g.hero.spirit + 8 * 0.8);
   for (let i = 0; i < 18; i++) g.parts.push({ x: e.x + rnd(-30, 30), y: g.fy(e.z) - rnd(10, 120), vx: rnd(-300, 300), vy: -rnd(100, 480), t: 0, life: 0.6, kind: 'spark', col, s: 2, r: 0, vr: 0 });
 }
 

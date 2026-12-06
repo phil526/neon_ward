@@ -7,6 +7,8 @@ let bossSkin: BossSkin = 'conductor';
 const FIN_ELITE = 4.2, FIN_BOSS = 4.8;
 // Philip 6 Dec: jabs and heavies another 10% slower (on top of the 90% game pace).
 const ATK_PACE = 0.9;
+// Philip 6 Dec 12:12: spirit fills 25% slower (every gain x0.8, so the ultimate takes 25% longer)
+export const SPIRIT_GAIN = 0.8;
 // Philip 6 Dec 11:35: the ground stomp another 10% slower for more impact
 const STOMP_PACE = 0.9;
 // the first bosses (Ren's Conductor, Kyoko's Matron) hunt you: lunges, longer telegraphed wind-ups
@@ -765,7 +767,7 @@ export class Game {
     // a spitter's bile in flight can be swatted out of the air by any blow that meets it
     for (const g of this.globs) {
       const dx = (g.x - h.x) * h.face; if (g.t > 50 || dx < -20 || dx > m.reach + 30 || Math.abs(g.z - h.z) > 26 || g.y < 30 || Math.abs(g.y - (hy + 120)) > 110) continue;
-      g.t = 99; this.addTag('SWATTED!', 60); h.spirit = Math.min(100, h.spirit + 3); sfx('clank'); this.sparks(g.x, this.fy(g.z) - g.y, 8, '#b8ff60', h.face); this.bile(g.x, this.fy(g.z) - g.y, 8, this.fy(g.z));
+      g.t = 99; this.addTag('SWATTED!', 60); h.spirit = Math.min(100, h.spirit + (3) * SPIRIT_GAIN); sfx('clank'); this.sparks(g.x, this.fy(g.z) - g.y, 8, '#b8ff60', h.face); this.bile(g.x, this.fy(g.z) - g.y, 8, this.fy(g.z));
     }
     for (const pr of this.props) {
       if (pr.gone || h.hitSet.has(pr)) continue;
@@ -1023,7 +1025,7 @@ export class Game {
   holdHit(e: Enemy) {
     const h = this.hero; const ch = h.spirit / 100;
     e.hp -= 7 * (1 + 0.6 * ch); e.hitT = 0.12; e.flash = 0.06; e.hits++; e.lastHitBy = 'knee';
-    this.addCombo(1); h.spirit = Math.min(100, h.spirit + 2.6); this.target = e; this.targetT = 2.5;
+    this.addCombo(1); h.spirit = Math.min(100, h.spirit + (2.6) * SPIRIT_GAIN); this.target = e; this.targetT = 2.5;
     const ix = e.x - h.face * 10, iy = this.fy(e.z) - 100; this.stars(ix, iy, 4); this.freeze = 0.05; this.shake = Math.max(this.shake, 5); sfx('hit');
     this.addTag(h.holdN > 1 ? 'KNEE x' + h.holdN : 'KNEE', 10);
     if (e.hp <= 0) this.toss(h.face);
@@ -1039,7 +1041,7 @@ export class Game {
     const ch = h.spirit / 100;
     e.st = 'air'; e.t = 0; e.bounced = false; e.otg = 0; e.x = h.x + h.face * 70; e.y = 60; e.vx = h.face * 1350; e.vy = -330; e.vz = 0; e.spin = h.face * 13; e.jugg++;
     e.hp -= 16 * (1 + 0.6 * ch); e.hitT = 0.15; e.flash = 0.08; e.hits++; e.lastHitBy = 'round';
-    this.addCombo(1); h.spirit = Math.min(100, h.spirit + 5); this.target = e; this.targetT = 2.5;
+    this.addCombo(1); h.spirit = Math.min(100, h.spirit + (5) * SPIRIT_GAIN); this.target = e; this.targetT = 2.5;
     const ix = e.x - h.face * 20, iy = this.fy(e.z) - 150; this.stars(ix, iy, 8); this.panelAt(ix, iy, 'hit'); this.freeze = 0.09; this.shake = Math.max(this.shake, 14);
     sfx('hitH'); this.addTag('ROUNDHOUSE', 60);
   }
@@ -1091,7 +1093,7 @@ export class Game {
     this.slow = 0.4; this.wflash = 0.14; this.freeze = 0.05; this.shake = Math.max(this.shake, 6); sfx('clank'); sfx('hitH');
     const ix = (e.x + h.x) / 2, iy = this.fy(e.z) - 140; this.sparks(ix, iy, 12, '#ffffff'); this.sparks(ix, iy, 6, '#ffd23a'); this.light(ix, iy, 220, [255, 240, 200], 1.1, 0.2);
     e.st = 'hurt'; e.t = -0.35; e.vx = -e.face * 120; e.dizzy = Math.max(e.dizzy, e.d.elite ? 1.2 : 0.8); e.atkHit = true;
-    h.face = Math.sign(e.x - h.x) || h.face; h.spirit = Math.min(100, h.spirit + 12); h.inv = Math.max(h.inv, 0.35);
+    h.face = Math.sign(e.x - h.x) || h.face; h.spirit = Math.min(100, h.spirit + (12) * SPIRIT_GAIN); h.inv = Math.max(h.inv, 0.35);
     if (h.hold) this.letGo();
     h.seq = ''; h.chainT = 0; h.chain = 0; this.startMove('counter'); this.addTag('COUNTER!', 150); this.panelAt(ix, iy, 'big');
     return true;
@@ -1423,7 +1425,7 @@ export class Game {
   pickup(it: Item) {
     const h = this.hero; it.gone = true; this.setH('pick');
     if (it.kind === 'bento') { h.hp = Math.min(100, h.hp + 45); this.tag('BENTO +45 HP'); sfx('eat'); }
-    else if (it.kind === 'coffee') { h.hp = Math.min(100, h.hp + 20); h.spirit = Math.min(100, h.spirit + 20); this.tag('CANNED COFFEE'); sfx('eat'); }
+    else if (it.kind === 'coffee') { h.hp = Math.min(100, h.hp + 20); h.spirit = Math.min(100, h.spirit + (20) * SPIRIT_GAIN); this.tag('CANNED COFFEE'); sfx('eat'); }
     else { h.gun = { kind: it.kind, ammo: it.kind === 'rifle' ? 120 : 12 }; this.tag(it.kind === 'rifle' ? 'ASSAULT RIFLE' : '.44 MAGNUM'); sfx('pickup'); }
   }
 
@@ -1445,7 +1447,7 @@ export class Game {
     this.hitEnemy0(e, dmg, kb, lift, heavy, by);
     if (!broke || e.hp <= 0) return;
     if (e.st === 'hurt') e.t = Math.min(e.t, -0.45);
-    e.cool = Math.max(e.cool, 0.9); this.hero.spirit = Math.min(100, this.hero.spirit + 6);
+    e.cool = Math.max(e.cool, 0.9); this.hero.spirit = Math.min(100, this.hero.spirit + (6) * SPIRIT_GAIN);
     this.addTag('BROKEN!', 120); this.sparks(e.x - e.face * 20, this.fy(e.z) - 150, 7, '#ffe060', Math.sign(kb || this.hero.face)); this.freeze = Math.max(this.freeze, 0.08); sfx('clank');
   }
   hitEnemy0(e: Enemy, dmg: number, kb: number, lift: number, heavy: boolean, by: string) {
@@ -1488,7 +1490,7 @@ export class Game {
     this.target = e; this.targetT = 2.5;
     this.addCombo(1);
     if (by !== 'bowl') this.styleHit(by, airborne);
-    h.spirit = Math.min(100, h.spirit + (by === 'gun' ? 0.6 : 2.6) * (1 + 0.15 * this.styleRank));
+    h.spirit = Math.min(100, h.spirit + ((by === 'gun' ? 0.6 : 2.6) * (1 + 0.15 * this.styleRank)) * SPIRIT_GAIN);
     if ((by === 'upper' || by === 'dragon') && e.type !== 'boss' && !MIDS.has(e.type) && e.hp > 0) h.launchT = 0.55;
     const ix = e.x - Math.sign(kb || h.face) * 18, iy = this.fy(e.z) - e.y - 110 * (e.type === 'boss' ? 1.4 : 1);
     if (by !== 'gun') { this.hitSparks(ix, iy, Math.sign(kb || h.face), heavy); this.stars(ix, iy, heavy ? 7 : 4); this.sparks(ix, iy, heavy ? 6 : 3, heavy ? '#ffd060' : '#ffe8a0', Math.sign(kb || h.face)); this.freeze = heavy ? 0.085 + Math.min(this.combo, 15) * 0.004 : 0.045; this.shake = Math.max(this.shake, heavy ? 9 : 4); sfx(heavy ? 'hitH' : 'hit'); }
@@ -1621,7 +1623,7 @@ export class Game {
       this.fin = null;
       if (f.kind === 3) { e.hp = 0; this.killBoss(e); h.spirit = 100; this.setH('idle'); h.inv = 3; return; }
       e.hp = 0; e.gone = true; this.enemies = this.enemies.filter((o) => !o.gone); this.kills++; this.finishers++; this.score += [2000, 3000, 4000][f.kind] ?? 3000; this.addTag('EXORCISED', 3000); this.addCombo(5);
-      h.spirit = Math.min(100, h.spirit + 50); this.addTag('SPIRIT +50', 0); h.hp = Math.min(100, h.hp + 10); this.setH('idle'); h.inv = 0.6; h.chainT = 0; h.seq = '';
+      h.spirit = Math.min(100, h.spirit + (50) * SPIRIT_GAIN); this.addTag('SPIRIT +50', 0); h.hp = Math.min(100, h.hp + 10); this.setH('idle'); h.inv = 0.6; h.chainT = 0; h.seq = '';
     }
   }
   panelAt(x: number, y: number, kind: 'hit' | 'big' | 'boss' = 'hit') {
@@ -1773,7 +1775,7 @@ export class Game {
     if (h.inv > 0 || h.st === 'knock' || h.st === 'down' || h.st === 'getup' || h.st === 'dead' || h.st === 'cine') return;
     // a dash cancel or an air dash that slips through a blow is a just-dodge: no damage, a beat of slow motion, spirit back
     if (h.dc > 0 || h.adT > 0 && h.st === 'jump') {
-      h.inv = Math.max(h.inv, 0.4); this.slow = Math.max(this.slow, 0.35); h.spirit = Math.min(100, h.spirit + 10); this.justDodges++;
+      h.inv = Math.max(h.inv, 0.4); this.slow = Math.max(this.slow, 0.35); h.spirit = Math.min(100, h.spirit + (10) * SPIRIT_GAIN); this.justDodges++;
       this.addTag('JUST DODGE!', 150); sfx('whoosh'); this.light(h.x, this.fy(h.z) - h.y - 110, 180, [140, 220, 255], 0.6, 0.25); return;
     }
     if (this.god) dmg = 0;
@@ -2027,8 +2029,8 @@ export class Game {
         // bodies flying through the crowd knock the others over
         if (Math.abs(e.vx) > 300) for (const o of this.enemies) if (o !== e && o.alive && o.st !== 'air' && o.st !== 'down' && o.st !== 'dying' && o.type !== 'boss' && Math.abs(o.x - e.x) < 46 && Math.abs(o.z - e.z) < 18 && e.y < 140) {
           this.hitEnemy(o, 12, e.vx * 0.8, 320, true, 'bowl'); e.vx *= 0.8; this.pin++; this.pinT = 1.4;
-          if (this.pin === 3) { this.addTag('PINBALL!', 500); this.hero.spirit = Math.min(100, this.hero.spirit + 10); sfx('burst'); this.light(o.x, this.fy(o.z) - 100, 260, [255, 210, 80], 0.8, 0.3); }
-          else if (this.pin === 5) { this.addTag('MEGA PINBALL!', 1500); this.hero.spirit = Math.min(100, this.hero.spirit + 15); sfx('burst'); }
+          if (this.pin === 3) { this.addTag('PINBALL!', 500); this.hero.spirit = Math.min(100, this.hero.spirit + (10) * SPIRIT_GAIN); sfx('burst'); this.light(o.x, this.fy(o.z) - 100, 260, [255, 210, 80], 0.8, 0.3); }
+          else if (this.pin === 5) { this.addTag('MEGA PINBALL!', 1500); this.hero.spirit = Math.min(100, this.hero.spirit + (15) * SPIRIT_GAIN); sfx('burst'); }
           else if (this.pin < 3) this.addTag('HUMAN BOWLING', 30);
         }
         for (const p of this.props) if (!p.gone && Math.abs(p.x - e.x) < 40 && Math.abs(p.z - e.z) < 20 && e.y < 60 && Math.abs(e.vx) > 200) this.hitProp(p, 40, Math.sign(e.vx));
