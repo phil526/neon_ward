@@ -8,6 +8,9 @@ import { drawIntro, introLen, shotAt, setIntro, STAGE_CS, csLen, drawStageCs, pr
 import { setHero, HERO, idleOf, pickSheet } from './hero';
 import { sfx, music, stopMusic, unlock, recCount, musState, setVolumes, voice } from './audio';
 import { S, saveSettings, DIFFS } from './settings';
+import { drawStoryMap, MAP_TRAVEL } from './storymap';
+// v48 story map between stages: the marker rides from the stage just cleared to the next one
+let mapFrom = '', mapTo = '', mapT = 0;
 
 const cv = document.getElementById('game') as HTMLCanvasElement; const c = cv.getContext('2d')!;
 skinButtons(); initTouch(document.getElementById('touch')!);
@@ -15,7 +18,7 @@ const touchEl = document.getElementById('touch')!;
 function fit() { const k = Math.min(innerWidth / W, innerHeight / H); cv.style.width = W * k + 'px'; cv.style.height = H * k + 'px'; }
 addEventListener('resize', fit); fit();
 
-type Scene = 'title' | 'select' | 'intro' | 'into' | 'play' | 'pause' | 'over' | 'clear' | 'card' | 'god' | 'moves' | 'cs' | 'options';
+type Scene = 'title' | 'select' | 'intro' | 'into' | 'play' | 'pause' | 'over' | 'clear' | 'card' | 'god' | 'moves' | 'cs' | 'options' | 'map';
 let csKey = '';
 // the story cutscene for the stage just loaded, then its title card
 // v37 (Philip 6 Dec: "slow the pace of the game down around 10%"): the fight runs at 90% speed (animations, movement, timers alike)
@@ -447,6 +450,8 @@ function step(dt: number) {
     case 'moves': if (st > 0.2 && (ok() || pad.specialP || pausePick >= 0)) { pausePick = -1; scene = 'pause'; sfx('menuMove'); } break;
     case 'over': if (st > 1.5 && ok()) { // continue from this room
       const ri = game.ri, sc = game.score; game = new Game(); applyGod(game); game.load(ri); game.score = sc; scene = 'play'; music('fight'); } break;
+    case 'map': { const was = mapT; mapT += dt; if (was < MAP_TRAVEL[0] && mapT >= MAP_TRAVEL[0]) sfx('engine'); if (was < MAP_TRAVEL[1] && mapT >= MAP_TRAVEL[1]) sfx('menuOk'); if (was < 0.45 && mapT >= 0.45) sfx('boom');
+      if (mapT > 5.0 || (mapT > 0.8 && ok())) toStage(); break; }
     case 'clear': if (st > 3.4 && ok()) { if (!nextStage()) { const k = 'end_' + heroOf(game.room); if ((game.room.act || 1) === 6 && STAGE_CS[k] && STAGE_CS[k].every((s) => !s.img || IMG[s.img])) { preloadVids(k); csKey = k; introT = 0; scene = 'cs'; st = 0; music('ova'); } else { scene = 'title'; menuI = 0; } } } break;
     case 'card': { if ((st > 3.4 || (st > 0.8 && ok())) && roomLoaded()) { scene = cardNext; st = 0; if (cardNext === 'play') { game.started = true; music('fight'); } } break; }
   }
@@ -540,6 +545,8 @@ function render() {
     case 'intro': drawIntro(c, introT); break;
     case 'cs': drawStageCs(c, csKey, introT); break;
     case 'card': drawCard(st); break;
+    case 'map': { const h = mapTo.slice(0, 3) as 'ren' | 'kyo', act = +mapTo.slice(3), done = new Set<string>(); for (let a = 1; a < act; a++) done.add(h + a);
+      drawStoryMap(c, { t: mapT, heroes: [h], cleared: done, from: mapFrom, to: mapTo, faces: [HERO.face], sub: STAGE_SUB[mapTo], prompt: mapT > 0.8 ? 'PRESS HIT TO SKIP' : undefined }); break; }
     case 'into': drawInto(st); break;
     case 'play': case 'pause': case 'over': case 'clear': case 'moves': {
       game.draw(c); if (!game.introMusic()) hud(game);
@@ -558,7 +565,7 @@ function nextStage(): boolean {
   // a stage whose painted plates aren't in yet stays locked (the clear screen goes back to the title)
   if (!IMG[ROOMS[ri].bg[0]]) return false;
   const o = game; game = new Game(); applyGod(game); game.load(ri); game.score = o.score; game.hero.lives = o.hero.lives; game.hero.spirit = o.hero.spirit;
-  toStage(); return true;
+  mapFrom = heroOf(r) + (r.act || 1); mapTo = heroOf(r) + act; mapT = 0; scene = 'map'; st = 0; music('menu'); return true;
 }
 const stageTag = () => { const r = game.room, k = heroOf(r) + (r.act || 1); return `STAGE ${r.act || 1}: ${STAGE_NAME[k] || ''}`; };
 const STAGE_SUB: Record<string, string> = {
@@ -619,6 +626,6 @@ function drawClear() {
 }
 
 // test hooks (Playwright)
-(window as any).__nw = { get game() { return game; }, render: () => render(), mus: () => musState(), get S() { return S; }, get selI() { return selI; }, get scene() { return scene; }, next: () => nextStage(), recs: () => recCount(), god: () => G, ult: (h: 'ren' | 'kyoko', k: number) => { S.ult[h] = k; }, godGo: () => godGo(), setScene2: (s: Scene) => { scene = s; }, start: (room = 0, hero?: 'ren' | 'kyoko') => { G.inv = false; if (hero) { S.hero = hero; } setHero(S.hero); applyHeroMoves(S.hero); game = new Game(); game.load(room); scene = 'play'; game.started = true; }, setScene: (s: Scene) => { scene = s; st = 0; }, ROOMS, intro: (hero?: 'ren' | 'kyoko') => { if (hero) S.hero = hero; newGame(false); }, KYO_START, music: (s: string) => music(s), introAt: (t: number) => { introT = t; }, cs: (k: string) => { csKey = k; introT = 0; scene = 'cs'; st = 0; } };
+(window as any).__nw = { get game() { return game; }, render: () => render(), mus: () => musState(), get S() { return S; }, get selI() { return selI; }, get scene() { return scene; }, next: () => nextStage(), recs: () => recCount(), god: () => G, ult: (h: 'ren' | 'kyoko', k: number) => { S.ult[h] = k; }, godGo: () => godGo(), setScene2: (s: Scene) => { scene = s; }, start: (room = 0, hero?: 'ren' | 'kyoko') => { G.inv = false; if (hero) { S.hero = hero; } setHero(S.hero); applyHeroMoves(S.hero); game = new Game(); game.load(room); scene = 'play'; game.started = true; }, setScene: (s: Scene) => { scene = s; st = 0; }, ROOMS, intro: (hero?: 'ren' | 'kyoko') => { if (hero) S.hero = hero; newGame(false); }, KYO_START, music: (s: string) => music(s), introAt: (t: number) => { introT = t; }, cs: (k: string) => { csKey = k; introT = 0; scene = 'cs'; st = 0; }, map: (from: string, to: string, t = 0) => { mapFrom = from; mapTo = to; mapT = t; scene = 'map'; st = 0; } };
 applyVol();
 ready().then(() => { document.fonts?.ready.then(() => 0); requestAnimationFrame(frame); });
