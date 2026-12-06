@@ -24,7 +24,7 @@ const cv = document.getElementById('game') as HTMLCanvasElement; const c = cv.ge
 // v55 (Philip's iPad photo 6 Dec: stage 2 drawn as one giant tilted STYLE bar on black). A drawing step that stops part-way
 // (Safari only) left a zoom/clip in place, so every later frame drew off screen. Every save is counted now, and whatever a
 // frame leaves open is undone before the next one, so one bad step can't wreck the picture for good.
-const BUILD = 'v57'; let ctxDepth = 0, leakNote = '';
+const BUILD = 'v58'; let ctxDepth = 0, leakNote = '';
 // v56 diagnostics: add ?debug to the address (or it stays on once used) for a live readout of the game's state in the corner
 // v57: the readout is on for everyone for now (iPad black-screen hunt); ?nodebug turns it off on that device
 const DEBUG = (() => { try { if (/nodebug/.test(location.search + location.hash)) localStorage.setItem('nw_debug', '0'); if (/[?&#]debug/.test(location.search + location.hash)) localStorage.setItem('nw_debug', '1'); return localStorage.getItem('nw_debug') !== '0'; } catch { return !/nodebug/.test(location.search + location.hash); } })();
