@@ -24,7 +24,7 @@ const cv = document.getElementById('game') as HTMLCanvasElement; const c = cv.ge
 // v55 (Philip's iPad photo 6 Dec: stage 2 drawn as one giant tilted STYLE bar on black). A drawing step that stops part-way
 // (Safari only) left a zoom/clip in place, so every later frame drew off screen. Every save is counted now, and whatever a
 // frame leaves open is undone before the next one, so one bad step can't wreck the picture for good.
-const BUILD = 'v58'; let ctxDepth = 0, leakNote = '';
+const BUILD = 'v59'; let ctxDepth = 0, leakNote = '';
 // v56 diagnostics: add ?debug to the address (or it stays on once used) for a live readout of the game's state in the corner
 // v57: the readout is on for everyone for now (iPad black-screen hunt); ?nodebug turns it off on that device
 const DEBUG = (() => { try { if (/nodebug/.test(location.search + location.hash)) localStorage.setItem('nw_debug', '0'); if (/[?&#]debug/.test(location.search + location.hash)) localStorage.setItem('nw_debug', '1'); return localStorage.getItem('nw_debug') !== '0'; } catch { return !/nodebug/.test(location.search + location.hash); } })();
@@ -227,7 +227,9 @@ function hud(g: Game) {
     if (g.wave >= g.room.waves.length && !g.locked) { c.textAlign = 'right'; c.font = '700 16px Oswald'; outline(g.room.exit.label, W - 30, 320, '#ffe0a0'); }
   }
   // room banner (red slanted)
-  if (g.bannerT > 0) { const a = Math.min(1, g.bannerT * 2, (2.2 - g.bannerT) * 4); c.save(); c.globalAlpha = a; c.translate(W / 2 + 60, 236); c.rotate(-0.04); c.fillStyle = '#c0101a'; c.beginPath(); c.moveTo(-300, -30); c.lineTo(320, -30); c.lineTo(300, 30); c.lineTo(-320, 30); c.closePath(); c.fill(); c.strokeStyle = '#ffd23a'; c.lineWidth = 3; c.stroke(); c.font = '44px Bangers, Impact'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText(g.room.title, 0, 16); c.restore(); }
+  // Philip 6 Dec: in a boss room the big black-and-red name drop (bossDrop) is the boss card; the room banner would sit on top of it
+  const bossRoom = g.room.waves.some((w) => w.spawns.some((q) => q.type === 'boss'));
+  if (g.bannerT > 0 && !bossRoom) { const a = Math.min(1, g.bannerT * 2, (2.2 - g.bannerT) * 4); c.save(); c.globalAlpha = a; c.translate(W / 2 + 60, 236); c.rotate(-0.04); c.fillStyle = '#c0101a'; c.beginPath(); c.moveTo(-300, -30); c.lineTo(320, -30); c.lineTo(300, 30); c.lineTo(-320, 30); c.closePath(); c.fill(); c.strokeStyle = '#ffd23a'; c.lineWidth = 3; c.stroke(); c.font = '44px Bangers, Impact'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText(g.room.title, 0, 16); c.restore(); }
 }
 // (6) the boss name slams onto the screen on a red slash with a kanji seal, like an OVA title drop
 const BOSS_SEEN = new WeakMap<object, number>();
