@@ -24,10 +24,12 @@ const cv = document.getElementById('game') as HTMLCanvasElement; const c = cv.ge
 // v55 (Philip's iPad photo 6 Dec: stage 2 drawn as one giant tilted STYLE bar on black). A drawing step that stops part-way
 // (Safari only) left a zoom/clip in place, so every later frame drew off screen. Every save is counted now, and whatever a
 // frame leaves open is undone before the next one, so one bad step can't wreck the picture for good.
-const BUILD = 'v56'; let ctxDepth = 0, leakNote = '';
+const BUILD = 'v57'; let ctxDepth = 0, leakNote = '';
 // v56 diagnostics: add ?debug to the address (or it stays on once used) for a live readout of the game's state in the corner
-const DEBUG = (() => { try { if (/debug/.test(location.search + location.hash)) localStorage.setItem('nw_debug', '1'); if (/nodebug/.test(location.search + location.hash)) localStorage.removeItem('nw_debug'); return localStorage.getItem('nw_debug') === '1'; } catch { return /debug/.test(location.search + location.hash); } })();
-let dbgWorld = '', dbgLeak = '';
+// v57: the readout is on for everyone for now (iPad black-screen hunt); ?nodebug turns it off on that device
+const DEBUG = (() => { try { if (/nodebug/.test(location.search + location.hash)) localStorage.setItem('nw_debug', '0'); if (/[?&#]debug/.test(location.search + location.hash)) localStorage.setItem('nw_debug', '1'); return localStorage.getItem('nw_debug') !== '0'; } catch { return !/nodebug/.test(location.search + location.hash); } })();
+let dbgWorld = '', dbgLeak = '', dbgHud = '', ctxLost = 0, ctxBack = 0, fpsN = 0, fpsAt = 0, fps = 0;
+cv.addEventListener('contextlost', () => { ctxLost++; }); cv.addEventListener('contextrestored', () => { ctxBack++; });
 { const sv = c.save.bind(c), rs = c.restore.bind(c); c.save = () => { ctxDepth++; sv(); }; c.restore = () => { if (ctxDepth > 0) { ctxDepth--; rs(); } }; }
 function unwind(where: string) { if (ctxDepth > 0) { if (!leakNote) { leakNote = `${where}: ${ctxDepth} unclosed (${scene})`; console.warn('[NW] ' + leakNote); } while (ctxDepth > 0) c.restore(); } }
 skinButtons(); initTouch(document.getElementById('touch')!);
@@ -193,6 +195,7 @@ function hud(g: Game) {
     const w = c.measureText(String(g.combo)).width; c.font = '38px Bangers, Impact, sans-serif'; c.strokeText('HITS!', w + 6, 0); c.fillStyle = '#fff'; c.fillText('HITS!', w + 6, 0);
     c.restore(); void k;
   }
+  if (DEBUG) { const m = c.getTransform(); if (m.a !== 1 || m.b || m.c || m.d !== 1 || m.e || m.f) dbgHud = `m[${[m.a, m.b, m.c, m.d, m.e, m.f].map((v) => +v.toFixed(2)).join(',')}] d${ctxDepth} @${g.room?.id} t${g.time.toFixed(1)}`; }
   // style rank (v21): D C B A S, with a bar to the next letter
   if (g.styleRank > lastRank && g.styleRank > 0) { rankT = g.time; sfx('slam'); } lastRank = g.styleRank;
   if (g.time - rankT < 0.7) { const t = g.time - rankT, r = g.styleRank, k = Math.min(1, t / 0.14), sc = 3.2 - 2.2 * k, col = ['#9a90b0', '#60c0ff', '#60ff90', '#ffd23a', '#ff3050'][r];
@@ -477,10 +480,11 @@ function frame(now: number) {
   unwind('start'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.shadowBlur = 0; c.shadowOffsetX = c.shadowOffsetY = 0; c.shadowColor = 'transparent'; c.setLineDash([]); c.lineDashOffset = 0; c.imageSmoothingEnabled = true; if ('filter' in c) c.filter = 'none';
   try { render(); } catch (err) { noteErr('draw', err); }
   unwind('draw'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.shadowBlur = 0;
+  if (DEBUG) { fpsN++; const pn = performance.now(); if (pn - fpsAt > 1000) { fps = Math.round(fpsN * 1000 / (pn - fpsAt)); fpsN = 0; fpsAt = pn; } }
   if (DEBUG) { const g = game, h = g.hero as any, im = g.room ? g.room.bg.map((k: string) => (IMG[k]?.naturalWidth ? 1 : 0)).join('') : '';
     const L = [`${BUILD} ${scene} st${st.toFixed(1)} room ${g.room?.id} bg${im} fade${(g.fade ?? 0).toFixed(2)} started${g.started ? 1 : 0} intro${(g.bossIntro ?? 0).toFixed(1)}`,
       `hero ${Math.round(h?.x ?? 0)},${Math.round(h?.y ?? 0)} ${h?.st} cam${Math.round((g as any).cam ?? 0)} foes${g.enemies?.length} time${(g.time ?? 0).toFixed(1)} css${cv.clientWidth}x${cv.clientHeight}`,
-      `world ${dbgWorld}`, `leak ${dbgLeak || '-'} ${leakNote || ''}`, `err ${errMsg ? errMsg.slice(0, 110) : '-'}`];
+      `world ${dbgWorld}`, `leak ${dbgLeak || '-'} ${leakNote || ''}`, `hud ${dbgHud || '-'} lost${ctxLost}/${ctxBack} fps${fps} dpr${devicePixelRatio} bk${cv.width}x${cv.height}`, `err ${errMsg ? errMsg.slice(0, 110) : '-'}`];
     c.font = '11px monospace'; c.textAlign = 'left'; c.fillStyle = 'rgba(0,0,0,0.75)'; c.fillRect(0, 84, 560, L.length * 14 + 6); c.fillStyle = '#7fff9f'; L.forEach((l, i) => c.fillText(l.slice(0, 92), 4, 97 + i * 14)); }
   // the error line stays up for a minute after the last error (with the build, so a photo of it says which version)
   if (errMsg && performance.now() - errAt < 60000) { c.fillStyle = 'rgba(80,0,0,0.85)'; c.fillRect(0, H - 22, W, 22); c.fillStyle = '#fff'; c.font = '12px monospace'; c.textAlign = 'left'; c.fillText((BUILD + ' ' + errMsg).slice(0, 150), 6, H - 7); }
