@@ -84,6 +84,11 @@ const hexOf = (c: number[]) => '#' + c.map((v) => Math.max(0, Math.min(255, v | 
 const rgba = (c: Rgb, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const hex = (c: Rgb) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
 // each boss's sheet (same 8-frame layout as the Conductor's), falling back to his when it is missing
+const bossX = (): Atlas | null => { const a = (A as unknown as Record<string, Atlas>)[bossSkin + 'X']; return a && a.frames.length >= 8 && a.img.complete && a.img.naturalWidth > 0 ? a : null; };
+// v53 (Philip 6 Dec): every boss goes out on its own painted finisher sheet: 4 frames of mounting damage while the button
+// is mashed, then the boss's own signature thing torn away, the stagger, the collapse and the crumble
+const bossF = (): Atlas | null => { const a = (A as unknown as Record<string, Atlas>)[(bossSkin === 'conductor' ? 'cond' : bossSkin) + 'F']; return a && a.frames.length >= 8 && a.img.complete && a.img.naturalWidth > 0 ? a : null; };
+const FIN_NAME: Record<string, [string, string]> = { conductor: ['CLAW RIP', 'HIS OWN CLAW'], matron: ['CLAW RIP', 'VISITING HOURS ARE OVER'], baron: ['SERPENT RIP', 'THE SERPENT IS DEAD'], abbot: ['STAFF BREAKER', 'PRAYERS UNANSWERED'], kagami: ['MIRROR BREAK', 'SHATTERED'], madam: ['MASK BREAKER', 'UNMASKED'], hag: ['POLE SNAP', 'BACK TO THE RIVER'], anchor: ['CUT THE FEED', 'SIGNAL LOST'], director: ['GAVEL DROP', 'OVERRULED'], lastpass: ['LANTERN OUT', 'END OF THE LINE'], fox: ['TAIL CUTTER', 'THE TAILS FALL'] };
 const bossSheet = (): Atlas => { const k = ({ matron: 'matron', baron: 'baron', abbot: 'abbot', kagami: 'kagami', fox: 'fox', madam: 'madam', hag: 'hag', anchor: 'anchor', director: 'director', lastpass: 'lastpass' } as Record<string, string>)[bossSkin]; const a = k ? (A as unknown as Record<string, Atlas>)[k] : null; return a && a.frames.length >= 8 ? a : A.boss.frames.length ? A.boss : A.brute; };
 import { Pad, blankPad } from './input';
 import { sfx, voice, hush } from './audio';
@@ -317,7 +322,7 @@ interface Sup { t: number; kind: number; a: number; go: boolean; ended: boolean;
 export class Enemy {
   x = 0; z = 50; y = 0; vx = 0; vy = 0; vz = 0; face = -1; hp: number; max: number; st: EState = 'enter'; t = 0; d: EDef;
   hitT = 0; burnT = 0; cool = rnd(0.4, 1.4); hits = 0; armorHits = 0; tgt = 0; tgtT = 0; poise = 0; armBreak = 0; armAt = -9; gone = false; slot = rnd(-1, 1); spin = 0; rot = 0;
-  bounced = false; gb = false; gbKick = 0; clawHp = 150; clawOff = 0; hitFront = true; xf = 0; gp = 3; dizzy = 0; blockT = 0; hurtF = 0; finT = 0; finCd = 0; pat = 'swipe'; swipe = 0; sprint = false; lastHitBy = ''; gun: boolean; ammo = 0; atkHit = false; flash = 0; jugg = 0; mode = 0; tx = 0; otg = 0; scooped = false; tauntT = 0; phase = 0; dgCd = 0; lvCd = 6; guardian = false; away = false; missed = false; diveX = 0; diveZ = 0; drawA: Atlas | null = null; drawI = 0; drawSc = 1; wallN = 0;
+  bounced = false; gb = false; gbKick = 0; clawHp = 150; clawOff = 0; hitFront = true; xf = 0; gp = 3; dizzy = 0; blockT = 0; hurtF = 0; finT = 0; finCd = 0; pat = 'swipe'; swipe = 0; sprint = false; lastHitBy = ''; gun: boolean; ammo = 0; atkHit = false; flash = 0; jugg = 0; mode = 0; tx = 0; otg = 0; scooped = false; tauntT = 0; kdPh = 0; finF = false; phase = 0; dgCd = 0; lvCd = 6; guardian = false; away = false; missed = false; diveX = 0; diveZ = 0; drawA: Atlas | null = null; drawI = 0; drawSc = 1; wallN = 0;
   // how this one comes at you: rushers sprint straight in, circlers orbit for a few seconds then commit,
   // stalkers hang back while others attack but lose patience and come in anyway; gunmen walk in shooting
   temper: 'rush' | 'circle' | 'stalk' | 'gun' = 'stalk'; circleT = 0; ang = rnd(0, 6.28); spinDir = Math.random() < 0.5 ? -1 : 1; waitT = 0; patience = rnd(1.6, 3.2);
@@ -1741,7 +1746,7 @@ export class Game {
         if (q.fill >= 1) {
           q.rt = t; this.freeze = 0.2; this.shake = 30; this.rflash = 0.5; sfx('hitH'); sfx('slam'); sfx('bossRoar'); this.addTag('RIPPED OFF!', 0);
           this.gore(arm.x, arm.y, 60, -e.face, 1, 0.9, fl); this.gibs(arm.x, arm.y, 6, -e.face, fl); this.light(arm.x, arm.y, 260, [255, 40, 40], 0.8, 0.3);
-          this.parts.push({ x: arm.x, y: arm.y, vx: -e.face * 120, vy: -520, t: 0, life: 0.7, kind: 'claw', col: '#140608', s: 1, r: 0, vr: -e.face * 14 });
+          if (bossSkin === 'conductor' || !bossF()) this.parts.push({ x: arm.x, y: arm.y, vx: -e.face * 120, vy: -520, t: 0, life: 0.7, kind: 'claw', col: '#140608', s: 1, r: 0, vr: -e.face * 14 });
         } else if (t > 3.4) {
           // too slow: he throws Ren off and the claw is still his
           this.fin = null; e.st = 'tired'; e.t = 0; e.finT = 0; e.finCd = 0; this.addTag(SHE.has(bossSkin) ? 'SHE THREW YOU OFF' : 'HE THREW YOU OFF', 0); sfx('bossRoar'); this.shake = 16;
@@ -1753,10 +1758,10 @@ export class Game {
     }
     const k = t - q.rt;
     // he staggers, armless; Ren catches the claw and drives it back into his chest
-    if (k > 0.7 && k - dt <= 0.7) { this.freeze = 0.18; this.shake = 26; sfx('hitH'); sfx('slam'); this.addTag(SHE.has(bossSkin) ? 'HER OWN CLAW' : 'HIS OWN CLAW', 0); this.light(cx, fl - 140, 300, [255, 60, 40], 1, 0.4);
+    if (k > 0.7 && k - dt <= 0.7) { this.freeze = 0.18; this.shake = 26; sfx('hitH'); sfx('slam'); this.addTag(bossF() && bossSkin !== 'conductor' ? FIN_NAME[bossSkin]?.[1] || '' : SHE.has(bossSkin) ? 'HER OWN CLAW' : 'HIS OWN CLAW', 0); this.light(cx, fl - 140, 300, [255, 60, 40], 1, 0.4);
       this.gore(cx, fl - 140, 70, h.face, 1.1, 1, fl); this.gore(cx, fl - 140, 30, -h.face, 0.8, 0.8, fl); this.parts.push({ x: cx, y: fl - 140, vx: 0, vy: 0, t: 0, life: 0.6, kind: 'ring', col: '#ff3040', s: 240, r: 0, vr: 0 }); }
     if (k > 0.7 && k < 1.6 && Math.random() < 0.7) this.parts.push({ x: cx + rnd(-50, 50), y: fl - rnd(10, 200), vx: rnd(-30, 30), vy: -rnd(30, 90), t: 0, life: 1.4, kind: 'ash', col: Math.random() < 0.5 ? '#1a1418' : '#3a2a2e', s: rnd(3, 6), r: rnd(0, 6), vr: rnd(-4, 4) });
-    if (k > 1.7) { this.fin = null; e.hp = 0; this.finishers++; this.killBoss(e); h.spirit = 100; this.setH('idle'); h.inv = 3; }
+    if (k > 1.7) { this.fin = null; e.hp = 0; e.finF = true; this.finishers++; this.killBoss(e); h.spirit = 100; this.setH('idle'); h.inv = 3; }
   }
   // ---------- Kyoko's three finishers (her own: tanto, charm + magnum, sealing circle) ----------
   kyoFinisher(kind: number, t0: number, t: number, cx: number, chest: number, fl: number) {
@@ -2187,6 +2192,8 @@ export class Game {
     if (want > e.phase && (e.st === 'idle' || e.st === 'walk' || e.st === 'tired')) {
       // the Conductor changes on screen first: the coat rips open, or the porcelain face cracks and burns
       if (bossSkin === 'conductor' && A.condXform.frames.length >= 8) { e.st = 'xform'; e.t = 0; e.xf = want; e.vx = 0; e.atkHit = false; this.freeze = 0.12; this.shake = 10; sfx('bossRoar'); this.light(e.x, this.fy(e.z) - 160, 420, want === 1 ? [190, 60, 255] : [255, 70, 20], 1.2, 0.6); return; }
+      // v53: bosses with a react sheet are knocked flat first, get up, then change (the roar follows from idle)
+      if (bossSkin !== 'conductor' && bossX() && e.kdPh < want && e.y < 5) { e.kdPh = want; e.st = 'down'; e.t = -0.7; e.vx = -e.face * 320; e.atkHit = true; this.shake = 14; this.freeze = 0.12; sfx('thud'); this.dust(e.x, e.z, 10); return; }
       this.bossPhase(e, want); return;
     }
     switch (e.st) {
@@ -2565,7 +2572,7 @@ export class Game {
         if (f.qte) this.drawQte(c, f);
         const hits = f.qte ? (f.qte.rt < 0 ? [] : [f.qte.rt, f.qte.rt + 0.7]) : f.kyo ? (f.kind === 0 ? [0.95, 1.75] : f.kind === 1 ? [0.45, 1.2] : [0.62, 1.3]) : f.kind === 0 ? [0.95, 1.35] : f.kind === 1 ? [0.45, 1.2] : [0.62, 1.3]; let red = 0; for (const k of hits) if (f.t > k && f.t < k + 0.25) red = Math.max(red, 1 - (f.t - k) / 0.25);
         if (red > 0) { c.fillStyle = `rgba(120,0,10,${0.35 * red})`; c.fillRect(0, 0, W, H); }
-        const name = f.qte ? (bossSkin === 'conductor' ? 'CLAW RIP' : 'DEMON ARM RIP') : (f.kyo ? ['SEVERING DANCE', 'OFUDA BULLET', 'CRIMSON SEAL'] : ['BONE BREAKER', 'DEMON HAND', 'SOUL RIP', 'FINAL EXORCISM'])[f.kind]; const a = f.qte ? Math.min(1, f.t * 3) : Math.min(1, f.t * 3, (2.6 - f.t) * 3);
+        const name = f.qte ? (bossF() ? FIN_NAME[bossSkin]?.[0] || 'DEMON ARM RIP' : bossSkin === 'conductor' ? 'CLAW RIP' : 'DEMON ARM RIP') : (f.kyo ? ['SEVERING DANCE', 'OFUDA BULLET', 'CRIMSON SEAL'] : ['BONE BREAKER', 'DEMON HAND', 'SOUL RIP', 'FINAL EXORCISM'])[f.kind]; const a = f.qte ? Math.min(1, f.t * 3) : Math.min(1, f.t * 3, (2.6 - f.t) * 3);
         c.save(); c.globalAlpha = Math.max(0, a); c.textAlign = 'left'; c.font = 'italic 700 30px Oswald, sans-serif'; c.lineWidth = 6; c.strokeStyle = '#000'; c.fillStyle = '#ff3040';
         c.strokeText(name, 40, H - b + 40); c.fillText(name, 40, H - b + 40); c.font = '700 13px Oswald, sans-serif'; c.fillStyle = '#d0b8ff'; c.fillText('FINISHER', 42, H - b + 12); c.restore();
       }
@@ -3081,11 +3088,24 @@ export class Game {
         else if (e.st === 'tired') { a = CR; i = 3; }
         else if (e.blockT > 0 && (e.st === 'idle' || e.st === 'walk')) { a = CR; i = 2; }
       }
+      // v53 (Philip 6 Dec, more animation for every boss): breathing idle, hit from the front or behind, stun,
+      // knocked flat at each phase change, getting up, and a taunt while a hero is down (each boss's own painted react sheet)
+      const BX = bossSkin !== 'conductor' ? bossX() : null; if (BX && e.st !== 'fin' && e.st !== 'dying') {
+        const heroDown = (this.coop ? this.heroes : [this.hero]).some((o) => o.st === 'down' || o.st === 'knock' || o.st === 'dead');
+        if (e.st === 'idle' && (this.bossIntro > 0 || heroDown)) { a = BX; i = 7; }
+        else if (e.st === 'idle') { a = BX; i = Math.floor(this.time * 1.3) % 2; }
+        else if (e.st === 'hurt') { a = BX; i = e.dizzy > 0 ? 4 : e.hitFront ? 2 : 3; if (e.dizzy > 0) rot = Math.sin(this.time * 4) * 0.05; }
+        else if (e.st === 'tired') { a = BX; i = Math.floor(this.time * 3.2) % 2; }
+        else if (e.st === 'down') { a = BX; i = e.t < 0.35 ? 5 : 6; }
+      }
       if (e.st === 'xform' && A.condXform.frames.length >= 8) { a = A.condXform; i = (e.xf - 1) * 4 + Math.min(3, Math.floor(e.t / 0.27)); }
       if (e.st === 'dying' && bossSkin === 'conductor' && A.condDeath.frames.length >= 8) { a = A.condDeath; i = e.t < 0.9 ? 0 : e.t < 1.7 ? 1 : e.t < 2.6 ? 2 : e.t < 3.2 ? 3 : 7; }
+      if (e.st === 'dying' && e.finF && bossSkin !== 'conductor' && bossF()) { a = bossF()!; i = 7; rot = 0; }
       if (e.st === 'dragc') i = 2;
       if (e.st === 'xleap' || e.st === 'xdive') i = 4; if (e.st === 'xwait') i = e.t > 1.0 && e.t < 1.5 ? 3 : 0;
-      if (e.st === 'fin' && this.fin?.qte) { const q = this.fin.qte; a = e.phase === 2 && A.boss3.frames.length >= 8 ? A.boss3 : e.a; i = 2; finA = q.rt < 0 ? 1 : Math.max(0, 1 - (this.fin.t - q.rt - 1.0) / 0.7); if (q.rt < 0) rot = Math.sin(this.time * 50) * 0.02 * (0.3 + q.fill); }
+      if (e.st === 'fin' && this.fin?.qte) { const q = this.fin.qte; a = e.phase === 2 && A.boss3.frames.length >= 8 ? A.boss3 : e.a; i = 2; finA = q.rt < 0 ? 1 : Math.max(0, 1 - (this.fin.t - q.rt - 1.0) / 0.7); if (q.rt < 0) rot = Math.sin(this.time * 50) * 0.02 * (0.3 + q.fill); 
+        // v53: mounting damage frames while the button is mashed, then the boss's own finisher frames
+        const FF = bossF(); if (FF && (bossSkin !== 'conductor' || q.rt < 0)) { const k = this.fin.t - q.rt; a = FF; i = q.rt < 0 ? Math.min(3, Math.floor(q.fill * 4)) : k < 0.6 ? 4 : k < 1.0 ? 5 : k < 1.3 ? 6 : 7; if (q.rt >= 0) { rot = 0; finA = 1; } } }
     }
     let tint: string | undefined, tA = 0;
     // shot: a hard fire-orange strobe (on/off ~14 times a second) while the bullets keep landing
@@ -3114,7 +3134,7 @@ export class Game {
       c.save(); c.globalCompositeOperation = 'lighter';
       for (let k = 0; k < 2; k++) this.sprite(c, a, i, x + jit + Math.sin(w + k * 2.1) * (boss ? 6 : 3.5), ey - 2 - Math.abs(Math.cos(w * 1.3 + k)) * (boss ? 7 : 4), f, { tint: hc, tintA: 1, rot, alpha: (boss ? 0.2 : 0.11) * (0.8 + 0.2 * Math.sin(w * 2.3 + k)), sc: esc * (1.02 + 0.016 * k) });
       c.restore(); }
-    if (e.st === 'fin' && this.fin?.qte && this.fin.qte.rt >= 0) this.drawArmless(c, e, a, i, x + jit, ey, finA);
+    if (e.st === 'fin' && this.fin?.qte && this.fin.qte.rt >= 0 && (!bossF() || bossSkin === 'conductor')) this.drawArmless(c, e, a, i, x + jit, ey, finA);
     else this.sprite(c, a, i, x + jit, ey, f, { tint, tintA: tA, rot, alpha, sc: esc });
     // the claw, on its own, dragging itself away from him and burning out
     if (cDie && e.t > 3.2 && e.t < 5.8) { const dir = -e.face, k = e.t < 5.0 ? 4 + (Math.floor(e.t * 8) % 2) : 6;
