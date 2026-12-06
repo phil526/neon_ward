@@ -155,9 +155,11 @@ function hud(g: Game) {
     if (boss && bt < 2.6) bossDrop(e.name, bt); }
   // timer
   const m = Math.floor(g.clock / 60), s = Math.floor(g.clock % 60);
-  c.save(); c.fillStyle = 'rgba(10,6,18,0.8)'; c.strokeStyle = '#ff5ab0'; c.lineWidth = 2; c.fillRect(W / 2 - 52, 10, 104, 50); c.strokeRect(W / 2 - 52, 10, 104, 50); c.restore();
-  c.textAlign = 'center'; c.font = '700 13px Oswald, sans-serif'; outline('TIME', W / 2, 25, '#fff'); c.font = '700 28px Oswald, sans-serif'; outline(`${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`, W / 2, 54, '#ffd23a');
-  if (godOn()) { c.font = '700 12px Oswald, sans-serif'; c.textAlign = 'center'; outline('GOD MODE', W / 2, 76, '#ffd23a'); c.textAlign = 'left'; }
+  // Philip 6 Dec: moved right of centre so it clears Ren's panel
+  const TX = 536;
+  c.save(); c.fillStyle = 'rgba(10,6,18,0.8)'; c.strokeStyle = '#ff5ab0'; c.lineWidth = 2; c.fillRect(TX - 52, 10, 104, 50); c.strokeRect(TX - 52, 10, 104, 50); c.restore();
+  c.textAlign = 'center'; c.font = '700 13px Oswald, sans-serif'; outline('TIME', TX, 25, '#fff'); c.font = '700 28px Oswald, sans-serif'; outline(`${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`, TX, 54, '#ffd23a');
+  if (godOn()) { c.font = '700 12px Oswald, sans-serif'; c.textAlign = 'center'; outline('GOD MODE', TX, 76, '#ffd23a'); c.textAlign = 'left'; }
   // stage + weapon
   c.textAlign = 'right'; c.font = '700 15px Oswald, sans-serif'; outline(stageTag(), W - (touch.active ? 70 : 16), 28, '#fff');
   c.save(); if (g.coop) c.translate(0, 58);
