@@ -91,6 +91,33 @@ function brushKanji(c: CanvasRenderingContext2D, cell: number, x: number, y: num
   c.shadowColor = 'rgba(0,0,0,0.9)'; c.shadowBlur = 4; c.shadowOffsetX = 3; c.shadowOffsetY = 3; c.drawImage(SCRATCH.tc, 0, 0, n, n, x - size / 2, y - size / 2, size, size);
   c.restore();
 }
+// v67 the spirit aura around any pose: the frame is stamped several times, swollen and lifted (flame tongues rise off the head and limbs),
+// filled with the painted flame loop tinted per hero, the body itself cut out, then laid on additively behind the hero
+const AURA_REN: [Rgb, Rgb, Rgb] = [[245, 225, 255], [176, 80, 255], [70, 10, 150]], AURA_KYO: [Rgb, Rgb, Rgb] = [[255, 228, 236], [255, 60, 110], [140, 0, 40]];
+type CV2 = HTMLCanvasElement | null; type CX2 = CanvasRenderingContext2D | null;
+const AURA_CV: { c: CV2; x: CX2; m: CV2; mx: CX2; s: CV2; sx: CX2 } = { c: null, x: null, m: null, mx: null, s: null, sx: null };
+const AURA_COPIES = [[0, 2, 1.1, 1.06], [-8, -6, 1.06, 1.1], [8, -6, 1.06, 1.1], [0, -14, 1.02, 1.13], [-6, 3, 1.14, 1.03], [6, 3, 1.14, 1.03]];
+function drawAura(c: CanvasRenderingContext2D, a: Atlas, i: number, x: number, y: number, face: boolean, sc: number, kyo: boolean, k: number, time: number) {
+  const fr = a.frames[i], im = IMG.fx_aura; if (!fr || !im?.naturalWidth) return;
+  const mk = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; return [cv, cv.getContext('2d')!]; };
+  if (!AURA_CV.c) { [AURA_CV.c, AURA_CV.x] = mk(520, 460); [AURA_CV.m, AURA_CV.mx] = mk(520, 460); [AURA_CV.s, AURA_CV.sx] = mk(104, 92); }
+  const ac = AURA_CV.c, ax = AURA_CV.x!, mc = AURA_CV.m!, mx = AURA_CV.mx!, ox = 260, oy = 420;
+  const fl = Math.sin(time * 9) * 3, fl2 = Math.cos(time * 7) * 3;
+  // the mask: swollen copies of the current frame, the higher ones stretched up so the outline breaks into tongues of flame
+  mx.globalCompositeOperation = 'source-over'; mx.clearRect(0, 0, mc.width, mc.height);
+  for (const [dx, dy, s, sy] of AURA_COPIES) { mx.save(); mx.translate(ox + dx + (dy < 0 ? (dx < 0 ? fl : dx > 0 ? fl2 : fl) : 0), oy + dy); mx.scale(s, sy); drawFrame(mx, a, i, 0, 0, face, sc, 0); mx.restore(); }
+  // the fire: three tinted cells of the flame loop side by side, rising, over a hero-coloured floor so the gaps still glow
+  ax.setTransform(1, 0, 0, 1, 0, 0); ax.globalAlpha = 1; ax.globalCompositeOperation = 'source-over'; ax.fillStyle = '#000'; ax.fillRect(0, 0, ac.width, ac.height);
+  const sh = fxSheet('fx_aura', kyo ? AURA_KYO : AURA_REN) || im, cw = im.naturalWidth / 4, ch = im.naturalHeight / 2, n = Math.floor(time * 14) % 8, rise = (time * 160) % 140;
+  for (let j = -1; j <= 1; j++) for (let r = 0; r < 2; r++) ax.drawImage(sh, (n % 4) * cw, Math.floor(n / 4) * ch, cw, ch, ox - 100 + j * 150, oy - 400 - rise + r * 280 + 140, 200, 300);
+  ax.globalCompositeOperation = 'lighter'; ax.fillStyle = kyo ? 'rgba(90,10,35,1)' : 'rgba(50,18,95,1)'; ax.fillRect(0, 0, ac.width, ac.height);
+  // keep it inside the mask, then cut the body out: only the rim glows, the hero stays clean on top
+  ax.globalCompositeOperation = 'destination-in'; ax.drawImage(mc, 0, 0);
+  ax.globalCompositeOperation = 'destination-out'; ax.save(); ax.translate(ox, oy); drawFrame(ax, a, i, 0, 0, face, sc, 0); ax.restore();
+  // a soft wide halo: the same picture shrunk to a fifth and stretched back (a cheap blur that works on every browser)
+  const sc2 = AURA_CV.s!, sx = AURA_CV.sx!; sx.globalCompositeOperation = 'copy'; sx.drawImage(ac, 0, 0, sc2.width, sc2.height);
+  c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = k * 0.7; c.drawImage(sc2, x - ox, y - oy, ac.width, ac.height); c.globalAlpha = k; c.drawImage(ac, x - ox, y - oy); c.restore();
+}
 // v65 a red hanko seal (ult_kanji cell 6 or 7) slammed down: big and faint, then small and solid
 function stampSeal(c: CanvasRenderingContext2D, cell: number, x: number, y: number, size: number, k: number, rot: number) {
   const im = IMG.ult_kanji, sh = keyed('ult_kanji', 3); if (!im?.naturalWidth || !sh) return; const cw = im.naturalWidth / 4, ch = im.naturalHeight / 2;
@@ -2683,7 +2710,6 @@ export class Game {
     }
     // v63: finisher slow motion drains the colour; the manga panels; soul orbs; the EXORCISED stamp; impact frames; the heavier OVA film during an Ultimate
     if (this.finSlow) { c.save(); c.globalCompositeOperation = 'saturation'; c.globalAlpha = 0.9; c.fillStyle = '#808080'; c.fillRect(0, 0, W, H); c.restore(); }
-    if (this.fin && !this.fin.qte && this.fin.kind < 3) this.drawFinPanels(c, this.fin);
     if (this.stampT > 0) this.drawStamp(c, 1.5 - this.stampT);
     if (this.negT > 0) impactFrame(c, 1, this.negT > NEG_T / 2 ? 0 : 1, true);
     if (this.filmK > 0) filmLook(c, this.filmK, this.time);
@@ -2702,22 +2728,6 @@ export class Game {
       c.strokeStyle = '#000'; c.lineWidth = 3; c.beginPath(); for (let k = 0; k < 7; k++) { const an = k * 0.9 + q.v, r1 = 30 * q.s, r2 = (110 + 30 * Math.sin(k * 3.1 + q.v)) * q.s; c.moveTo(x + Math.cos(an) * r1, y + Math.sin(an) * r1 * 0.2); c.lineTo(x + Math.cos(an) * r2, y + Math.sin(an) * r2 * 0.2); } c.stroke(); }
     if (glow > 0) { c.globalCompositeOperation = 'lighter'; const col = heroCol(kyo), g = c.createRadialGradient(x, y, 0, x, y, 130 * q.s); g.addColorStop(0, `rgba(${col},${0.55 * glow})`); g.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g; c.save(); c.translate(x, y); c.scale(1, 0.25); c.translate(-x, -y); c.fillRect(x - 140 * q.s, y - 140 * q.s, 280 * q.s, 280 * q.s); c.restore(); }
     c.restore();
-  }
-  // v63 finisher manga panels: the hero's eyes and the enemy's face slam in as slanted panels, then fly off to show the full shot
-  drawFinPanels(c: CanvasRenderingContext2D, f: { e: Enemy; t: number; byKyo?: boolean }) {
-    const t = f.t, kyo = !!f.byKyo, e = f.e; if (t > 0.8) return;
-    const inA = clamp(t / 0.12, 0, 1), inB = clamp((t - 0.1) / 0.12, 0, 1), out = clamp((t - 0.62) / 0.16, 0, 1);
-    const panel = (pts: number[][], dx: number, draw: () => void) => { c.save(); c.translate(dx, 0); c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath();
-      c.save(); c.clip(); c.fillStyle = '#0a0408'; c.fillRect(0, 0, W, H); draw();
-      // focus lines
-      c.strokeStyle = 'rgba(0,0,0,0.55)'; c.lineWidth = 2; const cx = pts.reduce((s2, p) => s2 + p[0], 0) / pts.length, cy = pts.reduce((s2, p) => s2 + p[1], 0) / pts.length; c.beginPath(); for (let k = 0; k < 28; k++) { const an = k * 0.224 + 0.1; c.moveTo(cx + Math.cos(an) * 170, cy + Math.sin(an) * 70); c.lineTo(cx + Math.cos(an) * 700, cy + Math.sin(an) * 300); } c.stroke(); c.restore();
-      c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.lineWidth = 7; c.strokeStyle = '#000'; c.stroke(); c.lineWidth = 3; c.strokeStyle = '#fff'; c.stroke(); c.restore(); };
-    if (inA > 0) panel([[0, 40], [W * 0.64, 40], [W * 0.58, 205], [0, 205]], (-(1 - ease(inA)) - out) * W, () => {
-      const im = IMG[kyo ? 'ui_kyo_art' : 'op_eyes']; if (!im?.naturalWidth) return; const [sx, sy, sw, sh] = kyo ? [372, 292, 300, 120] : [250, 240, 860, 190]; const dw = W * 0.66, dh = dw * sh / sw; c.drawImage(im, sx, sy, sw, sh, 0, 122 - dh / 2, dw, dh);
-      c.globalCompositeOperation = 'lighter'; c.fillStyle = `rgba(${heroCol(kyo)},0.18)`; c.fillRect(0, 40, W, 170); });
-    if (inB > 0) panel([[W * 0.5, 228], [W, 214], [W, 400], [W * 0.44, 400]], ((1 - ease(inB)) + out) * W, () => {
-      const a = e.drawA || e.a, i = e.drawI ?? 0, fr = a.frames[i]; if (!fr) return; const sc = clamp(190 / (0.5 * fr[3]), 1.2, 3.2), fx = W * 0.74, fy = 236 + fr[5] * sc; c.save(); this.sprite(c, a, i, fx, fy, e.face > 0, { sc, tint: '#ff2030', tintA: 0.18 + 0.12 * Math.sin(t * 40) }); c.restore();
-      c.fillStyle = 'rgba(120,0,10,0.25)'; c.fillRect(0, 200, W, 220); });
   }
   drawOrbs(c: CanvasRenderingContext2D) {
     for (const o of this.orbs) { const k = Math.min(1, o.t / ORB_T), sx = o.x - this.cam, sy = o.y - 40, tx = 200, ty = 62, cx = (sx + tx) / 2, cy = Math.max(110, Math.min(sy, ty + 120) - 60), u = ease(k);
@@ -3083,6 +3093,10 @@ export class Game {
     }
     let sc = 1;
     if (h.st === 'atk' && h.t < (h.move?.start || 0)) sc = 0.97;
+    // v67 spirit aura (Philip: back, fainter, on every animation): the painted flame loop (fx_aura, tinted per hero) poured into a dilated,
+    // rising copy of the hero's current frame, so it hugs whatever pose is on screen (slide, duck, kicks...). Full spirit, the Ultimate, its pose.
+    { const ult = !!this.sup || this.ultPose > 0, full = h.spirit >= 100 && h.st !== 'dead', k = ult ? 0.6 : full ? 0.4 + 0.06 * Math.sin(this.time * 6) : 0;
+      if (k > 0 && IMG.fx_aura?.naturalWidth) drawAura(c, a, i, x, y - bob, f, sc, HERO.id === 'kyoko', k, this.time); }
     // afterimages: red ghosts left behind on the sprint, the air dash, the rising uppercut and the spin kicks
     { const mvn = h.move?.name ?? '', striking = (h.st === 'atk' || h.st === 'jump' && h.airAtk) && GHOST_MOVES.has(mvn) && h.t < (h.move?.start ?? 0) + (h.move?.act ?? 0) + 0.1;
       const on = h.st === 'run' || h.adT > 0 || h.dc > 0 || striking || !!this.sup?.go || this.ultPose > POSE_LEN - 0.3 || !!this.fin && h.st === 'cine' && Math.abs(h.x - (this.ghosts[this.ghosts.length - 1]?.x ?? -999)) > 4;
@@ -3195,8 +3209,8 @@ export class Game {
       case 'held': i = this.hero.pile === e ? d.air : d.hurt; if (this.hero.pile === e) rot = Math.PI * 0.85; else if (this.hero.kneeT > 0.08) rot = -0.12 * e.face; break;
       case 'air': i = d.air; rot = e.rot * 0.15; if (e.jugg && Math.abs(e.vy) < 200) rot = Math.sin(e.rot) * 0.3; break;
       case 'wall': i = d.wall; break;
-      case 'down': i = isCop ? d.air : d.down; if (isCop) rot = -1.3; break;
-      case 'dying': if (e.type === 'boss' || e.type === 'rival' || FLY.has(e.type) || e.t < DIE_FALL) i = d.die; else { i = isCop ? d.air : d.down; if (isCop) rot = -1.3; } break;
+      case 'down': if (isCop && A.copDown.frames.length >= 2) { a = A.copDown; i = 0; } else { i = isCop ? d.air : d.down; if (isCop) rot = -1.3; } break; // v67 riot cops lie flat on their back (painted copDown), not a tipped-over falling pose
+      case 'dying': if (e.type === 'boss' || e.type === 'rival' || FLY.has(e.type) || e.t < DIE_FALL) i = d.die; else if (isCop && A.copDown.frames.length >= 2) { a = A.copDown; i = 1; } else { i = isCop ? d.air : d.down; if (isCop) rot = -1.3; } break;
       case 'leap': i = 4; break; case 'land': i = 5; break; case 'summon': i = 3; break;
     }
     // the flyers: wings beat (or rotors hum) while they hover, wind up, fire; the hostess's neck bite
