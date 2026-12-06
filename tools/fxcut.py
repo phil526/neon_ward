@@ -15,10 +15,8 @@ CUTS = {
   'ren_a1': ('v_ren1', 0.12, 0.49, 1), 'ren_a2': ('v_ren1', 0.88, 1.27, 1), 'ren_a3': ('v_ren1', 1.63, 2.13, 1), 'ren_a4': ('v_ren1', 2.54, 3.08, 1), 'ren_take': ('v_ren1', 3.34, 4.16, 1),
   'ren_kiai': ('v_ren2', 0.10, 1.19, 1), 'ren_rise': ('v_ren2', 1.28, 2.75, 1), 'ren_end': ('v_ren2', 3.08, 4.44, 1), 'ren_hell': ('v_ren2', 4.72, 5.64, 1),
   'ren_h1': ('v_ren3', 0.12, 1.11, 1), 'ren_h2': ('v_ren3', 1.33, 2.06, 1), 'ren_h3': ('v_ren3', 2.38, 3.08, 1), 'ren_die': ('v_ren3', 3.33, 4.84, 1),
-  # Kyoko
-  'kyo_a1': ('v_kyo1', 0.11, 0.36, 1), 'kyo_a2': ('v_kyo1', 1.29, 1.67, 1), 'kyo_a3': ('v_kyo1', 2.62, 3.38, 1), 'kyo_slow': ('v_kyo1', 4.38, 5.08, 1), 'kyo_take': ('v_kyo1', 5.97, 6.53, 1),
-  'kyo_kiai': ('v_kyo2', 0.08, 0.84, 1), 'kyo_rise': ('v_kyo2', 1.19, 2.20, 1), 'kyo_exo': ('v_kyo2', 2.67, 3.90, 1), 'kyo_gone': ('v_kyo2', 4.28, 5.11, 1),
-  'kyo_h1': ('v_kyo3', 0.08, 0.56, 1), 'kyo_h2': ('v_kyo3', 1.39, 1.78, 1), 'kyo_h3': ('v_kyo3', 2.62, 3.04, 1), 'kyo_die': ('v_kyo3', 3.97, 5.13, 1),
+  # Kyoko (v69, Philip 6 Dec: classic OVA heroine, urgent, Japanese words mixed in; voice Roxie)
+  'kyo_a1': ('v_kyoR1', 0.02, 0.52, 1), 'kyo_a2': ('v_kyoR1', 1.39, 2.0, 1), 'kyo_a3': ('v_kyoR1', 2.97, 3.49, 1), 'kyo_a4': ('v_kyoR1', 4.27, 5.06, 1), 'kyo_osoi': ('v_kyoR1', 5.76, 6.48, 1), 'kyo_slow': ('v_kyoR1', 7.06, 7.87, 1), 'kyo_ikuzo': ('v_kyoR1', 8.82, 9.52, 1), 'kyo_take': ('v_kyoR1', 9.99, 10.86, 1), 'kyo_kiai': ('v_kyoR2', 0.02, 1.03, 1), 'kyo_rise': ('v_kyoR2', 1.48, 2.31, 1), 'kyo_rise2': ('v_kyoR2', 2.94, 3.74, 1), 'kyo_exo': ('v_kyoR2', 4.56, 6.69, 1), 'kyo_gone': ('v_kyoR2', 7.44, 9.9, 1), 'kyo_h1': ('v_kyoR3', 0.04, 0.51, 1), 'kyo_h2': ('v_kyoR3', 1.0, 1.71, 1), 'kyo_h3': ('v_kyoR3', 2.28, 3.36, 1), 'kyo_die': ('v_kyoR3', 3.93, 6.14, 1),
   # thugs
   # the possessed (v26): no words, monstrous grunts, snarls, shrieks, death rattles, claw swipes and wet hits
   'z_hurt1': ('z_pain1', 0.45, 0.78, 1), 'z_hurt2': ('z_pain1', 1.20, 1.68, 1), 'z_hurt3': ('z_pain1', 2.03, 2.38, 1),
