@@ -327,7 +327,7 @@ export class Enemy {
 
 export interface Prop { kind: PropDef['kind']; x: number; z: number; hp: number; item?: PropDef['item']; gone: boolean; shake: number }
 export interface Item { kind: 'rifle' | 'pistol' | 'bento' | 'coffee'; x: number; z: number; y: number; vy: number; vx: number; spin: number; t: number; gone: boolean }
-interface P { x: number; y: number; vx: number; vy: number; t: number; life: number; kind: 'star' | 'spark' | 'debris' | 'dust' | 'ash' | 'shell' | 'glass' | 'puff' | 'ring' | 'tracer' | 'flash' | 'crack' | 'spike' | 'gore' | 'gib' | 'splat' | 'slashfx' | 'charm' | 'sealring' | 'charmfly' | 'claw' | 'steam' | 'drop' | 'ripple'; col: string; s: number; r: number; vr: number; x2?: number; y2?: number; floor?: number; front?: boolean }
+interface P { x: number; y: number; vx: number; vy: number; t: number; life: number; kind: 'star' | 'spark' | 'hspark' | 'hburst' | 'debris' | 'dust' | 'ash' | 'shell' | 'glass' | 'puff' | 'ring' | 'tracer' | 'flash' | 'crack' | 'spike' | 'gore' | 'gib' | 'splat' | 'slashfx' | 'charm' | 'sealring' | 'charmfly' | 'claw' | 'steam' | 'drop' | 'ripple'; col: string; s: number; r: number; vr: number; x2?: number; y2?: number; floor?: number; front?: boolean }
 interface Light { x: number; y: number; r: number; col: [number, number, number]; i: number; t: number; life: number }
 interface Tag { text: string; t: number }
 
@@ -423,7 +423,7 @@ export class Game {
       this.bossIntro -= dt; this.updateParts(dt); return; }
     if (this.midIntro > 0) { this.midIntro -= dt; this.updateParts(dt); if (this.midIntro <= 0) this.addTag(midInfo(this.midBoss?.type ?? 'inspector')[2], 0); return; }
     if (this.sup) { this.updateSuper(dt); this.updateParts(dt); for (const l of this.lights) l.t += dt; this.lights = this.lights.filter((l) => l.t < l.life); return; }
-    if (this.freeze > 0) { this.freeze -= dt; this.updateParts(dt * 0.25); return; }
+    if (this.freeze > 0) { this.freeze -= dt; this.updateParts(dt * 0.25); for (const q of this.parts) if (q.kind === 'hspark' || q.kind === 'hburst') { q.t += dt * 0.6; q.x += q.vx * dt * 0.6; q.y += q.vy * dt * 0.6; } return; }
     if (!this.over && !this.cleared) this.clock += dt;
     if (this.style > 0) { this.style = Math.max(0, this.style - dt * (14 + this.style * 0.05)); let r = 0; for (let i = 0; i < STYLE_AT.length; i++) if (this.style >= STYLE_AT[i]) r = i; this.styleRank = Math.min(this.styleRank, r); }
     this.shake = Math.max(0, this.shake - dt * 30);
@@ -1489,7 +1489,7 @@ export class Game {
     h.spirit = Math.min(100, h.spirit + (by === 'gun' ? 0.6 : 2.6) * (1 + 0.15 * this.styleRank));
     if ((by === 'upper' || by === 'dragon') && e.type !== 'boss' && !MIDS.has(e.type) && e.hp > 0) h.launchT = 0.55;
     const ix = e.x - Math.sign(kb || h.face) * 18, iy = this.fy(e.z) - e.y - 110 * (e.type === 'boss' ? 1.4 : 1);
-    if (by !== 'gun') { this.stars(ix, iy, heavy ? 7 : 4); this.sparks(ix, iy, heavy ? 6 : 3, heavy ? '#ffd060' : '#ffe8a0', Math.sign(kb || h.face)); this.freeze = heavy ? 0.085 + Math.min(this.combo, 15) * 0.004 : 0.045; this.shake = Math.max(this.shake, heavy ? 9 : 4); sfx(heavy ? 'hitH' : 'hit'); }
+    if (by !== 'gun') { this.hitSparks(ix, iy, Math.sign(kb || h.face), heavy); this.stars(ix, iy, heavy ? 7 : 4); this.sparks(ix, iy, heavy ? 6 : 3, heavy ? '#ffd060' : '#ffe8a0', Math.sign(kb || h.face)); this.freeze = heavy ? 0.085 + Math.min(this.combo, 15) * 0.004 : 0.045; this.shake = Math.max(this.shake, heavy ? 9 : 4); sfx(heavy ? 'hitH' : 'hit'); }
     // a combo ender lands hard: a longer freeze, the camera kicks with the blow and a two-frame red/black impact frame
     const ender = heavy && melee && ENDERS.has(by) && e.type !== 'boss';
     if (ender || (heavy && melee && e.type === 'boss' && ENDERS.has(by))) { this.freeze = 0.12 + Math.min(this.combo, 20) * 0.004; this.shake = Math.max(this.shake, 14); this.camKick = Math.sign(kb || h.face) * 18; this.impact = 0.09; }
@@ -2276,6 +2276,7 @@ export class Game {
       else if (p.kind === 'puff' || p.kind === 'dust') { p.vx *= 0.92; p.vy *= 0.92; }
       else if (p.kind === 'charmfly') { p.vx *= 0.95; p.vy *= 0.95; p.r += p.vr * dt; }
       else if (p.kind === 'star') { p.vy += 500 * dt; p.vx *= 0.95; }
+      else if (p.kind === 'hspark') { const f = Math.pow(0.004, dt); p.vx *= f; p.vy = p.vy * f + 900 * dt; }
       else if (p.kind === 'spike') { p.x -= p.vx * dt; p.y -= p.vy * dt; }
       else if (p.kind === 'gore' || p.kind === 'gib') {
         p.vy += 1700 * dt;
@@ -2290,6 +2291,14 @@ export class Game {
   stars(x: number, y: number, n: number) {
     for (let i = 0; i < n; i++) { const a = rnd(0, Math.PI * 2), s = rnd(140, 320); this.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 80, t: 0, life: rnd(0.25, 0.45), kind: 'star', col: i % 3 ? '#ffd23a' : '#ffb020', s: rnd(5, 9), r: rnd(0, 6), vr: rnd(-14, 14) }); }
     this.sparks(x, y, n, '#ff8a20');
+  }
+  // Philip 6 Dec: white hit sparks (Fallen City Brawl look): bright white streaks that spray from the contact point
+  // along the blow, slow down and fall, plus a quick white starburst on the hit itself. Heavies throw more and longer.
+  hitSparks(x: number, y: number, dir: number, heavy: boolean) {
+    this.parts.push({ x, y, vx: 0, vy: 0, t: 0, life: heavy ? 0.11 : 0.08, kind: 'hburst', col: '#ffffff', s: heavy ? 46 : 30, r: rnd(0, 1.5), vr: 0 });
+    const n = heavy ? 14 : 8;
+    for (let i = 0; i < n; i++) { const back = i < n * 0.25, a = (dir > 0 ? 0 : Math.PI) + (back ? Math.PI : 0) + rnd(-0.85, 0.85), sp = rnd(380, heavy ? 1100 : 820) * (back ? 0.5 : 1);
+      const off = rnd(8, 26); this.parts.push({ x: x + Math.cos(a) * off, y: y + Math.sin(a) * off, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - rnd(0, 160), t: 0, life: rnd(0.16, heavy ? 0.34 : 0.26), kind: 'hspark', col: '#ffffff', s: rnd(2, heavy ? 4 : 3), r: 0, vr: 0 }); }
   }
   // sparks burst from the contact point; given a direction they fly on along the blow (a 70-degree fan), not all round
   sparks(x: number, y: number, n: number, col: string, dir = 0) { for (let i = 0; i < n; i++) { const a = dir ? (dir > 0 ? 0 : Math.PI) + rnd(-0.6, 0.6) : rnd(0, Math.PI * 2), s = rnd(200, 520) * (dir ? 1.3 : 1); this.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: rnd(0.08, 0.18), kind: 'spark', col, s: rnd(2, 3), r: 0, vr: 0 }); } }
@@ -3129,6 +3138,11 @@ export class Game {
         c.save(); c.translate(x, y); c.rotate(p.r); c.fillStyle = p.col; c.strokeStyle = '#5a2a00'; c.lineWidth = 1.5; c.globalAlpha = Math.min(1, k * 2);
         c.beginPath(); for (let j = 0; j < 10; j++) { const rr = j % 2 ? p.s * 0.45 : p.s; const a = j * Math.PI / 5 - Math.PI / 2; c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } c.closePath(); c.fill(); c.stroke(); c.restore(); break;
       }
+      case 'hspark': { const k2 = 1 - p.t / p.life, len = 0.03 + 0.03 * k2; c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+        c.strokeStyle = `rgba(160,200,255,${0.35 * k2})`; c.lineWidth = p.s * 2.6; c.beginPath(); c.moveTo(x, y); c.lineTo(x - p.vx * len, y - p.vy * len); c.stroke();
+        c.strokeStyle = `rgba(255,255,255,${Math.min(1, k2 * 1.4)})`; c.lineWidth = p.s; c.beginPath(); c.moveTo(x, y); c.lineTo(x - p.vx * len, y - p.vy * len); c.stroke(); c.restore(); break; }
+      case 'hburst': { const k2 = p.t / p.life, R = p.s * (0.6 + 0.6 * k2), a0 = p.r; c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 1 - k2; c.fillStyle = '#ffffff'; c.beginPath();
+        for (let q = 0; q < 16; q++) { const a = a0 + q * Math.PI / 8, rr = q % 2 ? R * 0.16 : R * (q % 4 ? 0.62 : 1); c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fill(); c.restore(); break; }
       case 'spark': c.strokeStyle = p.col; c.globalAlpha = k; c.lineWidth = p.s; c.beginPath(); c.moveTo(x, y); c.lineTo(x - p.vx * 0.03, y - p.vy * 0.03); c.stroke(); c.globalAlpha = 1; break;
       case 'debris': case 'shell': case 'glass': c.save(); c.translate(x, y); c.rotate(p.r); c.globalAlpha = Math.min(1, k * 3); c.fillStyle = p.col; c.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); c.restore(); break;
       case 'dust': c.globalAlpha = k * 0.5; c.fillStyle = p.col; c.beginPath(); c.arc(x, y, p.s * (1.6 - k * 0.6), 0, 7); c.fill(); c.globalAlpha = 1; break;
