@@ -91,6 +91,7 @@ const hex = (c: Rgb) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join
 const bossX = (): Atlas | null => { const a = (A as unknown as Record<string, Atlas>)[bossSkin + 'X']; return a && a.frames.length >= 8 && a.img.complete && a.img.naturalWidth > 0 ? a : null; };
 // v53 (Philip 6 Dec): every boss goes out on its own painted finisher sheet: 4 frames of mounting damage while the button
 // is mashed, then the boss's own signature thing torn away, the stagger, the collapse and the crumble
+const bossW = (): Atlas | null => { const a = (A as unknown as Record<string, Atlas>)[bossSkin + 'W']; return a && a.frames.length >= 8 && a.img.complete && a.img.naturalWidth > 0 ? a : null; };
 const bossF = (): Atlas | null => { const a = (A as unknown as Record<string, Atlas>)[(bossSkin === 'conductor' ? 'cond' : bossSkin) + 'F']; return a && a.frames.length >= 8 && a.img.complete && a.img.naturalWidth > 0 ? a : null; };
 const FIN_NAME: Record<string, [string, string]> = { conductor: ['CLAW RIP', 'HIS OWN CLAW'], matron: ['CLAW RIP', 'VISITING HOURS ARE OVER'], baron: ['SERPENT RIP', 'THE SERPENT IS DEAD'], abbot: ['STAFF BREAKER', 'PRAYERS UNANSWERED'], kagami: ['MIRROR BREAK', 'SHATTERED'], madam: ['MASK BREAKER', 'UNMASKED'], hag: ['POLE SNAP', 'BACK TO THE RIVER'], anchor: ['CUT THE FEED', 'SIGNAL LOST'], director: ['GAVEL DROP', 'OVERRULED'], lastpass: ['LANTERN OUT', 'END OF THE LINE'], fox: ['TAIL CUTTER', 'THE TAILS FALL'] };
 const bossSheet = (): Atlas => { const k = ({ matron: 'matron', baron: 'baron', abbot: 'abbot', kagami: 'kagami', fox: 'fox', madam: 'madam', hag: 'hag', anchor: 'anchor', director: 'director', lastpass: 'lastpass' } as Record<string, string>)[bossSkin]; const a = k ? (A as unknown as Record<string, Atlas>)[k] : null; return a && a.frames.length >= 8 ? a : A.boss.frames.length ? A.boss : A.brute; };
@@ -325,6 +326,7 @@ interface Hound { x: number; z: number; dir: number; hit: Set<Enemy> }
 interface Sup { t: number; kind: number; a: number; go: boolean; ended: boolean; hounds?: Hound[]; sx?: number; tg?: Enemy[]; boomI?: number; booms?: { x: number; y: number; t: number }[]; fromX?: number; toX?: number; hy?: number; lastChip?: number; claws?: { e: Enemy; hx: number; hy: number; got?: boolean }[]; gx?: number; cx?: number; cy?: number; cDir?: number; hitSet?: Set<Enemy>; flashed?: boolean }
 export class Enemy {
   x = 0; z = 50; y = 0; vx = 0; vy = 0; vz = 0; face = -1; hp: number; max: number; st: EState = 'enter'; t = 0; d: EDef;
+  lf = 0; turnAt = -9; lph = -1; xfAt = -9; xfPend = false; // v58 boss walk sheet: turn frame + phase-transformation pose
   hitT = 0; burnT = 0; cool = rnd(0.4, 1.4); hits = 0; armorHits = 0; tgt = 0; tgtT = 0; poise = 0; armBreak = 0; armAt = -9; gone = false; slot = rnd(-1, 1); spin = 0; rot = 0;
   bounced = false; gb = false; gbKick = 0; clawHp = 150; clawOff = 0; hitFront = true; xf = 0; gp = 3; dizzy = 0; blockT = 0; hurtF = 0; finT = 0; finCd = 0; pat = 'swipe'; swipe = 0; sprint = false; lastHitBy = ''; gun: boolean; ammo = 0; atkHit = false; flash = 0; jugg = 0; mode = 0; tx = 0; otg = 0; scooped = false; tauntT = 0; kdPh = 0; finF = false; phase = 0; dgCd = 0; lvCd = 6; guardian = false; away = false; missed = false; diveX = 0; diveZ = 0; drawA: Atlas | null = null; drawI = 0; drawSc = 1; wallN = 0;
   // how this one comes at you: rushers sprint straight in, circlers orbit for a few seconds then commit,
@@ -2473,7 +2475,9 @@ export class Game {
       c.fillStyle = 'rgba(255,30,30,0.18)'; c.beginPath(); c.ellipse(x, yy, 120 * pu, 26 * pu, 0, 0, 7); c.fill(); c.restore(); }
     // floor decals (cracks)
     for (const p of this.parts) if (p.kind === 'crack' || p.kind === 'splat') this.drawPart(c, p, cam);
-    for (const a of this.acid) { const x = a.x - cam, y = this.fy(a.z), k = Math.min(1, a.t * 6) * Math.min(1, (4 - a.t) * 2); c.save(); c.globalAlpha = 0.75 * k; c.fillStyle = '#5a8a10'; c.beginPath(); c.ellipse(x, y, 60, 14, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(x + 30, y + 2, 22, 6, 0, 0, 7); c.ellipse(x - 34, y - 1, 18, 5, 0, 0, 7); c.fill(); c.globalCompositeOperation = 'lighter'; c.fillStyle = `rgba(170,255,60,${0.25 + 0.15 * Math.sin(this.time * 12 + a.x)})`; c.beginPath(); c.ellipse(x, y, 46, 9, 0, 0, 7); c.fill(); c.restore(); if (Math.random() < 0.3) this.parts.push({ x: a.x + rnd(-44, 44), y: y - 4, vx: 0, vy: -rnd(30, 80), t: 0, life: 0.7, kind: 'puff', col: '#8adf3a', s: rnd(4, 7), r: 0, vr: 0 }); }
+    for (const a of this.acid) { const x = a.x - cam, y = this.fy(a.z), k = Math.min(1, a.t * 6) * Math.min(1, (4 - a.t) * 2);
+      if (IMG.fx_bile?.naturalWidth) { const gw = Math.min(1, a.t * 5); c.save(); c.translate(x, y + 12); c.scale(0.5 + 0.5 * gw, 1); drawFx(c, 'fx_bile', 4 + (Math.floor(this.time * 7 + a.x * 0.013) % 4), 0, 0, 70, 0.92 * k, undefined, (a.x | 0) % 2 === 0, true); c.restore(); if (Math.random() < 0.15) this.parts.push({ x: a.x + rnd(-44, 44), y: y - 4, vx: 0, vy: -rnd(30, 80), t: 0, life: 0.7, kind: 'puff', col: '#8adf3a', s: rnd(4, 7), r: 0, vr: 0 }); continue; }
+      c.save(); c.globalAlpha = 0.75 * k; c.fillStyle = '#5a8a10'; c.beginPath(); c.ellipse(x, y, 60, 14, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(x + 30, y + 2, 22, 6, 0, 0, 7); c.ellipse(x - 34, y - 1, 18, 5, 0, 0, 7); c.fill(); c.globalCompositeOperation = 'lighter'; c.fillStyle = `rgba(170,255,60,${0.25 + 0.15 * Math.sin(this.time * 12 + a.x)})`; c.beginPath(); c.ellipse(x, y, 46, 9, 0, 0, 7); c.fill(); c.restore(); if (Math.random() < 0.3) this.parts.push({ x: a.x + rnd(-44, 44), y: y - 4, vx: 0, vy: -rnd(30, 80), t: 0, life: 0.7, kind: 'puff', col: '#8adf3a', s: rnd(4, 7), r: 0, vr: 0 }); }
     if (r.train) { this.tfx.cam = cam; drawCans(c, this.tfx, (z) => this.fy(z)); }
     if (this.panel) this.drawPanel(c, cam);
     if (!r.roof) { this.drawReflections(c, cam); if (this.coop) this.as(this.sup || this.fin || this.drag ? this.lead : 0); }
@@ -2505,7 +2509,10 @@ export class Game {
       c.font = '700 12px Oswald, sans-serif'; c.fillStyle = '#ffd23a'; c.strokeText('PRESS HEAVY', 0, 16); c.fillText('PRESS HEAVY', 0, 16); c.restore(); }
     if (r.roof && this.beamX >= 0) this.drawBeam(c, cam);
     // whistle waves: red shriek rings rolling along the floor
-    for (const w of this.waves) { const x = w.x - cam, y = this.fy(w.z); c.save(); c.globalCompositeOperation = 'lighter'; c.lineWidth = 4;
+    // v58: the painted shockwave (ChatGPT greyscale sheet fx_wave), tinted to the boss's wave colour; the drawn rings are the fallback
+    if (IMG.fx_wave?.naturalWidth) { const wc = BOSS_INFO[bossSkin].wave as Rgb, pal: [Rgb, Rgb, Rgb] = [[255, 255, 255].map((v, i) => (v + wc[i]) >> 1) as Rgb, wc, wc.map((v) => v * 0.35 | 0) as Rgb];
+      for (const w of this.waves) { const x = w.x - cam, y = this.fy(w.z), a = Math.min(1, w.t * 8, (1.6 - w.t) * 3); drawFx(c, 'fx_wave', Math.floor(w.t * 16 + (w.dir > 0 ? 0 : 4)), x, y + 6, 128, a, pal, w.dir < 0); } }
+    else for (const w of this.waves) { const x = w.x - cam, y = this.fy(w.z); c.save(); c.globalCompositeOperation = 'lighter'; c.lineWidth = 4;
       for (let k = 0; k < 3; k++) { { const wc = BOSS_INFO[bossSkin].wave; c.strokeStyle = `rgba(${wc[0]},${Math.min(255, wc[1] + k * 50)},${Math.min(255, wc[2] + k * 40)},${0.7 - k * 0.2})`; } c.beginPath(); c.ellipse(x - w.dir * k * 22, y - 40, 18 + k * 6, 46 - k * 6, 0, w.dir > 0 ? -1.3 : 1.84, w.dir > 0 ? 1.3 : 4.44); c.stroke(); } c.restore(); }
     // burning floor
     for (const f of this.fires) { const x = f.x - cam, y = this.fy(f.z), rr = 60 * Math.min(1, f.t / 0.8), k = Math.min(1, (f.life - f.t) * 2);
@@ -2523,7 +2530,12 @@ export class Game {
     for (const b of this.booms) drawFx(c, 'fx_boom', Math.min(7, Math.floor(b.t / 0.075)), b.x - cam, b.y, 300 * b.s, Math.min(1, (0.6 - b.t) * 4), undefined, false, true);
     drawShots(this, c, cam);
     // spitter bile: glowing green globs in flight
-    for (const g of this.globs) { const x = g.x - cam, y = this.fy(g.z) - g.y; c.save(); c.globalCompositeOperation = 'lighter'; const gg = c.createRadialGradient(x, y, 0, x, y, 32); gg.addColorStop(0, 'rgba(220,255,120,0.95)'); gg.addColorStop(0.4, 'rgba(120,220,40,0.7)'); gg.addColorStop(1, 'rgba(60,140,0,0)'); c.fillStyle = gg; c.fillRect(x - 32, y - 32, 64, 64); c.restore();
+    // v58: painted bile (ChatGPT sheet fx_bile: 0-3 the glob in flight, 4-7 the bubbling puddle), the old drawn blob is the fallback
+    const bileSh = keyed('fx_bile'), bim = IMG.fx_bile;
+    if (bileSh && bim?.naturalWidth) for (const g of this.globs) { const x = g.x - cam, y = this.fy(g.z) - g.y, cw = bim.naturalWidth / 4, ch = bim.naturalHeight / 2, f = Math.floor(this.time * 14 + g.x * 0.01) % 4, sc = 0.26;
+      c.save(); c.globalCompositeOperation = 'lighter'; const gg = c.createRadialGradient(x, y, 0, x, y, 30); gg.addColorStop(0, 'rgba(200,255,90,0.55)'); gg.addColorStop(1, 'rgba(60,140,0,0)'); c.fillStyle = gg; c.fillRect(x - 30, y - 30, 60, 60); c.restore();
+      c.save(); c.translate(x, y); c.rotate(Math.atan2(g.vy, g.vx)); c.drawImage(bileSh, (f % 4) * cw, 0, cw, ch, -(cw - 62) * sc, -ch / 2 * sc, cw * sc, ch * sc); c.restore(); }
+    else for (const g of this.globs) { const x = g.x - cam, y = this.fy(g.z) - g.y; c.save(); c.globalCompositeOperation = 'lighter'; const gg = c.createRadialGradient(x, y, 0, x, y, 32); gg.addColorStop(0, 'rgba(220,255,120,0.95)'); gg.addColorStop(0.4, 'rgba(120,220,40,0.7)'); gg.addColorStop(1, 'rgba(60,140,0,0)'); c.fillStyle = gg; c.fillRect(x - 32, y - 32, 64, 64); c.restore();
       c.save(); c.fillStyle = '#5a9a10'; c.beginPath(); c.ellipse(x, y, 11, 9, Math.atan2(g.vy, g.vx), 0, 7); c.fill(); c.restore(); }
     // demon bolts: a violet-red core with a hot white centre
     for (const b of this.bolts) if (b.kyo) {
@@ -3101,6 +3113,19 @@ export class Game {
         else if (e.st === 'hurt') { a = BX; i = e.dizzy > 0 ? 4 : e.hitFront ? 2 : 3; if (e.dizzy > 0) rot = Math.sin(this.time * 4) * 0.05; }
         else if (e.st === 'tired') { a = BX; i = Math.floor(this.time * 3.2) % 2; }
         else if (e.st === 'down') { a = BX; i = e.t < 0.35 ? 5 : 6; }
+      }
+      // v58 (Philip's boss animation list): each boss's own walk sheet: a 4-frame walk, a turn, the wind-up before a big hit,
+      // the transformation pose (phase change / summoning), and a battered idle in the last phase
+      const BW = bossSkin !== 'conductor' ? bossW() : null; if (BW && e.st !== 'fin' && e.st !== 'dying' && e.y < 5) {
+        if (e.face !== e.lf) { if (e.lf) e.turnAt = this.time; e.lf = e.face; }
+        if (e.lph < 0) e.lph = e.phase; if (e.phase !== e.lph) { e.lph = e.phase; e.xfPend = true; }
+        if (e.xfPend && e.st !== 'down' && e.st !== 'hurt') { e.xfPend = false; e.xfAt = this.time; }
+        const taunt = a === BX && i === 7;
+        if (this.time - e.xfAt < 0.9 && (e.st === 'idle' || e.st === 'walk' || e.st === 'summon')) { a = BW; i = 6; }
+        else if (e.st === 'summon') { a = BW; i = 6; }
+        else if (e.st === 'walk') { a = BW; i = this.time - e.turnAt < 0.16 ? 4 : Math.floor(this.time * 6.5) % 4; }
+        else if (e.st === 'wind') { a = BW; i = 5; }
+        else if (e.st === 'idle' && e.phase >= 2 && !taunt) { a = BW; i = 7; }
       }
       if (e.st === 'xform' && A.condXform.frames.length >= 8) { a = A.condXform; i = (e.xf - 1) * 4 + Math.min(3, Math.floor(e.t / 0.27)); }
       if (e.st === 'dying' && bossSkin === 'conductor' && A.condDeath.frames.length >= 8) { a = A.condDeath; i = e.t < 0.9 ? 0 : e.t < 1.7 ? 1 : e.t < 2.6 ? 2 : e.t < 3.2 ? 3 : 7; }

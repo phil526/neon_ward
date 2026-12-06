@@ -114,12 +114,32 @@ import abbotFP from '../assets/ext/sprites/abbotF.png'; import abbotFJ from '../
 import kagamiFP from '../assets/ext/sprites/kagamiF.png'; import kagamiFJ from '../assets/ext/sprites/kagamiF.json';
 import madamFP from '../assets/ext/sprites/madamF.png'; import madamFJ from '../assets/ext/sprites/madamF.json';
 import condFP from '../assets/ext/sprites/condF.png'; import condFJ from '../assets/ext/sprites/condF.json';
+import matronWP from '../assets/ext/sprites/matronW.png'; import matronWJ from '../assets/ext/sprites/matronW.json';
+import baronWP from '../assets/ext/sprites/baronW.png'; import baronWJ from '../assets/ext/sprites/baronW.json';
+import abbotWP from '../assets/ext/sprites/abbotW.png'; import abbotWJ from '../assets/ext/sprites/abbotW.json';
+import kagamiWP from '../assets/ext/sprites/kagamiW.png'; import kagamiWJ from '../assets/ext/sprites/kagamiW.json';
+import madamWP from '../assets/ext/sprites/madamW.png'; import madamWJ from '../assets/ext/sprites/madamW.json';
+import hagWP from '../assets/ext/sprites/hagW.png'; import hagWJ from '../assets/ext/sprites/hagW.json';
+import lastpassWP from '../assets/ext/sprites/lastpassW.png'; import lastpassWJ from '../assets/ext/sprites/lastpassW.json';
+import directorWP from '../assets/ext/sprites/directorW.png'; import directorWJ from '../assets/ext/sprites/directorW.json';
+import anchorWP from '../assets/ext/sprites/anchorW.png'; import anchorWJ from '../assets/ext/sprites/anchorW.json';
+import foxWP from '../assets/ext/sprites/foxW.png'; import foxWJ from '../assets/ext/sprites/foxW.json';
 export interface Atlas { img: HTMLImageElement; frames: Frame[]; faceRight: boolean }
 
 const img = (src: string) => { const i = new Image(); i.src = src; return i; };
 const atlas = (p: string, j: { frames: number[][] }, faceRight: boolean): Atlas => ({ img: img(p), frames: j.frames as Frame[], faceRight });
 
 export const A = {
+  foxW: atlas(foxWP, foxWJ, true),
+  anchorW: atlas(anchorWP, anchorWJ, true),
+  directorW: atlas(directorWP, directorWJ, true),
+  lastpassW: atlas(lastpassWP, lastpassWJ, true),
+  hagW: atlas(hagWP, hagWJ, true),
+  madamW: atlas(madamWP, madamWJ, true),
+  kagamiW: atlas(kagamiWP, kagamiWJ, true),
+  abbotW: atlas(abbotWP, abbotWJ, true),
+  baronW: atlas(baronWP, baronWJ, true),
+  matronW: atlas(matronWP, matronWJ, true),
   condF: atlas(condFP, condFJ, false),
   madamF: atlas(madamFP, madamFJ, true),
   kagamiF: atlas(kagamiFP, kagamiFJ, true),
