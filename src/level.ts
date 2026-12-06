@@ -28,6 +28,7 @@ export interface Room {
   rain?: boolean;                     // outdoors: rain streaks in front, ripples on the floor
   wet?: boolean;                      // splashes under running feet
   steam?: number[];                   // world x of vents / grates that breathe steam
+  lift?: boolean;                     // v49 Dead Air freight lift: waves come in at each floor (src/lift.ts)
 }
 
 const tube = (x: number, flick = 0): Lamp => ({ x, y: 120, r: 230, col: [190, 255, 225], flick, pool: true });
@@ -411,6 +412,14 @@ export const ROOMS: Room[] = [
       { at: 1500, spawns: [{ type: 'camera', side: 'R', name: 'CAMERAMAN' }, { type: 'camera', side: 'L', delay: 0.5, name: 'CAMERAMAN' }, { type: 'boom', side: 'R', delay: 1.4, name: 'BOOM OPERATOR' }, { type: 'hostess', side: 'L', delay: 2.0, name: 'WEATHER GIRL' }, { type: 'salary', side: 'R', delay: 2.6, name: 'NIGHT SHIFT' }] },
     ],
     props: [{ kind: 'boxes', x: 500, z: 70, item: 'coffee' }, { kind: 'crate', x: 1050, z: 35, item: 'pistol' }, { kind: 'drum', x: 1400, z: 75 }, { kind: 'boxes', x: 1900, z: 50, item: 'bento' }],
+    exit: { kind: 'door', label: 'INTO THE FREIGHT LIFT' },
+  },
+  {
+    // v49 (Philip 6 Dec): up five floors in the freight lift; the doors open on every floor and the dead pour in
+    id: 'r5_lift', stage: 'ren', act: 5, title: 'DEAD AIR - FREIGHT LIFT', bg: ['bg_r5_lift'], bgFallback: ['#0a0c12', '#1c2030'],
+    width: 1083, floorTop: 400, floorBot: 532, dark: 0.26, tint: [6, 8, 16], lift: true,
+    lamps: [{ x: 270, y: 26, r: 260, col: [220, 230, 255] }, { x: 541, y: 26, r: 280, col: [230, 236, 255], flick: 0.2 }, { x: 812, y: 26, r: 260, col: [220, 230, 255] }, { x: 541, y: 260, r: 200, col: [255, 60, 60], flick: 0.1 }],
+    waves: [], props: [],
     exit: { kind: 'door', label: 'INTO STUDIO 6' },
   },
   {
