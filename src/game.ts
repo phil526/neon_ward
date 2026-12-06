@@ -153,7 +153,7 @@ const M: Record<string, Move> = {
   counter: { anim: [[RH, 0, 0.04], [RH, 1, 9]], fb: [RA, 1], start: 0.05, act: 0.08, rec: 0.16, dmg: 18, kb: 560, lift: 220, reach: 136, lunge: 260, heavy: true, name: 'counter', arc: 'thrust' },
   // grabs: knee to the gut while holding, then the throw
   toss: { anim: [[RX, 5, 9]], fb: [RA, 5], start: 0.02, act: 0.01, rec: 0.22, dmg: 0, kb: 0, lift: 0, reach: -100, lunge: 0, name: 'toss' },
-  // v36 (Philip 6 Dec): heavy while holding = a roundhouse that sends them flying (knee chambered, then the high side kick)
+  // v37 (Philip 6 Dec): heavy while holding = a roundhouse that sends them flying (knee chambered, then the high side kick)
   rhouse: { anim: [[RL, 6, 0.1], [RH, 4, 9]], fb: [RA, 4], start: 0.1, act: 0.01, rec: 0.3, dmg: 0, kb: 0, lift: 0, reach: -100, lunge: 0, heavy: true, leg: true, name: 'rhouse' },
   pile: { anim: [[RX, 7, 0.12], [RH, 7, 9]], fb: [RA, 5], start: 9, act: 0, rec: 0, dmg: 0, kb: 0, lift: 0, reach: -100, lunge: 0, name: 'pile' },
   // forward + spirit: a bolt of demon energy thrown from the palm
@@ -531,7 +531,7 @@ export class Game {
       if (h.st === 'walk' && !h.gun && mx * h.face > 0.3) for (const e of this.enemies) {
         if (!e.alive || e.type === 'boss' || e.y > 5) continue;
         const stunned = (e.st === 'hurt' && e.t > -0.05) || (e.dizzy > 0 && (e.st === 'idle' || e.st === 'walk' || e.st === 'hurt'));
-        // v36 (Philip 6 Dec: both heroes grapple): any ordinary zombie that isn't mid-attack can be grabbed by walking right up to it, Final Fight style;
+        // v37 (Philip 6 Dec: both heroes grapple): any ordinary zombie that isn't mid-attack can be grabbed by walking right up to it, Final Fight style;
         // elites still need to be dizzy, mid-bosses and bosses can't be held
         const free = !e.d.elite && !MIDS.has(e.type) && (e.st === 'idle' || e.st === 'walk');
         if ((!stunned && !free) || (e.d.elite && e.dizzy <= 0) || MIDS.has(e.type)) continue;
@@ -649,7 +649,7 @@ export class Game {
         break;
       }
       case 'hold': {
-        // v36 grapple (Philip 6 Dec): light = knee (two), then forward + light (or a third light) = throw, heavy = roundhouse that sends them flying;
+        // v37 grapple (Philip 6 Dec): light = knee (two), then forward + light (or a third light) = throw, heavy = roundhouse that sends them flying;
         // back + light = throw behind, up/down + heavy = throw into the depth of the scene, jump = let go
         const e = h.hold;
         if (!e || e.st !== 'held') { h.hold = null; this.setH('idle'); break; }
