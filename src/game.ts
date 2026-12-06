@@ -337,6 +337,7 @@ const CI_LEN = 10.8, CI_STILLS = 2.4, CI_TICKET = 5.6, CI_CARD = 7.6;
 export class Game {
   room!: Room; ri = 0; hero = new Hero(); enemies: Enemy[] = []; props: Prop[] = []; items: Item[] = []; parts: P[] = []; lights: Light[] = []; bolts: { x: number; z: number; y: number; dir: number; t: number; hit: Set<Enemy>; kyo?: boolean }[] = []; globs: { x: number; z: number; y: number; vx: number; vy: number; vz: number; t: number }[] = []; shots: Shot[] = []; acid: { x: number; z: number; t: number; tick: number }[] = [];
   waveT = 9; cam = 0; lockL = 0; lockR = 0; locked = false; wave = 0; pending: { s: Spawn; t: number }[] = []; time = 0; clock = 0;
+  justDodges = 0;
   score = 0; combo = 0; comboT = 0; comboBest = 0; tags: Tag[] = []; freeze = 0; shake = 0; shakeX = 0; shakeY = 0;
   goT = 0; fade = 0; fadeDir = 0; nextRoom = -1; banner = ''; bannerT = 0; target: Enemy | null = null; targetT = 0;
   over = false; cleared = false; bossDead = 0; beamT = 4; beamX = -1; tunnelT = 0; kills = 0; hitsTotal = 0; damageTaken = 0;
@@ -749,6 +750,11 @@ export class Game {
       if (dx < -18 || dx > reach || Math.abs(e.z - h.z) > 20) continue;
       if (e.y - hy > (m.up ?? 190) || hy - e.y > 150) continue;
       h.hitSet.add(e); this.hitEnemy(e, m.dmg, m.kb * h.face, m.lift, m.heavy || false, m.name);
+    }
+    // a spitter's bile in flight can be swatted out of the air by any blow that meets it
+    for (const g of this.globs) {
+      const dx = (g.x - h.x) * h.face; if (g.t > 50 || dx < -20 || dx > m.reach + 30 || Math.abs(g.z - h.z) > 26 || g.y < 30 || Math.abs(g.y - (hy + 120)) > 110) continue;
+      g.t = 99; this.addTag('SWATTED!', 60); h.spirit = Math.min(100, h.spirit + 3); sfx('clank'); this.sparks(g.x, this.fy(g.z) - g.y, 8, '#b8ff60', h.face); this.bile(g.x, this.fy(g.z) - g.y, 8, this.fy(g.z));
     }
     for (const pr of this.props) {
       if (pr.gone || h.hitSet.has(pr)) continue;
@@ -1421,7 +1427,17 @@ export class Game {
       else if (!this.fin && !this.sup && (h.st === 'idle' || h.st === 'walk')) { this.godGunT += dt; if (this.godGunT > 0.6) { this.godGunT = 0; h.gun = { kind: this.godGun, ammo: this.godGun === 'rifle' ? 120 : 12 }; } }
     }
   }
+  // a blow that lands in the back half of a wind-up breaks the attack: more damage, a longer stagger, spirit back
   hitEnemy(e: Enemy, dmg: number, kb: number, lift: number, heavy: boolean, by: string) {
+    const broke = e.st === 'wind' && e.type !== 'boss' && !FLY.has(e.type) && by !== 'gun' && by !== 'boom' && e.t > e.d.wind * 0.45 && e.alive;
+    if (broke) dmg *= 1.35;
+    this.hitEnemy0(e, dmg, kb, lift, heavy, by);
+    if (!broke || e.hp <= 0) return;
+    if (e.st === 'hurt') e.t = Math.min(e.t, -0.45);
+    e.cool = Math.max(e.cool, 0.9); this.hero.spirit = Math.min(100, this.hero.spirit + 6);
+    this.addTag('BROKEN!', 120); this.sparks(e.x - e.face * 20, this.fy(e.z) - 150, 7, '#ffe060', Math.sign(kb || this.hero.face)); this.freeze = Math.max(this.freeze, 0.08); sfx('clank');
+  }
+  hitEnemy0(e: Enemy, dmg: number, kb: number, lift: number, heavy: boolean, by: string) {
     const h = this.hero;
     const airborne = e.st === 'air' || e.st === 'wall' || FLY.has(e.type) && e.y > 20;
     if (FLY.has(e.type) && e.y > 60 && e.st !== 'air') { this.addTag('KNOCKED OUT OF THE SKY', 150); this.shake = Math.max(this.shake, 6); }
@@ -1464,7 +1480,7 @@ export class Game {
     h.spirit = Math.min(100, h.spirit + (by === 'gun' ? 0.6 : 2.6) * (1 + 0.15 * this.styleRank));
     if ((by === 'upper' || by === 'dragon') && e.type !== 'boss' && !MIDS.has(e.type) && e.hp > 0) h.launchT = 0.55;
     const ix = e.x - Math.sign(kb || h.face) * 18, iy = this.fy(e.z) - e.y - 110 * (e.type === 'boss' ? 1.4 : 1);
-    if (by !== 'gun') { this.stars(ix, iy, heavy ? 7 : 4); this.freeze = heavy ? 0.085 + Math.min(this.combo, 15) * 0.004 : 0.045; this.shake = Math.max(this.shake, heavy ? 9 : 4); sfx(heavy ? 'hitH' : 'hit'); }
+    if (by !== 'gun') { this.stars(ix, iy, heavy ? 7 : 4); this.sparks(ix, iy, heavy ? 6 : 3, heavy ? '#ffd060' : '#ffe8a0', Math.sign(kb || h.face)); this.freeze = heavy ? 0.085 + Math.min(this.combo, 15) * 0.004 : 0.045; this.shake = Math.max(this.shake, heavy ? 9 : 4); sfx(heavy ? 'hitH' : 'hit'); }
     // a combo ender lands hard: a longer freeze, the camera kicks with the blow and a two-frame red/black impact frame
     const ender = heavy && melee && ENDERS.has(by) && e.type !== 'boss';
     if (ender || (heavy && melee && e.type === 'boss' && ENDERS.has(by))) { this.freeze = 0.12 + Math.min(this.combo, 20) * 0.004; this.shake = Math.max(this.shake, 14); this.camKick = Math.sign(kb || h.face) * 18; this.impact = 0.09; }
@@ -1739,13 +1755,18 @@ export class Game {
   hurtHero(dmg: number, dir: number, heavy: boolean) {
     const h = this.hero;
     if (h.inv > 0 || h.st === 'knock' || h.st === 'down' || h.st === 'getup' || h.st === 'dead' || h.st === 'cine') return;
+    // a dash cancel or an air dash that slips through a blow is a just-dodge: no damage, a beat of slow motion, spirit back
+    if (h.dc > 0 || h.adT > 0 && h.st === 'jump') {
+      h.inv = Math.max(h.inv, 0.4); this.slow = Math.max(this.slow, 0.35); h.spirit = Math.min(100, h.spirit + 10); this.justDodges++;
+      this.addTag('JUST DODGE!', 150); sfx('whoosh'); this.light(h.x, this.fy(h.z) - h.y - 110, 180, [140, 220, 255], 0.6, 0.25); return;
+    }
     if (this.god) dmg = 0;
     if (h.hold) this.letGo();
     h.hp -= dmg * [0.6, 1, 1.35][S.diff ?? 1]; this.damageTaken += dmg; h.flash = 0.15; this.combo = 0; this.style *= 0.45; this.styleRank = Math.min(this.styleRank, STYLE_AT.filter((v) => this.style >= v).length - 1); this.shake = Math.max(this.shake, 7); sfx('hurt'); voice(hv(), 'hurt', 0.75);
     this.stars(h.x, this.fy(h.z) - h.y - 120, 3);
     if (h.gun && heavy) { this.items.push({ kind: h.gun.kind, x: h.x, z: h.z, y: 60, vy: -420, vx: -dir * 80, spin: 0, t: 0, gone: false }); h.gun = null; }
     if (heavy || h.hp <= 0) { this.setH('knock'); h.vy = -480; h.vx = dir * 260; h.y = 1; }
-    else { this.setH('hurt'); h.x += dir * 14; }
+    else { this.setH('hurt'); h.x += dir * 14; h.inv = Math.max(h.inv, 0.3); }   // a short breather so three attackers can't chain one hit into the next
   }
   loseLife() {
     const h = this.hero; h.lives--;
@@ -2238,7 +2259,8 @@ export class Game {
     for (let i = 0; i < n; i++) { const a = rnd(0, Math.PI * 2), s = rnd(140, 320); this.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 80, t: 0, life: rnd(0.25, 0.45), kind: 'star', col: i % 3 ? '#ffd23a' : '#ffb020', s: rnd(5, 9), r: rnd(0, 6), vr: rnd(-14, 14) }); }
     this.sparks(x, y, n, '#ff8a20');
   }
-  sparks(x: number, y: number, n: number, col: string) { for (let i = 0; i < n; i++) { const a = rnd(0, Math.PI * 2), s = rnd(200, 520); this.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: rnd(0.08, 0.18), kind: 'spark', col, s: rnd(2, 3), r: 0, vr: 0 }); } }
+  // sparks burst from the contact point; given a direction they fly on along the blow (a 70-degree fan), not all round
+  sparks(x: number, y: number, n: number, col: string, dir = 0) { for (let i = 0; i < n; i++) { const a = dir ? (dir > 0 ? 0 : Math.PI) + rnd(-0.6, 0.6) : rnd(0, Math.PI * 2), s = rnd(200, 520) * (dir ? 1.3 : 1); this.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: rnd(0.08, 0.18), kind: 'spark', col, s: rnd(2, 3), r: 0, vr: 0 }); } }
   puff(x: number, y: number) { for (let i = 0; i < 4; i++) this.parts.push({ x: x + rnd(-8, 8), y: y + rnd(-8, 8), vx: rnd(-120, 120), vy: rnd(-120, 60), t: 0, life: rnd(0.18, 0.3), kind: 'puff', col: i % 2 ? '#ff9a30' : '#ffcf50', s: rnd(5, 9), r: 0, vr: 0 }); }
   dust(x: number, z: number, n: number) { const y = this.fy(z); for (let i = 0; i < n; i++) this.parts.push({ x: x + rnd(-30, 30), y: y - rnd(0, 10), vx: rnd(-140, 140), vy: rnd(-60, -10), t: 0, life: rnd(0.3, 0.6), kind: 'dust', col: '#8a7a70', s: rnd(8, 16), r: 0, vr: 0 }); }
   debris(x: number, y: number, n: number, col: string) { for (let i = 0; i < n; i++) this.parts.push({ x, y, vx: rnd(-260, 260), vy: rnd(-460, -120), t: 0, life: rnd(0.5, 1), kind: 'debris', col, s: rnd(3, 7), r: rnd(0, 6), vr: rnd(-18, 18), floor: y + rnd(20, 50) }); }

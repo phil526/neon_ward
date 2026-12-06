@@ -20,12 +20,20 @@ const XKEY: Record<string, number> = { GamepadA: 0, GamepadB: 1, GamepadX: 2, Ga
 const xkeys = new Set<string>(); let xkeySeen = false;
 // a key pressed and released between two frames still counts once (fast taps on keyboard and touch)
 const tapped = new Set<string>(); const touchTap = new Set<string>();
+const OPP: Record<string, string> = { KeyA: 'KeyD', KeyD: 'KeyA', KeyW: 'KeyS', KeyS: 'KeyW', ArrowLeft: 'ArrowRight', ArrowRight: 'ArrowLeft', ArrowUp: 'ArrowDown', ArrowDown: 'ArrowUp' };
 addEventListener('keydown', (e) => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
   if (e.key in XKEY) { e.preventDefault(); xkeys.add(e.key); xkeySeen = true; return; }   // also stops B from going back a page
   if (e.key === 'BrowserBack' || e.code === 'BrowserBack') e.preventDefault();
+  // a lost key-up (Alt/Cmd/Ctrl held, a window switch) must not leave a direction held down: pressing a direction drops
+  // its opposite, and any Alt/Cmd/Ctrl change clears the held set (Shift stays out of this, it's a game key)
+  if (OPP[e.code]) keys.delete(OPP[e.code]);
+  if (e.key === 'Alt' || e.key === 'Meta' || e.key === 'Control') { keys.clear(); return; }
   keys.add(e.code); tapped.add(e.code);
 });
+addEventListener('keyup', (e) => { if (e.key === 'Alt' || e.key === 'Meta' || e.key === 'Control') keys.clear(); });
+addEventListener('focus', () => keys.clear());
+document.addEventListener('visibilitychange', () => { if (document.hidden) { keys.clear(); xkeys.clear(); } });
 addEventListener('keyup', (e) => { if (e.key in XKEY) { xkeys.delete(e.key); return; } keys.delete(e.code); });
 addEventListener('blur', () => xkeys.clear());
 const xkeyPad = (): Gamepad => {
