@@ -5,6 +5,7 @@
 // The LONG-NECK HOSTESS walks like the rest but bites from far away with her neck.
 import type { Game, Enemy } from './game';
 import { sfx } from './audio';
+import { IMG } from './assets';
 
 const W = 960;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -191,6 +192,13 @@ function burst(g: Game, s: Shot) {
   if (s.y < 40 && Math.abs(h.x - s.x) < 70 && Math.abs(h.z - s.z) < 22 && h.y < 40 && h.inv <= 0) g.hurtHero(9, Math.sign(h.x - s.x || 1), false);
 }
 
+// v51: painted projectiles (ChatGPT, fx_shots.png): charm, mask, water, static. Drawn centred, longest side = size.
+const SHOT_BOX: [number, number, number, number][] = [[0, 0, 90, 96], [94, 0, 78, 96], [176, 19, 96, 57], [276, 6, 96, 83]];
+const SHOTS = () => { const im = IMG['fx_shots']; return im?.naturalWidth ? im : null; };
+function shotPic(c: CanvasRenderingContext2D, k: number, size: number, dx = 0): boolean {
+  const im = SHOTS(); if (!im) return false; const [sx, sy, sw, sh] = SHOT_BOX[k], f = size / Math.max(sw, sh);
+  c.drawImage(im, sx, sy, sw, sh, -sw * f / 2 + dx, -sh * f / 2, sw * f, sh * f); return true;
+}
 export function drawShots(g: Game, c: CanvasRenderingContext2D, cam: number) {
   for (const s of g.shots) {
     const x = s.x - cam, y = g.fy(s.z) - s.y;
@@ -198,6 +206,7 @@ export function drawShots(g: Game, c: CanvasRenderingContext2D, cam: number) {
     if (s.kind === 'charm') {
       c.globalCompositeOperation = 'lighter'; const gl = c.createRadialGradient(x, y, 0, x, y, 26); gl.addColorStop(0, 'rgba(255,170,60,0.7)'); gl.addColorStop(1, 'rgba(255,60,0,0)'); c.fillStyle = gl; c.fillRect(x - 26, y - 26, 52, 52);
       c.globalCompositeOperation = 'source-over'; c.translate(x, y); c.rotate(s.r);
+      if (shotPic(c, 0, 36)) { c.restore(); continue; }
       c.fillStyle = '#f2e2bc'; c.fillRect(-7, -13, 14, 26); c.strokeStyle = '#3a1a10'; c.lineWidth = 1.5; c.strokeRect(-7, -13, 14, 26);
       c.fillStyle = '#c0201a'; c.fillRect(-3, -9, 6, 3); c.fillRect(-1, -5, 2, 12); c.fillRect(-4, 2, 8, 2);
       c.fillStyle = 'rgba(255,120,30,0.85)'; c.fillRect(-7, 9, 14, 4);
@@ -206,6 +215,7 @@ export function drawShots(g: Game, c: CanvasRenderingContext2D, cam: number) {
       c.globalCompositeOperation = 'lighter'; const gl = c.createRadialGradient(x, y, 0, x, y, 30); gl.addColorStop(0, 'rgba(255,60,90,0.6)'); gl.addColorStop(1, 'rgba(255,0,40,0)'); c.fillStyle = gl; c.fillRect(x - 30, y - 30, 60, 60);
       c.strokeStyle = 'rgba(255,40,70,0.7)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, y); c.lineTo(x - s.vx * 0.18, y + s.vy * 0.18 + Math.sin(s.t * 14) * 6); c.stroke();
       c.globalCompositeOperation = 'source-over'; c.translate(x, y); c.rotate(s.r); if (s.vx < 0) c.scale(-1, 1);
+      if (shotPic(c, 1, 38)) { c.restore(); continue; }
       c.fillStyle = '#f4efe6'; c.beginPath(); c.ellipse(0, 0, 11, 15, 0, 0, 7); c.fill(); c.strokeStyle = '#2a1a18'; c.lineWidth = 1.5; c.stroke();
       c.fillStyle = '#1a0a0a'; c.fillRect(-7, -4, 5, 1.8); c.fillRect(2, -4, 5, 1.8); c.fillStyle = '#d0101c'; c.fillRect(-3, 6, 6, 2.4);
       c.fillStyle = '#1a0a0a'; c.fillRect(-5, -11, 3, 2); c.fillRect(2, -11, 3, 2);
@@ -223,7 +233,11 @@ export function drawShots(g: Game, c: CanvasRenderingContext2D, cam: number) {
       }
       if (s.t >= TRAIN_WARN) {
         // the ghost train: two pale carriages, lit windows, a headlight, all see-through
-        const nx = s.x - cam, top = fy - 175, ht = 165;
+        const nx = s.x - cam, top = fy - 175, ht = 165, GT = IMG['fx_ghost'];
+        if (GT?.naturalWidth) { // v51: the painted ghost train (ChatGPT), added as light, flickering
+          const k = 1.333, w = GT.naturalWidth * k, h = GT.naturalHeight * k; c.save(); c.globalAlpha = 0.85 + 0.15 * Math.sin(s.t * 40);
+          c.translate(nx, top - 64); if (dir < 0) c.scale(-1, 1); c.drawImage(GT, -627 * k, 0, w, h); c.restore();
+        } else
         for (let car = 0; car < 2; car++) {
           const x1 = nx - dir * car * (TRAIN_LEN / 2 + 6), x0 = x1 - dir * (TRAIN_LEN / 2 - 6), L = Math.min(x0, x1), R = Math.max(x0, x1);
           const gr = c.createLinearGradient(0, top, 0, top + ht); gr.addColorStop(0, 'rgba(160,255,215,0.32)'); gr.addColorStop(1, 'rgba(40,140,110,0.18)');
@@ -244,7 +258,9 @@ export function drawShots(g: Game, c: CanvasRenderingContext2D, cam: number) {
         const a = 0.35 + 0.5 * p + 0.15 * Math.sin(s.t * 30);
         c.strokeStyle = `rgba(255,50,40,${a})`; c.lineWidth = 3; c.beginPath(); c.ellipse(0, 0, 58, 58 * sq, 0, 0, 7); c.stroke();
         c.lineWidth = 2; c.beginPath(); c.ellipse(0, 0, 58 * p, 58 * p * sq, 0, 0, 7); c.stroke();
-        c.save(); c.scale(1, sq); c.rotate(s.r); c.strokeStyle = `rgba(255,90,60,${a})`; c.strokeRect(-24, -24, 48, 48); c.fillStyle = `rgba(255,40,30,${0.15 + 0.25 * p})`; c.fillRect(-24, -24, 48, 48); c.restore();
+        const SL = IMG['fx_seal'];
+        if (SL?.naturalWidth) { c.save(); c.globalAlpha = Math.min(1, a + 0.2); c.scale(1, sq); c.rotate(s.r * 0.3 + s.t * 0.8); c.drawImage(SL, -72, -76, 144, 152); c.restore(); }
+        else { c.save(); c.scale(1, sq); c.rotate(s.r); c.strokeStyle = `rgba(255,90,60,${a})`; c.strokeRect(-24, -24, 48, 48); c.fillStyle = `rgba(255,40,30,${0.15 + 0.25 * p})`; c.fillRect(-24, -24, 48, 48); c.restore(); }
       } else {
         const k = 1 - (s.t - 0.9) / 0.35, gl = c.createLinearGradient(0, -260, 0, 0); gl.addColorStop(0, 'rgba(255,40,30,0)'); gl.addColorStop(1, `rgba(255,80,50,${0.85 * k})`);
         c.fillStyle = gl; c.fillRect(-40 * k - 10, -260, 80 * k + 20, 260);
@@ -254,12 +270,14 @@ export function drawShots(g: Game, c: CanvasRenderingContext2D, cam: number) {
       // a crackling ball of TV snow: grey-white noise squares inside a blue glow, flickering
       c.globalCompositeOperation = 'lighter'; const gl = c.createRadialGradient(x, y, 0, x, y, 34); gl.addColorStop(0, 'rgba(200,220,255,0.6)'); gl.addColorStop(1, 'rgba(60,90,255,0)'); c.fillStyle = gl; c.fillRect(x - 34, y - 34, 68, 68);
       c.globalCompositeOperation = 'source-over';
-      for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28, r = Math.random() * 15, v = 120 + Math.floor(Math.random() * 135); c.fillStyle = `rgb(${v},${v},${Math.min(255, v + 30)})`; c.fillRect(x + Math.cos(a) * r - 2, y + Math.sin(a) * r * 0.8 - 2, 4, 3); }
+      if (SHOTS()) { c.save(); c.translate(x, y); c.rotate(Math.floor(s.t * 20) * 1.7); shotPic(c, 3, 46 + Math.random() * 5); c.restore(); }
+      else for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28, r = Math.random() * 15, v = 120 + Math.floor(Math.random() * 135); c.fillStyle = `rgb(${v},${v},${Math.min(255, v + 30)})`; c.fillRect(x + Math.cos(a) * r - 2, y + Math.sin(a) * r * 0.8 - 2, 4, 3); }
       c.strokeStyle = 'rgba(220,235,255,0.9)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x - s.vx * 0.05, y); for (let i = 1; i < 6; i++) c.lineTo(x - s.vx * 0.05 * (1 + i * 0.4), y + rnd(-8, 8)); c.stroke();
     } else if (s.kind === 'water') {
       // a dark lump of river water with a pale rim, wobbling as it flies
       c.globalCompositeOperation = 'lighter'; const gl = c.createRadialGradient(x, y, 0, x, y, 30); gl.addColorStop(0, 'rgba(120,210,255,0.55)'); gl.addColorStop(1, 'rgba(0,80,160,0)'); c.fillStyle = gl; c.fillRect(x - 30, y - 30, 60, 60);
       c.globalCompositeOperation = 'source-over'; c.translate(x, y); c.rotate(Math.atan2(-s.vy, s.vx)); const wb = 1 + 0.15 * Math.sin(s.t * 26);
+      if (SHOTS()) { c.rotate(0.45); c.scale(wb, 1 / wb); shotPic(c, 2, 54, -16); c.restore(); continue; }
       c.fillStyle = '#0a2a44'; c.beginPath(); c.ellipse(0, 0, 15 * wb, 11 / wb, 0, 0, 7); c.fill(); c.strokeStyle = '#9ad8ff'; c.lineWidth = 2; c.stroke();
       c.fillStyle = 'rgba(220,245,255,0.8)'; c.beginPath(); c.ellipse(4, -4, 4, 2.4, -0.4, 0, 7); c.fill();
     } else if (s.kind === 'fire') {

@@ -4,10 +4,13 @@
 import type { Game } from './game';
 import { ROOMS, type Spawn } from './level';
 import { sfx, voice } from './audio';
+import { IMG } from './assets';
 
 const W = 960, H = 540;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
-export const LIFT_DOOR_X = 541, LIFT_DOOR_W = 300, LIFT_DOOR_TOP = 132;
+// v51: the door rect matches the painted plate (bg_r5_lift, ChatGPT): opening x 349-733, top 153
+export const LIFT_DOOR_X = 541, LIFT_DOOR_W = 384, LIFT_DOOR_TOP = 153;
+const plate = () => { const im = IMG['bg_r5_lift']; return im?.naturalWidth ? im : null; };
 interface Floor { n: number; name: string; col: [number, number, number]; spawns: Spawn[] }
 const FLOORS: Floor[] = [
   { n: 2, name: 'WARDROBE & MAKE-UP', col: [255, 120, 200], spawns: [{ type: 'salary', side: 'T', name: 'NIGHT SHIFT' }, { type: 'hostess', side: 'T', delay: 0.4, name: 'WEATHER GIRL' }, { type: 'punk', side: 'T', delay: 0.9, name: 'RUNNER' }, { type: 'salary', side: 'T', delay: 1.4, name: 'NIGHT SHIFT' }] },
@@ -59,9 +62,15 @@ export function updateLift(g: Game, dt: number) {
 
 let wallCv: HTMLCanvasElement | null = null;
 // the car: brushed steel panels, a chrome rail, a hazard-striped door frame and a diamond-plate floor (drawn once)
+let wallPl = false;
 function walls(g: Game): HTMLCanvasElement {
-  if (wallCv) return wallCv;
+  const pl = plate();
+  if (wallCv && wallPl === !!pl) return wallCv;
   const r = g.room, w = r.width, ft = r.floorTop, cv = document.createElement('canvas'); cv.width = w; cv.height = H; const c = cv.getContext('2d')!;
+  if (pl) { // the painted car; only the door opening is cut out (the doors and the floor beyond are drawn live)
+    c.drawImage(pl, 0, 0, w, H); c.clearRect(LIFT_DOOR_X - LIFT_DOOR_W / 2, LIFT_DOOR_TOP, LIFT_DOOR_W, ft - LIFT_DOOR_TOP);
+    wallCv = cv; wallPl = true; return cv;
+  }
   // ceiling
   c.fillStyle = '#07080c'; c.fillRect(0, 0, w, 44); for (const x of [270, 541, 812]) { const lg = c.createLinearGradient(0, 18, 0, 34); lg.addColorStop(0, '#f4f8ff'); lg.addColorStop(1, '#9aa8c8'); c.fillStyle = lg; c.fillRect(x - 90, 20, 180, 10); }
   c.fillStyle = '#2a2e38'; c.fillRect(0, 40, w, 6);
@@ -90,7 +99,7 @@ function walls(g: Game): HTMLCanvasElement {
   const fg = c.createLinearGradient(0, ft, 0, H); fg.addColorStop(0, '#24262e'); fg.addColorStop(1, '#101116'); c.fillStyle = fg; c.fillRect(0, ft, w, H - ft);
   c.strokeStyle = 'rgba(170,180,200,0.08)'; for (let y = ft + 6; y < H; y += 12) for (let x = (y / 12 % 2) * 10; x < w; x += 20) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + 8, y + 5); c.stroke(); }
   c.fillStyle = '#d8a818'; c.fillRect(0, ft, w, 4); c.fillStyle = '#141414'; for (let x = 0; x < w; x += 24) c.fillRect(x, ft, 12, 4);
-  wallCv = cv; return cv;
+  wallCv = cv; wallPl = false; return cv;
 }
 
 export function drawLiftBg(g: Game, c: CanvasRenderingContext2D, cam: number) {
@@ -111,6 +120,15 @@ export function drawLiftBg(g: Game, c: CanvasRenderingContext2D, cam: number) {
   // the doors slide apart into the frame
   const pw = LIFT_DOOR_W / 2, off = L.door * pw;
   c.save(); c.beginPath(); c.rect(dl, LIFT_DOOR_TOP, LIFT_DOOR_W, ft - LIFT_DOOR_TOP); c.clip();
+  const pl = plate();
+  if (pl) {
+    const k = pl.naturalWidth / r.width, sy = pl.naturalHeight / H, sx0 = (LIFT_DOOR_X - LIFT_DOOR_W / 2) * k;
+    for (const side of [-1, 1]) { const x0 = side < 0 ? dl - off : dl + pw + off; c.drawImage(pl, sx0 + (side < 0 ? 0 : pw * k), LIFT_DOOR_TOP * sy, pw * k, (ft - LIFT_DOOR_TOP) * sy, x0, LIFT_DOOR_TOP, pw, ft - LIFT_DOOR_TOP);
+      c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(side < 0 ? x0 + pw - 2 : x0, LIFT_DOOR_TOP, 2, ft - LIFT_DOOR_TOP); }
+    // between floors, the shaft lights flash through the seam
+    if (L.ph === 'ride' && L.door <= 0) { const q = ((t * 3.2) % 1) * (ft - LIFT_DOOR_TOP) + LIFT_DOOR_TOP; c.fillStyle = 'rgba(255,236,190,0.8)'; c.fillRect(dl + pw - 1.5, q - 30, 3, 60); }
+    c.restore();
+  } else {
   for (const side of [-1, 1]) {
     const x0 = side < 0 ? dl - off : dl + pw + off; const dg = c.createLinearGradient(x0, 0, x0 + pw, 0); dg.addColorStop(0, '#4a5060'); dg.addColorStop(0.5, '#6a7282'); dg.addColorStop(1, '#3a404e'); c.fillStyle = dg; c.fillRect(x0, LIFT_DOOR_TOP, pw, ft - LIFT_DOOR_TOP);
     c.fillStyle = 'rgba(255,255,255,0.04)'; for (let y = LIFT_DOOR_TOP; y < ft; y += 3) c.fillRect(x0 + 2, y, pw - 4, 1);
@@ -121,11 +139,12 @@ export function drawLiftBg(g: Game, c: CanvasRenderingContext2D, cam: number) {
     c.strokeStyle = 'rgba(160,170,190,0.35)'; c.lineWidth = 1; for (let q = 0; q < 44; q += 8) { c.beginPath(); c.moveTo(wx + q, wy); c.lineTo(wx + q, wy + 70); c.stroke(); } c.strokeStyle = '#8a90a0'; c.lineWidth = 2; c.strokeRect(wx, wy, 44, 70);
   }
   c.restore();
+  }
   // the indicator: red LED floor number, an arrow while climbing, six lamps
-  const ix = LIFT_DOOR_X - cam; c.save(); c.textAlign = 'center';
-  c.font = '30px Bangers, Impact'; c.shadowColor = '#ff2030'; c.shadowBlur = 10; c.fillStyle = '#ff3040'; c.fillText(String(L.shown), ix + 20, 94);
-  if (L.ph === 'ride' && Math.floor(t * 4) % 2 === 0) { c.beginPath(); c.moveTo(ix - 34, 92); c.lineTo(ix - 20, 70); c.lineTo(ix - 6, 92); c.closePath(); c.fill(); }
-  c.shadowBlur = 0; for (let k = 1; k <= 6; k++) { c.fillStyle = k === L.shown ? '#ffd23a' : '#2a2a30'; c.beginPath(); c.arc(ix - 80 + k * 23, 50, 4, 0, 6.29); c.fill(); }
+  const ix = LIFT_DOOR_X - cam, P = !!pl, ny = P ? 120 : 94, ay = P ? 0.7 : 1, ly = P ? 90 : 50; c.save(); c.textAlign = 'center';
+  c.font = P ? '22px Bangers, Impact' : '30px Bangers, Impact'; c.shadowColor = '#ff2030'; c.shadowBlur = 10; c.fillStyle = '#ff3040'; c.fillText(String(L.shown), ix + (P ? 14 : 20), ny);
+  if (L.ph === 'ride' && Math.floor(t * 4) % 2 === 0) { const a0 = P ? -26 : -34; c.beginPath(); c.moveTo(ix + a0, ny - 2); c.lineTo(ix + a0 + 14 * ay, ny - 2 - 22 * ay); c.lineTo(ix + a0 + 28 * ay, ny - 2); c.closePath(); c.fill(); }
+  c.shadowBlur = 0; for (let k = 1; k <= 6; k++) { c.fillStyle = k === L.shown ? '#ffd23a' : '#2a2a30'; c.beginPath(); c.arc(ix - 80 + k * 23, ly, 4, 0, 6.29); c.fill(); }
   c.restore();
   // the car sways on the cables while it climbs
   if (L.ph === 'ride') { c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(0, 0, W, 8 + 4 * Math.sin(t * 9)); }

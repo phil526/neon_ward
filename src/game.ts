@@ -1319,6 +1319,10 @@ export class Game {
     // the claw: four hooked talons, splayed while reaching, curled shut once it holds
     const an = Math.atan2(y1 - pts[N - 2][1], x1 - pts[N - 2][0]); c.translate(x1, y1); c.rotate(an); c.scale(1.8, 1.8);
     { c.globalCompositeOperation = 'lighter'; const hg = c.createRadialGradient(10, 0, 0, 10, 0, 50); hg.addColorStop(0, 'rgba(190,70,255,0.55)'); hg.addColorStop(1, 'rgba(120,0,200,0)'); c.fillStyle = hg; c.beginPath(); c.arc(10, 0, 50, 0, 7); c.fill(); c.globalCompositeOperation = 'source-over'; }
+    const HP = IMG['fx_hands'];
+    if (HP?.naturalWidth) { // v51: the painted shadow hand (ChatGPT): splayed while reaching, a fist once it holds
+      const [sx, sy, sw, sh] = shut ? [267, 17, 228, 115] : [0, 0, 263, 150], k = 0.4; c.drawImage(HP, sx, sy, sw, sh, -sw * k * 0.42, -sh * k / 2, sw * k, sh * k); c.restore(); return;
+    }
     c.fillStyle = '#07000c'; c.beginPath(); c.ellipse(2, 0, 19, 13, 0, 0, 7); c.fill();
     for (const s0 of [-0.75, -0.25, 0.25, 0.75]) {
       // a hooked talon: thick at the knuckle, bowed outward, its point bent back in
@@ -2721,7 +2725,7 @@ export class Game {
   }
   drawBg(c: CanvasRenderingContext2D, cam: number) {
     const r = this.room;
-    if (r.lift && !IMG[r.bg[0]]?.naturalWidth) { drawLiftBg(this, c, cam); return; }
+    if (r.lift) { drawLiftBg(this, c, cam); return; }
     const imgs = r.bg.map((k) => IMG[k]).filter((i) => i && i.naturalWidth);
     if (imgs.length && r.roof) {
       // the picture's top (tunnel wall) streams past; the bottom (the train roof) moves with the camera
@@ -3193,6 +3197,13 @@ export class Game {
   drawGap(c: CanvasRenderingContext2D, cam: number) {
     const r = this.room, gx = this.gapX - cam, t = this.time; if (gx <= 0) return;
     c.save(); c.beginPath(); c.rect(0, 0, gx, H); c.clip();
+    const GP = IMG['tr_gap'];
+    if (GP?.naturalWidth) { // v51: the painted tunnel (ChatGPT) with the rest of the train in it, shrinking away as it falls back
+      c.fillStyle = '#050204'; c.fillRect(0, 0, gx, H);
+      const cb = this.carBack, sc = Math.max(0.35, 1.25 / (1 + cb * 0.3)), iw = GP.naturalWidth * sc * (H / GP.naturalHeight), ih = H * sc, cx = gx * 0.5, cy = H * 0.42;
+      c.drawImage(GP, cx - iw * 0.494, cy - ih * 0.415, iw, ih);
+      const vg = c.createRadialGradient(cx, cy, ih * 0.25, cx, cy, Math.max(gx, ih) * 0.8); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(5,2,4,0.85)'); c.fillStyle = vg; c.fillRect(0, 0, gx, H);
+    } else {
     const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#07030a'); g.addColorStop(0.6, '#140810'); g.addColorStop(1, '#2a1208'); c.fillStyle = g; c.fillRect(0, 0, gx, H);
     // tunnel lamps whipping past
     for (let i = 0; i < 4; i++) { const lx = gx + 80 - ((t * 1400 + i * 140) % (gx + 200)); c.fillStyle = 'rgba(255,170,80,0.55)'; c.fillRect(lx, 70, 10, 140); }
@@ -3209,6 +3220,7 @@ export class Game {
     c.fillStyle = '#0a0606'; c.fillRect(0, r.floorBot - 10, gx, H - r.floorBot + 10);
     for (let i = 0; i < 8; i++) { const sx = gx + 40 - ((t * 2200 + i * 60) % (gx + 80)); c.fillStyle = '#2a1c16'; c.fillRect(sx, r.floorBot + 2, 22, H - r.floorBot); }
     c.fillStyle = '#8a8a92'; c.fillRect(0, r.floorBot - 2, gx, 3); c.fillRect(0, H - 14, gx, 3);
+    }
     c.restore();
     // the torn edge of the cab: jagged black metal glowing hot at the rim, cut cables swinging
     c.save(); c.fillStyle = '#0c0608'; c.beginPath(); c.moveTo(gx, -10);
@@ -3226,12 +3238,18 @@ export class Game {
     const inK = Math.min(1, t / 1.3), outK = Math.max(0, (t - (life - 1.3)) / 1.3);
     const off = (1 - inK) * (1 - inK) * (W + 300) - outK * outK * (W + 600) + Math.sin(t * 0.9) * 30;
     const top = RIVAL_Y + this.rivalBob(); c.save(); c.translate(off, 0);
+    const RP = IMG['tr_rival'];
+    if (RP?.naturalWidth) { // v51: the painted carriage (ChatGPT), repeated down the length of the train
+      const tw = RP.naturalWidth, th = RP.naturalHeight; c.save(); c.beginPath(); c.rect(-300, top, W + 900, sp - top); c.clip();
+      for (let x = -300; x < W + 600; x += tw) c.drawImage(RP, x, top - 6, tw, th); c.restore();
+    } else {
     const g = c.createLinearGradient(0, top, 0, sp); g.addColorStop(0, '#3a3e48'); g.addColorStop(0.15, '#22252c'); g.addColorStop(1, '#101216'); c.fillStyle = g; c.fillRect(-300, top, W + 600, sp - top);
     c.fillStyle = '#4a505c'; c.fillRect(-300, top, W + 600, 6); c.fillStyle = '#7a2028'; c.fillRect(-300, top + 98, W + 600, 6);
     // lit windows with still, staring passengers
     for (let k = -2; k < 9; k++) { const wx = k * 150 + 20; const wg = c.createLinearGradient(0, top + 26, 0, top + 88); wg.addColorStop(0, '#f4fbff'); wg.addColorStop(1, '#a8c8ff'); c.fillStyle = wg; c.fillRect(wx, top + 26, 100, 62);
       if (hash(k + 3) < 0.6) { c.fillStyle = 'rgba(10,10,20,0.9)'; const px = wx + 30 + hash(k + 9) * 40; c.beginPath(); c.arc(px, top + 54, 10, 0, 7); c.fill(); c.fillRect(px - 16, top + 63, 32, 25); if (hash(k + 1) < 0.5) { c.fillStyle = '#ff2030'; c.fillRect(px - 5, top + 51, 3, 2); c.fillRect(px + 2, top + 51, 3, 2); } }
       c.fillStyle = '#0c0d10'; c.fillRect(wx + 112, top + 20, 26, sp - top - 20); }
+    }
     c.restore();
     // window light spills across the gap between the trains
     c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = `rgba(150,190,255,${0.08 * Math.min(inK, 1 - outK)})`; c.fillRect(0, top, W, H - top); c.restore();

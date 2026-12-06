@@ -10,18 +10,32 @@ const W = 960, H = 540;
 export const MAP_POS: Record<string, [number, number]> = {
   ren1: [112, 438], ren2: [250, 326], ren3: [128, 214], ren4: [286, 132], ren5: [398, 228],
   kyo1: [848, 438], kyo2: [710, 326], kyo3: [832, 214], kyo4: [674, 132], kyo5: [562, 228],
-  ren6: [480, 352], kyo6: [480, 352],
+  ren6: [480, 392], kyo6: [480, 392],
 };
 // what each node shows: the stage's first painted plate (the finale uses its crater plate)
 const thumbOf = (k: string) => { const h = k.slice(0, 3) as HK, act = +k.slice(3), ri = stageStart(h, act); return ri >= 0 ? ROOMS[ri].bg[0] : ''; };
 const route = (h: HK) => [1, 2, 3, 4, 5, 6].map((a) => h + a);
 export const HERO_COL: Record<HK, string> = { ren: '#b45cff', kyo: '#ff3a6a' };
 
-let base: HTMLCanvasElement | null = null;
+let base: HTMLCanvasElement | null = null, basePainted = false;
+function names(c: CanvasRenderingContext2D) {
+  // district names, faint
+  c.font = '700 11px Oswald, sans-serif'; c.fillStyle = 'rgba(200,210,255,0.22)'; c.textAlign = 'center';
+  for (const [t, x, y] of [['KUROZAKI', 60, 350], ['NEON SPRAWL', 340, 400], ['SHINSEN WARD', 900, 350], ['KURO RIVER', 640, 440], ['OLD SHRINE HILL', 890, 160], ['CENTRAL', 470, 140]] as [string, number, number][]) c.fillText(t, x, y);
+}
+function vignette(c: CanvasRenderingContext2D) {
+  // vignette
+  const v = c.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.7); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.7)'); c.fillStyle = v; c.fillRect(0, 0, W, H);
+}
 // the city itself: drawn once into a canvas (blocks, river, rail line, the crater) so each frame only adds the live parts
 function city(): HTMLCanvasElement {
-  if (base) return base;
+  const P = IMG['map_city'], painted = !!P?.naturalWidth;
+  if (base && basePainted === painted) return base;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d')!;
+  if (painted) { // v51: the painted city (ChatGPT), dimmed so the stage nodes read on top; then the faint names and vignette
+    c.fillStyle = '#05040c'; c.fillRect(0, 0, W, H); c.drawImage(P, -52, -84, P.naturalWidth, P.naturalHeight); c.fillStyle = 'rgba(4,4,14,0.32)'; c.fillRect(0, 0, W, H);
+    names(c); vignette(c); base = cv; basePainted = true; return cv;
+  }
   let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   const g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#0b0d1e'); g.addColorStop(0.55, '#0e0a1a'); g.addColorStop(1, '#170812'); c.fillStyle = g; c.fillRect(0, 0, W, H);
   // blueprint grid
@@ -37,11 +51,7 @@ function city(): HTMLCanvasElement {
   c.strokeStyle = 'rgba(230,230,240,0.32)'; c.lineWidth = 2; c.setLineDash([10, 6]); c.beginPath(); c.moveTo(-10, 470); c.quadraticCurveTo(250, 440, 480, 352); c.quadraticCurveTo(700, 270, W + 10, 300); c.stroke(); c.setLineDash([]);
   // the crater where every gate meets
   const cx = MAP_POS.ren6[0], cy = MAP_POS.ren6[1]; const rg = c.createRadialGradient(cx, cy, 10, cx, cy, 120); rg.addColorStop(0, 'rgba(255,40,60,0.45)'); rg.addColorStop(0.5, 'rgba(120,0,30,0.25)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = rg; c.fillRect(cx - 130, cy - 130, 260, 260);
-  // district names, faint
-  c.font = '700 11px Oswald, sans-serif'; c.fillStyle = 'rgba(200,210,255,0.22)'; c.textAlign = 'center';
-  for (const [t, x, y] of [['KUROZAKI', 60, 350], ['NEON SPRAWL', 340, 400], ['SHINSEN WARD', 900, 350], ['KURO RIVER', 640, 440], ['OLD SHRINE HILL', 890, 160], ['CENTRAL', 470, 140]] as [string, number, number][]) c.fillText(t, x, y);
-  // vignette
-  const v = c.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.7); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.7)'); c.fillStyle = v; c.fillRect(0, 0, W, H);
+  names(c); vignette(c);
   base = cv; return cv;
 }
 

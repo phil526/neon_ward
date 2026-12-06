@@ -417,7 +417,7 @@ export const ROOMS: Room[] = [
   {
     // v49 (Philip 6 Dec): up five floors in the freight lift; the doors open on every floor and the dead pour in
     id: 'r5_lift', stage: 'ren', act: 5, title: 'DEAD AIR - FREIGHT LIFT', bg: ['bg_r5_lift'], bgFallback: ['#0a0c12', '#1c2030'],
-    width: 1083, floorTop: 400, floorBot: 532, dark: 0.26, tint: [6, 8, 16], lift: true,
+    width: 1083, floorTop: 412, floorBot: 532, dark: 0.26, tint: [6, 8, 16], lift: true,
     lamps: [{ x: 270, y: 26, r: 260, col: [220, 230, 255] }, { x: 541, y: 26, r: 280, col: [230, 236, 255], flick: 0.2 }, { x: 812, y: 26, r: 260, col: [220, 230, 255] }, { x: 541, y: 260, r: 200, col: [255, 60, 60], flick: 0.1 }],
     waves: [], props: [],
     exit: { kind: 'door', label: 'INTO STUDIO 6' },
