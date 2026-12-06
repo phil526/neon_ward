@@ -93,12 +93,54 @@ import passengerP from '../assets/ext/sprites/passenger.png'; import passengerJ 
 import porterP from '../assets/ext/sprites/porter.png'; import porterJ from '../assets/ext/sprites/porter.json';
 import rivalRenP from '../assets/ext/sprites/rival_ren.png'; import rivalRenJ from '../assets/ext/sprites/rival_ren.json';
 import rivalKyoP from '../assets/ext/sprites/rival_kyo.png'; import rivalKyoJ from '../assets/ext/sprites/rival_kyo.json';
+import baronXP from '../assets/ext/sprites/baronX.png'; import baronXJ from '../assets/ext/sprites/baronX.json';
+import matronXP from '../assets/ext/sprites/matronX.png'; import matronXJ from '../assets/ext/sprites/matronX.json';
+import abbotXP from '../assets/ext/sprites/abbotX.png'; import abbotXJ from '../assets/ext/sprites/abbotX.json';
+import kagamiXP from '../assets/ext/sprites/kagamiX.png'; import kagamiXJ from '../assets/ext/sprites/kagamiX.json';
+import madamXP from '../assets/ext/sprites/madamX.png'; import madamXJ from '../assets/ext/sprites/madamX.json';
+import hagXP from '../assets/ext/sprites/hagX.png'; import hagXJ from '../assets/ext/sprites/hagX.json';
+import hagFP from '../assets/ext/sprites/hagF.png'; import hagFJ from '../assets/ext/sprites/hagF.json';
+import anchorXP from '../assets/ext/sprites/anchorX.png'; import anchorXJ from '../assets/ext/sprites/anchorX.json';
+import anchorFP from '../assets/ext/sprites/anchorF.png'; import anchorFJ from '../assets/ext/sprites/anchorF.json';
+import directorXP from '../assets/ext/sprites/directorX.png'; import directorXJ from '../assets/ext/sprites/directorX.json';
+import directorFP from '../assets/ext/sprites/directorF.png'; import directorFJ from '../assets/ext/sprites/directorF.json';
+import lastpassXP from '../assets/ext/sprites/lastpassX.png'; import lastpassXJ from '../assets/ext/sprites/lastpassX.json';
+import lastpassFP from '../assets/ext/sprites/lastpassF.png'; import lastpassFJ from '../assets/ext/sprites/lastpassF.json';
+import foxXP from '../assets/ext/sprites/foxX.png'; import foxXJ from '../assets/ext/sprites/foxX.json';
+import foxFP from '../assets/ext/sprites/foxF.png'; import foxFJ from '../assets/ext/sprites/foxF.json';
+import baronFP from '../assets/ext/sprites/baronF.png'; import baronFJ from '../assets/ext/sprites/baronF.json';
+import matronFP from '../assets/ext/sprites/matronF.png'; import matronFJ from '../assets/ext/sprites/matronF.json';
+import abbotFP from '../assets/ext/sprites/abbotF.png'; import abbotFJ from '../assets/ext/sprites/abbotF.json';
+import kagamiFP from '../assets/ext/sprites/kagamiF.png'; import kagamiFJ from '../assets/ext/sprites/kagamiF.json';
+import madamFP from '../assets/ext/sprites/madamF.png'; import madamFJ from '../assets/ext/sprites/madamF.json';
+import condFP from '../assets/ext/sprites/condF.png'; import condFJ from '../assets/ext/sprites/condF.json';
 export interface Atlas { img: HTMLImageElement; frames: Frame[]; faceRight: boolean }
 
 const img = (src: string) => { const i = new Image(); i.src = src; return i; };
 const atlas = (p: string, j: { frames: number[][] }, faceRight: boolean): Atlas => ({ img: img(p), frames: j.frames as Frame[], faceRight });
 
 export const A = {
+  condF: atlas(condFP, condFJ, false),
+  madamF: atlas(madamFP, madamFJ, true),
+  kagamiF: atlas(kagamiFP, kagamiFJ, true),
+  abbotF: atlas(abbotFP, abbotFJ, true),
+  matronF: atlas(matronFP, matronFJ, true),
+  baronF: atlas(baronFP, baronFJ, true),
+  foxF: atlas(foxFP, foxFJ, true),
+  foxX: atlas(foxXP, foxXJ, true),
+  lastpassF: atlas(lastpassFP, lastpassFJ, true),
+  lastpassX: atlas(lastpassXP, lastpassXJ, true),
+  directorF: atlas(directorFP, directorFJ, true),
+  directorX: atlas(directorXP, directorXJ, true),
+  anchorF: atlas(anchorFP, anchorFJ, false),
+  anchorX: atlas(anchorXP, anchorXJ, false),
+  hagF: atlas(hagFP, hagFJ, true),
+  hagX: atlas(hagXP, hagXJ, true),
+  madamX: atlas(madamXP, madamXJ, true),
+  kagamiX: atlas(kagamiXP, kagamiXJ, true),
+  abbotX: atlas(abbotXP, abbotXJ, true),
+  matronX: atlas(matronXP, matronXJ, true),
+  baronX: atlas(baronXP, baronXJ, true),
   madam: atlas(madamP, madamJ, false),
   dancer: atlas(dancerP, dancerJ, false),
   taiko: atlas(taikoP, taikoJ, false),

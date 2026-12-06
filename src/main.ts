@@ -453,9 +453,14 @@ let lastT = performance.now(), acc = 0;
 function frame(now: number) {
   requestAnimationFrame(frame); if ((window as any).__nwPause) return;
   acc += Math.min(0.1, (now - lastT) / 1000); lastT = now;
-  while (acc >= 1 / 60) { acc -= 1 / 60; step(1 / 60); }
-  render();
+  // v53 (Philip 6 Dec, black screen starting stage 2 on his browser): a frame that throws no longer blanks the game for good.
+  // The canvas state is reset every frame, and any error is shown in a red line at the bottom so it can be reported.
+  try { while (acc >= 1 / 60) { acc -= 1 / 60; step(1 / 60); } } catch (err) { acc = 0; noteErr('update', err); }
+  try { c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.shadowBlur = 0; if ('filter' in c) c.filter = 'none'; render(); } catch (err) { noteErr('draw', err); try { c.restore(); } catch { /* */ } }
+  if (errMsg && performance.now() - errAt < 15000) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.fillStyle = 'rgba(80,0,0,0.85)'; c.fillRect(0, H - 22, W, 22); c.fillStyle = '#fff'; c.font = '12px monospace'; c.textAlign = 'left'; c.fillText(errMsg.slice(0, 140), 6, H - 7); }
 }
+let errMsg = '', errAt = 0;
+function noteErr(where: string, err: unknown) { const e = err as Error; const m = `${where} ${scene}: ${e?.message || err} ${(e?.stack || '').split('\n')[1]?.trim() || ''}`; if (m !== errMsg) console.error(m); errMsg = m; errAt = performance.now(); }
 let ultEl: HTMLElement | null = null;
 function step(dt: number) {
   lastDevs = readPad(); st += dt;
@@ -492,7 +497,8 @@ function step(dt: number) {
       const was = mapT; mapT += dt; if (was < MAP_TRAVEL[0] && mapT >= MAP_TRAVEL[0]) sfx('engine'); if (was < MAP_TRAVEL[1] && mapT >= MAP_TRAVEL[1]) sfx('menuOk'); if (was < 0.45 && mapT >= 0.45) sfx('boom');
       if (mapT > 5.0 || (mapT > 0.8 && ok())) toStage(); break; }
     case 'clear': if (st > 3.4 && ok()) { if (!nextStage()) { const k = 'end_' + heroOf(game.room); if ((game.room.act || 1) === 6 && STAGE_CS[k] && STAGE_CS[k].every((s) => !s.img || IMG[s.img])) { preloadVids(k); csKey = k; introT = 0; scene = 'cs'; st = 0; music('ova'); } else { scene = 'title'; menuI = 0; } } } break;
-    case 'card': { if ((st > 3.4 || (st > 0.8 && ok())) && roomLoaded()) { scene = cardNext; st = 0; if (cardNext === 'play') { game.started = true; music('fight'); } } break; }
+    case 'card': { if ((st > 3.4 || (st > 0.8 && ok())) && (roomLoaded() || st > 7)) {   // v53: never wait on a slow picture for more than a few seconds
+      scene = cardNext; st = 0; if (cardNext === 'play') { game.started = true; music('fight'); } } break; }
   }
 }
 const rank = (g: Game) => { const s = g.comboBest * 2 + g.kills * 3 - g.damageTaken * 0.4 - g.clock * 0.15; return s > 260 ? 'S' : s > 170 ? 'A' : s > 100 ? 'B' : s > 40 ? 'C' : 'D'; };
