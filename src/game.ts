@@ -25,6 +25,9 @@ const HELL: [Rgb, Rgb, Rgb] = [[255, 220, 120], [255, 110, 20], [255, 40, 0]];
 // v22 painted effects (Philip 3 Dec: real art for flames and explosions): 4 x 2 frame sheets painted on black, laid on additively.
 // Coloured fires (the Baron's green, Kagami's blue...) are recoloured once from the orange sheet and cached.
 const fxCache = new Map<string, HTMLCanvasElement>();
+// when a finished enemy catches fire (seconds before it crumbles) and the moment it crumbles, per finisher kind
+const FIN_FIRE_LEAD = 0.35;
+const finCrumble = (f: { kind: number; kyo?: boolean }) => f.kyo ? [1.85, 1.4, 1.45][f.kind] : f.kind === 1 ? 1.75 : f.kind === 0 ? 1.55 : 1.7;
 const REN_FIRE: [Rgb, Rgb, Rgb] = [[255, 225, 255], [190, 70, 255], [90, 0, 170]], KYO_FIRE: [Rgb, Rgb, Rgb] = [[255, 235, 235], [255, 50, 90], [150, 0, 30]];
 const SUPFX = 0.9, POSE_LEN = 1.3;
 // where each painted cut-in's eyes/action sit (fraction of the height), so the band crop frames them
@@ -379,7 +382,7 @@ export class Game {
   // God mode extras (set from the God mode menu)
   godSpirit = false; godGun: '' | 'pistol' | 'rifle' = ''; godPower = false; godGunT = 0;
   tfx: TrainFx = { time: 0, cam: 0, ri: 0, pass: 0, passDir: 1, nextPass: 6, burst: 0, wasOut: false, cans: [] };
-  fin: { e: Enemy; t: number; kind: number; kyo?: boolean; qte?: { fill: number; n: number; rt: number } } | null = null; finGun: { kind: 'rifle' | 'pistol'; ammo: number } | null = null; finCount = 0; finZoom = 0;
+  fin: { e: Enemy; t: number; kind: number; kyo?: boolean; byKyo?: boolean; qte?: { fill: number; n: number; rt: number } } | null = null; finGun: { kind: 'rifle' | 'pistol'; ammo: number } | null = null; finCount = 0; finZoom = 0;
   ultNag = -9; lampHit = new Map<object, number>(); steamT = 0; stepT = 0; finishers = 0; bossIntro = 0; bossIntroLen = 2.6; bossSeen = false; rflash = 0; lurch = 0; lurchDir = 1; waves: { x: number; z: number; dir: number; t: number; hit: boolean }[] = []; fires: { x: number; z: number; t: number; life: number; tick: number }[] = []; fireT = 0;
   // the Conductor's set pieces: the uncoupled gap, lights out, the windscreen drag to the roof, the rival train
   gapX = 0; uncT = 0; carBack = 0; edgeCd = 0; darkT = 0; darkCd = 0; drag: { t: number; e: Enemy } | null = null; dragFade = 0; onRoof = false; rival: { t: number; life: number } | null = null; rivalCd = 0;
@@ -1670,7 +1673,7 @@ export class Game {
     if (!e) return false;
     if (h.gun) { this.finGun = h.gun; h.gun = null; }
     const kind = e.type === 'boss' ? 3 : h.spirit >= 67 ? 2 : h.spirit >= 34 ? 1 : 0; this.finCount++;
-    this.fin = { e, t: 0, kind, kyo: HERO.id === 'kyoko' && kind < 3 }; voice(hv(), kind >= 2 ? 'sup' : 'big');
+    this.fin = { e, t: 0, kind, kyo: HERO.id === 'kyoko' && kind < 3, byKyo: HERO.id === 'kyoko' }; voice(hv(), kind >= 2 ? 'sup' : 'big');
     // the Conductor goes out on a mash: Ren seizes the claw arm and has to tear it off
     if (kind === 3) { this.fin.qte = { fill: 0, n: 0, rt: -1 }; if (this.darkT > 0) { this.darkT = 0; this.darkCd = 8; } } e.st = 'fin'; e.t = 0; e.vx = 0; e.face = h.x < e.x ? -1 : 1;
     h.face = -e.face; h.x = e.x - h.face * 104; h.z = e.z; h.move = null; this.setH('cine'); h.inv = 3;
@@ -1716,7 +1719,9 @@ export class Game {
     if (this.freeze > fz0 && this.freeze >= 0.1) { this.panelAt(cx, chest, 'big'); this.impact = 0.09; if (e.type === 'spitter') this.bile(cx, chest, this.freeze >= 0.14 ? 60 : 24, fl); }
     if (e.type === 'spitter' && t > 0.2 && Math.random() < 0.5) this.bile(cx, chest + rnd(-20, 20), 1, fl);
     // he crumbles to ash either way
-    const crumble = f.kyo ? [1.85, 1.4, 1.45][f.kind] : f.kind === 1 ? 1.75 : f.kind === 0 ? 1.55 : 1.7;
+    const crumble = finCrumble(f);
+    // v62 (Philip 6 Dec 18:36): finished enemies burst into flames again, in the finishing hero's colour (Ren purple, Kyoko red)
+    if (f.kind < 3 && e.type !== 'boss' && at(crumble - FIN_FIRE_LEAD)) { sfx('boom'); this.shake = Math.max(this.shake, 8); this.light(cx, chest, 260, f.byKyo ? [255, 50, 80] : [190, 60, 255], 0.7, 0.6); }
     if (t > crumble && t < crumble + 0.6 && Math.random() < 0.8) this.parts.push({ x: cx + rnd(-50, 50), y: fl - rnd(10, 160), vx: rnd(-30, 30), vy: -rnd(30, 90), t: 0, life: 1.4, kind: 'ash', col: Math.random() < 0.5 ? '#1a1418' : '#3a2a2e', s: rnd(3, 6), r: rnd(0, 6), vr: rnd(-4, 4) });
     if (t > 2.6) {
       this.fin = null;
@@ -2528,7 +2533,10 @@ export class Game {
     // painted flames: the rising uppercut wrapped in demon fire, bodies burning away as they die
     { const hm = this.hero.move; if (this.hero.st === 'atk' && hm?.name === 'dragon' && this.hero.t >= hm.start) { const h2 = this.hero, k = clamp((h2.t - hm.start) / (hm.act + hm.rec), 0, 1);
       drawFx(c, 'fx_fire', Math.floor(this.time * 16), h2.x - cam + h2.face * 26, this.fy(h2.z) - h2.y + 30, 250, Math.min(1, (1 - k) * 2.2), HERO.id === 'kyoko' ? KYO_FIRE : REN_FIRE, h2.face < 0); } }
-    // (Philip 6 Dec: no more bodies burning away; they fall, go white and fade to ash in drawEnemy)
+    // (Philip 6 Dec: no more bodies burning away on ordinary deaths; they fall, go white and fade to ash in drawEnemy)
+    // v62: but a FINISHED enemy bursts into painted flames, purple for Ren and red for Kyoko, until the finisher ends
+    { const f = this.fin; if (f && f.kind < 3 && f.e.type !== 'boss') { const e = f.e, t0 = finCrumble(f) - FIN_FIRE_LEAD; if (f.t > t0) { const k = Math.min(1, (f.t - t0) / 0.25), big = e.type === 'brute' ? 1.35 : 1;
+      drawFx(c, 'fx_fire', Math.floor(f.t * 16 + e.slot * 5), e.x - cam, this.fy(e.z) + 4, 250 * big * (0.5 + 0.5 * k), Math.max(0, Math.min(1, (2.6 - f.t) * 3)), f.byKyo ? KYO_FIRE : REN_FIRE); } } }
     // painted explosions: 8 frames over 0.6 s
     for (const b of this.booms) drawFx(c, 'fx_boom', Math.min(7, Math.floor(b.t / 0.075)), b.x - cam, b.y, 300 * b.s, Math.min(1, (0.6 - b.t) * 4), undefined, false, true);
     drawShots(this, c, cam);
