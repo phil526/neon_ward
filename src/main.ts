@@ -163,14 +163,15 @@ function hud(g: Game) {
     c.fillStyle = 'rgba(10,4,16,0.8)'; c.fillRect(x - 96, y - 14, 52, 7); c.fillStyle = col; c.fillRect(x - 95, y - 13, 50 * k, 5);
   }
   let ty = 206; c.textAlign = 'left';
-  for (const t of g.tags) { c.globalAlpha = Math.min(1, t.t * 3); c.save(); c.fillStyle = 'rgba(20,10,0,0.75)'; c.strokeStyle = '#ffd23a'; c.lineWidth = 2; c.font = '22px Bangers, Impact, sans-serif';
+  // Philip 6 Dec: a finish is only ever the red FINISH! over the enemy, never a yellow tag or button prompt
+  for (const t of g.tags) { if (t.text === 'FINISH!') continue; c.globalAlpha = Math.min(1, t.t * 3); c.save(); c.fillStyle = 'rgba(20,10,0,0.75)'; c.strokeStyle = '#ffd23a'; c.lineWidth = 2; c.font = '22px Bangers, Impact, sans-serif';
     const bs = TAG_BTN[t.text], txt = bs ? '' : t.text; let w = c.measureText(txt).width; if (bs) { c.font = '18px Bangers, Impact, sans-serif'; w = bs.reduce((s2, [a2, l2]) => s2 + btnW(a2) + 6 + c.measureText(l2).width + 14, -14); }
     c.fillRect(24, ty - 20, w + 20, 28); c.strokeRect(24, ty - 20, w + 20, 28); c.fillStyle = '#ffd23a';
     if (bs) { let bx = 34; for (const [a2, l2] of bs) { btn(a2, bx, ty - 6); bx += btnW(a2) + 6; c.font = '18px Bangers, Impact, sans-serif'; c.fillStyle = '#ffd23a'; c.fillText(l2, bx, ty); bx += c.measureText(l2).width + 14; } } else c.fillText(t.text, 34, ty + 1);
     c.restore(); ty += 34; c.globalAlpha = 1; }
   // prompts over the fighters: FINISH over a reeling elite, PARRY over a boss winding up close by
   for (const en of g.enemies) { if (!en.alive || en.away) continue; const ex = en.x - g.cam, ey = g.fy(en.z) - en.y - (en.type === 'boss' ? 330 : 250);
-    const fin = en.finT > 0 && en.st !== 'dying', par = en.type === 'boss' && en.st === 'wind' && Math.abs(en.x - h.x) < 520;
+    const fin = false, par = en.type === 'boss' && en.st === 'wind' && Math.abs(en.x - h.x) < 520;
     if (!fin && !par) continue; const lbl = fin ? 'FINISH' : 'PARRY', bob = Math.sin(g.time * 10) * 3; c.save(); c.globalAlpha = fin ? 1 : 0.85; c.font = '20px Bangers, Impact'; const tw = btnW('taunt') + 6 + c.measureText(lbl).width;
     c.fillStyle = 'rgba(10,4,16,0.75)'; c.fillRect(ex - tw / 2 - 8, ey - 16 + bob, tw + 16, 30); btn('taunt', ex - tw / 2, ey - 1 + bob); c.fillStyle = fin ? '#ffd23a' : '#ff6070'; c.fillText(lbl, ex - tw / 2 + btnW('taunt') + 6, ey + 7 + bob); c.restore(); }
   // GO arrow
@@ -284,7 +285,7 @@ function btn(a: Act, x: number, y: number) {
   else { const code = S.kb.kbA[a] || ''; const k = code.replace(/^Key|^Digit/, '').replace('ShiftLeft', 'SH').slice(0, 3); c.fillStyle = '#e8e0f0'; c.fillRect(x, y - 12, 24, 24); c.fillStyle = '#7a7088'; c.fillRect(x, y + 8, 24, 4); c.fillStyle = '#14081c'; c.font = 'bold 14px Oswald, sans-serif'; c.fillText(k, x + 12, y); }
   c.restore();
 }
-const TAG_BTN: Record<string, [Act, string][]> = { 'FINISH!': [['taunt', 'FINISH']], 'GRABBED!': [['attack', 'MASH']], 'MASH TO BREAK FREE!': [['attack', 'MASH']], 'FWD+L THROW / H KICK': [['attack', '→ + THROW'], ['taunt', 'KICK']] };
+const TAG_BTN: Record<string, [Act, string][]> = { 'GRABBED!': [['attack', 'MASH']], 'MASH TO BREAK FREE!': [['attack', 'MASH']], 'FWD+L THROW / H KICK': [['attack', '→ + THROW'], ['taunt', 'KICK']] };
 function toggleDpad() { S.dpad = !S.dpad; saveSettings(); applyDpad(); sfx('menuMove'); }
 function drawTitle(bgOnly = false) {
   const bg = IMG['op_face'] || IMG['op_skyline']; c.fillStyle = '#05030a'; c.fillRect(0, 0, W, H);
