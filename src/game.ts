@@ -165,6 +165,8 @@ const M: Record<string, Move> = {
   // grabs: knee to the gut while holding, then the throw
   toss: { anim: [[RX, 5, 9]], fb: [RA, 5], start: 0.02, act: 0.01, rec: 0.22, dmg: 0, kb: 0, lift: 0, reach: -100, lunge: 0, name: 'toss' },
   // v37 (Philip 6 Dec): heavy while holding = a roundhouse that sends them flying (knee chambered, then the high side kick)
+  // v47 hold heavy: a charged guard-break kick (chamber held while charging, then a roundhouse through the guard)
+  gbreak: { anim: [[RL, 6, 0.12], [RH, 4, 9]], fb: [RA, 4], start: 0.12, act: 0.1, rec: 0.3, dmg: 14, kb: 420, lift: 0, reach: 134, lunge: 260, heavy: true, leg: true, arc: 'mid', name: 'gbreak' },
   rhouse: { anim: [[RL, 6, 0.1], [RH, 4, 9]], fb: [RA, 4], start: 0.1, act: 0.01, rec: 0.3, dmg: 0, kb: 0, lift: 0, reach: -100, lunge: 0, heavy: true, leg: true, name: 'rhouse' },
   pile: { anim: [[RX, 7, 0.12], [RH, 7, 9]], fb: [RA, 5], start: 9, act: 0, rec: 0, dmg: 0, kb: 0, lift: 0, reach: -100, lunge: 0, name: 'pile' },
   // forward + spirit: a bolt of demon energy thrown from the palm
@@ -230,6 +232,9 @@ const KROUTE_TAG: Record<string, string> = { HHHH: 'CRIMSON DANCE', LLLLLL: 'TAN
 // held heavy (half a second) powers these up: more damage, and they crush an elite's guard
 const CHARGE = new Set(['hv1', 'hv4', 'hstraight', 'hspin', 'haxe', 'round', 'hammer', 'shoulder', 'whirl', 'dsweep', 'backthrow', 'sweep', 'charm', 'tanto']);
 const CHARGE_T = 0.45, BUF = 0.2;
+const NO_ARMOR = new Set(['super', 'boom', 'bowl', 'erupt', 'revive', 'fin']);
+// v47 (Philip 6 Dec): golem armour soaks hits without flinching until it breaks; hold heavy to charge a guard-break kick
+const GOLEM_POISE = 10, GOLEM_ARMOR_DMG = 0.7, ARMOR_REGEN = 2.6, ARMOR_DOWN = 5, GB_T = 0.55, GB_MAX = 1.3;
 type EdgeKey = 'attackP' | 'tauntP' | 'jumpP' | 'dashP' | 'specialP' | 'ultP';
 const EDGE_KEYS: EdgeKey[] = ['attackP', 'tauntP', 'jumpP', 'dashP', 'specialP', 'ultP'];
 export const STYLE_RANKS = ['D', 'C', 'B', 'A', 'S'], STYLE_AT = [0, 90, 200, 340, 500];
@@ -309,7 +314,7 @@ interface Hound { x: number; z: number; dir: number; hit: Set<Enemy> }
 interface Sup { t: number; kind: number; a: number; go: boolean; ended: boolean; hounds?: Hound[]; sx?: number; tg?: Enemy[]; boomI?: number; booms?: { x: number; y: number; t: number }[]; fromX?: number; toX?: number; hy?: number; lastChip?: number; claws?: { e: Enemy; hx: number; hy: number; got?: boolean }[]; gx?: number; cx?: number; cy?: number; cDir?: number; hitSet?: Set<Enemy>; flashed?: boolean }
 export class Enemy {
   x = 0; z = 50; y = 0; vx = 0; vy = 0; vz = 0; face = -1; hp: number; max: number; st: EState = 'enter'; t = 0; d: EDef;
-  hitT = 0; burnT = 0; cool = rnd(0.4, 1.4); hits = 0; armorHits = 0; gone = false; slot = rnd(-1, 1); spin = 0; rot = 0;
+  hitT = 0; burnT = 0; cool = rnd(0.4, 1.4); hits = 0; armorHits = 0; poise = 0; armBreak = 0; armAt = -9; gone = false; slot = rnd(-1, 1); spin = 0; rot = 0;
   bounced = false; gb = false; gbKick = 0; clawHp = 150; clawOff = 0; hitFront = true; xf = 0; gp = 3; dizzy = 0; blockT = 0; hurtF = 0; finT = 0; finCd = 0; pat = 'swipe'; swipe = 0; sprint = false; lastHitBy = ''; gun: boolean; ammo = 0; atkHit = false; flash = 0; jugg = 0; mode = 0; tx = 0; otg = 0; scooped = false; tauntT = 0; phase = 0; dgCd = 0; lvCd = 6; guardian = false; away = false; missed = false; diveX = 0; diveZ = 0; drawA: Atlas | null = null; drawI = 0; drawSc = 1; wallN = 0;
   // how this one comes at you: rushers sprint straight in, circlers orbit for a few seconds then commit,
   // stalkers hang back while others attack but lose patience and come in anyway; gunmen walk in shooting
@@ -321,6 +326,8 @@ export class Enemy {
       this.temper = r < rushy ? 'rush' : r < rushy + 0.35 && type !== 'spitter' ? 'circle' : 'stalk';
       // some of the dead don't shamble: they sprint straight at you
       if ((type === 'punk' || type === 'salary' || type === 'knife' || type === 'nurse' || type === 'soldier') && Math.random() < 0.35) { this.temper = 'rush'; this.sprint = true; } }
+    // v47 (Philip 6 Dec): golems wear a bit of armour and always walk straight in to grab you
+    if (type === 'brute') { this.poise = GOLEM_POISE; this.temper = 'rush'; this.sprint = false; }
     if (this.temper === 'circle') this.circleT = rnd(1.6, 3.4);
   }
   get a() { return this.d.a(); }
@@ -339,7 +346,7 @@ export class Hero {
   x = 160; z = 60; y = 0; vx = 0; vy = 0; face = 1; hp = 100; lives = 5; spirit = 34; st: HState = 'idle'; t = 0;
   move: Move | null = null; chain = 0; queued = ''; hitSet = new Set<Enemy | Prop>(); inv = 0; walkT = 0;
   gun: { kind: 'rifle' | 'pistol'; ammo: number } | null = null; fireT = 0; shotT = 0; lastTapX = 0; tapT = 0; airAtk = false; flash = 0; chainT = 0; lights = 0; skidT = 0; landT = 0; seq = ''; bumpT = 0; mash = 0; recoil = 0; grabBy: Enemy | null = null;
-  hold: Enemy | null = null; holdN = 0; kneeT = 0; rh: Enemy | null = null; rhT = 0; airDash = false; adT = 0; wallK = false; pile: Enemy | null = null; parryAt = -9; lAt = -9; hAt = -9;
+  hold: Enemy | null = null; holdN = 0; kneeT = 0; rh: Enemy | null = null; rhT = 0; airDash = false; adT = 0; wallK = false; pile: Enemy | null = null; parryAt = -9; lAt = -9; hAt = -9; gbGo = false;
   bufA = -9; bufH = -9; launchT = 0; chase = false; airN = 0; charge = 0; charged = false; dcN = 0; dc = 0; qD = -9; qS = -9; qSx = 0;
 }
 
@@ -615,13 +622,24 @@ export class Game {
           h.qS = -9; const sx = Math.abs(p.x) > 0.5 ? p.x : h.qSx; const fwd = Math.abs(sx) > 0.5, n2 = fwd ? 'blast' : 'slam', cost = fwd ? 12 : 26;
           if (h.spirit >= cost) { if (fwd) h.face = sx > 0 ? 1 : -1; const sq = h.seq; this.startMove(n2, true, cost); h.seq = sq; h.chainT = 0.5; this.addTag('SPIRIT CANCEL', 60); this.light(h.x, this.fy(h.z) - 120, 200, HERO.id === 'kyoko' ? [255, 50, 90] : [190, 70, 255], 0.8, 0.25); break; }
         }
+        // v47 (Philip 6 Dec): keep heavy held past the first heavy's wind-up and it becomes a charged guard-break kick (both heroes)
+        if (m.name === 'hv1' && p.taunt && h.t + dt >= m.start && this.time - h.hAt > 0.1 && this.time - h.hAt < 1.5) { this.startMove('gbreak', true); h.charge = 0.001; break; }
+        let gbHold = false;
+        if (m.name === 'gbreak' && !h.gbGo && h.t >= m.start - 0.03) {
+          if (p.taunt && h.charge < GB_MAX) {
+            gbHold = true; h.charge += dt; h.t = m.start - 0.03;
+            const col = HERO.id === 'kyoko' ? '#ff4070' : '#c060ff';
+            if (Math.random() < 0.8) { const a0 = rnd(0, 6.28), rr = rnd(55, 100); this.parts.push({ x: h.x + Math.cos(a0) * rr, y: this.fy(h.z) - 110 + Math.sin(a0) * rr, vx: -Math.cos(a0) * rr * 4, vy: -Math.sin(a0) * rr * 4, t: 0, life: 0.22, kind: 'puff', col: h.charged ? '#ffffff' : col, s: rnd(3, 6), r: 0, vr: 0 }); }
+            if (h.charge >= GB_T && !h.charged) { h.charged = true; sfx('burst'); this.addTag('CHARGED!', 0); this.light(h.x, this.fy(h.z) - 110, 260, HERO.id === 'kyoko' ? [255, 60, 90] : [200, 80, 255], 1.2, 0.35); this.shake = Math.max(this.shake, 4); }
+          } else { h.gbGo = true; if (h.charged) { sfx('whoosh'); this.dust(h.x, h.z, 5); } }
+        }
         // hold heavy through the wind-up to charge an ender
         if (CHARGE.has(m.name) && h.t < m.start && h.t + dt >= m.start && p.taunt && h.charge < CHARGE_T && this.time - h.hAt < 1.5) {
           h.charge += dt; h.t -= dt;
           if (Math.random() < 0.7) { const a0 = rnd(0, 6.28), rr = rnd(50, 90); this.parts.push({ x: h.x + Math.cos(a0) * rr, y: this.fy(h.z) - 120 + Math.sin(a0) * rr, vx: -Math.cos(a0) * rr * 4, vy: -Math.sin(a0) * rr * 4, t: 0, life: 0.22, kind: 'puff', col: HERO.id === 'kyoko' ? '#ff4070' : '#c060ff', s: rnd(3, 5), r: 0, vr: 0 }); }
           if (h.charge >= CHARGE_T && !h.charged) { h.charged = true; sfx('burst'); this.addTag('CHARGED!', 0); this.light(h.x, this.fy(h.z) - 120, 220, HERO.id === 'kyoko' ? [255, 60, 90] : [200, 80, 255], 1, 0.3); }
         }
-        if (h.t < m.start + m.act) h.x += h.face * m.lunge * dt * ATK_PACE * (m.name === 'stomp' ? STOMP_PACE : 1) * (m.name === 'slide' ? 1 : 0.9);
+        if (h.t < m.start + m.act && !gbHold) h.x += h.face * m.lunge * dt * ATK_PACE * (m.name === 'stomp' ? STOMP_PACE : 1) * (m.name === 'slide' ? 1 : 0.9);
         // swing trail sparks: white flecks peel off the fist or foot along the strike
         if (S.swingSparks && !m.spirit && h.t >= m.start - 0.03 && h.t < m.start + m.act + 0.05) this.swingSparks(m, dt);
         if (m.name === 'slide' && h.t > m.start && h.t < m.start + m.act && Math.random() < 0.5) this.dust(h.x + h.face * 40, h.z, 1);
@@ -726,7 +744,7 @@ export class Game {
     return n;
   }
   startMove(n: string, chained = false, cost?: number) {
-    const h = this.hero; const m = M[n]; if (!chained) h.chain = n === 'jab' ? 0 : h.chain; h.charge = 0; h.charged = false;
+    const h = this.hero; const m = M[n]; if (!chained) h.chain = n === 'jab' ? 0 : h.chain; h.charge = 0; h.charged = false; h.gbGo = false;
     if (CHAIN.includes(n)) h.lights = n === 'jab' && !chained ? 1 : h.lights + 1;
     if (m.spirit) { const sc = cost ?? m.spirit; if (h.spirit < sc) return; h.spirit -= sc; }
     this.move(m); this.setH('atk'); h.hitSet.clear(); h.queued = '';
@@ -1459,7 +1477,7 @@ export class Game {
     if (e.type !== 'boss') voice('th', 'hurt', heavy ? 0.45 : 0.22, thRate(e));
     // elites (the big brutes) block: light hits bounce off the guard, a heavy or a worn-down guard breaks it
     const meleeHit = by in M || by === 'bump';
-    if (e.d.elite && meleeHit && !(h.charged && h.move?.name === by) && e.dizzy <= 0 && (e.st === 'idle' || e.st === 'walk' || e.st === 'guard') && Math.sign(h.x - e.x || 1) === e.face) {
+    if (e.d.elite && e.type !== 'brute' && meleeHit && !(h.charged && h.move?.name === by) && e.dizzy <= 0 && (e.st === 'idle' || e.st === 'walk' || e.st === 'guard') && Math.sign(h.x - e.x || 1) === e.face) {
       const breaks = heavy || e.gp <= 1;
       if (breaks && e.st === 'guard' || e.gp <= 1) { this.guardBreak(e); return; }
       if (!heavy && (e.st === 'guard' || Math.random() < [0.35, 0.55, 0.7][S.diff ?? 1] + (e.type === 'major' ? 0.2 : 0))) {
@@ -1483,8 +1501,10 @@ export class Game {
       }
     }
     if (this.godPower) dmg *= e.type === 'boss' ? 4 : 20;
-    const ch = melee && h.charged && h.move?.name === by;
+    const ch = melee && h.charged && h.move?.name === by && by !== 'gbreak';
     if (ch) { dmg *= 1.5; kb *= 1.15; if (e.d.elite && e.type !== 'boss') { e.gp = 0; e.dizzy = Math.max(e.dizzy, 1.6); this.addTag('GUARD CRUSH', 80); } this.sparks(e.x, this.fy(e.z) - 150, 8, HERO.id === 'kyoko' ? '#ff4070' : '#d060ff'); }
+    const armd = this.armoured(e) && by !== 'gbreak';
+    if (armd) dmg *= GOLEM_ARMOR_DMG;
     const wasUp = e.hp > 0; e.hp -= dmg; e.hitT = 0.12; e.flash = 0.06; e.lastHitBy = by; e.hits++;
     if (e.hp > 0) this.offerFinish(e);
     this.target = e; this.targetT = 2.5;
@@ -1510,6 +1530,24 @@ export class Game {
       if (e.hp <= 0) this.startDying(e); return;
     }
     if (e.st === 'down' && by === 'scoop') { e.scooped = true; e.y = 2; this.addTag('RE-LAUNCH', 60); }
+    // v47 charged guard-break kick: shatters golem armour, breaks an elite's guard, cracks a boss open; all of them are stunned
+    if (by === 'gbreak' && h.charged && e.hp > 0) {
+      this.freeze = 0.12; this.shake = Math.max(this.shake, 14); this.impact = 0.09; this.panelAt(ix, iy, 'big');
+      if (e.type === 'brute') { this.armorBreak(e); return; }
+      if (e.type === 'boss') { e.clawOff = Math.max(e.clawOff, 6.5); e.clawHp = 150; if (e.st !== 'stuck' && e.st !== 'leap' && e.st !== 'land') { e.st = 'hurt'; e.t = -1.0; e.vx = h.face * 120; } this.stars(e.x, this.fy(e.z) - 230, 6); this.addTag('GUARD BROKEN!', 300); sfx('clank'); sfx('glass'); return; }
+      if (e.d.elite) { this.guardBreak(e); e.t = -1.0; return; }
+      e.st = 'hurt'; e.t = -1.2; e.dizzy = 2; e.vx = h.face * 260; this.stars(e.x, this.fy(e.z) - 170, 5); this.addTag('STUNNED', 80); sfx('hitH'); return;
+    }
+    // v47 golem armour: hits land (for less) but don't stop it walking in; enough of them, or the guard-break kick, shatters it
+    if (armd && e.hp > 0 && !NO_ARMOR.has(by)) {
+      e.armAt = this.time; e.flash = 0.08; e.x += Math.sign(kb || h.face) * (heavy ? 6 : 2);
+      e.poise -= by === 'gbreak' || ENDERS.has(by) || ch ? 3 : heavy ? 2 : by === 'gun' ? 0.5 : 1;
+      for (let q = 0; q < (heavy ? 6 : 3); q++) this.parts.push({ x: e.x - e.face * 10 + rnd(-20, 20), y: this.fy(e.z) - rnd(110, 170), vx: Math.sign(kb || h.face) * rnd(60, 260), vy: rnd(-260, -40), t: 0, life: rnd(0.2, 0.4), kind: 'spark', col: q % 2 ? '#e8f0ff' : '#9ab0d0', s: 2, r: 0, vr: 0 });
+      sfx('clank');
+      if (e.poise <= 0) { this.armorBreak(e); return; }
+      if (Math.random() < 0.3) this.addTag('ARMOR', 0);
+      return;
+    }
     const boss = e.type === 'boss';
     // armour: big ones shrug off light hits
     const light = !heavy && !airborne;
@@ -1713,6 +1751,16 @@ export class Game {
     e.st = 'hurt'; e.t = 0; e.vx = e.face * -260; e.cool = 1;
     if (shook) { this.addTag('BREAK FREE', 20); this.stars(e.x, this.fy(e.z) - 140, 3); sfx('hit'); this.shake = 6; }
   }
+  // v47 golem armour is up while it stands, walks, winds up, swings or bites (not while dizzy or offered as a finisher)
+  armoured(e: Enemy) { return e.type === 'brute' && e.poise > 0 && e.armBreak <= 0 && e.dizzy <= 0 && e.finT <= 0 && e.hp > 0 && (e.st === 'idle' || e.st === 'walk' || e.st === 'guard' || e.st === 'wind' || e.st === 'atk' || e.st === 'hold'); }
+  armorBreak(e: Enemy) {
+    const h = this.hero; if (e.st === 'hold') this.release(e, false);
+    e.poise = 0; e.armBreak = ARMOR_DOWN; e.st = 'hurt'; e.t = -1.3; e.dizzy = 2.6; e.vx = h.face * 160; e.hurtF = 2; e.gp = 0;
+    for (let q = 0; q < 16; q++) this.parts.push({ x: e.x + rnd(-40, 40), y: this.fy(e.z) - rnd(80, 190), vx: rnd(-320, 320), vy: rnd(-420, -80), t: 0, life: rnd(0.4, 0.8), kind: 'spark', col: q % 3 ? '#dfe8ff' : '#7a90b8', s: 3, r: 0, vr: 0 });
+    this.debris(e.x, this.fy(e.z) - 150, 10, '#8a96aa'); this.stars(e.x, this.fy(e.z) - 200, 6);
+    this.freeze = Math.max(this.freeze, 0.1); this.shake = Math.max(this.shake, 12); sfx('glass'); sfx('hitH');
+    this.addTag('ARMOR BREAK!', 200); this.panelAt(e.x, this.fy(e.z) - 160, 'big');
+  }
   guardBreak(e: Enemy) {
     e.st = 'hurt'; e.t = -0.2; e.dizzy = 2.2; e.gp = 3; e.vx = this.hero.face * 120; e.hurtF = 2;
     this.sparks(e.x, this.fy(e.z) - 160, 10, '#8fd8ff'); this.stars(e.x, this.fy(e.z) - 170, 5); this.freeze = 0.09; this.shake = 10; sfx('hitH');
@@ -1804,7 +1852,7 @@ export class Game {
       case 'punk': return far ? 'swipe' : r < 0.2 + 0.2 * f ? 'bite' : r < 0.4 + 0.3 * f ? 'frenzy' : 'swipe';
       case 'cop': return far ? 'charge' : r < 0.35 ? 'smash' : r < 0.45 + 0.2 * f ? 'frenzy' : 'swipe';
       case 'knife': return far ? (r < 0.5 ? 'pounce' : 'lunge') : r < 0.35 + 0.3 * f ? 'frenzy' : 'swipe';
-      case 'brute': return far ? 'charge' : r < 0.28 ? 'grab' : r < 0.5 ? 'pound' : 'swipe';
+      case 'brute': return r < 0.72 ? 'grab' : r < 0.86 ? 'pound' : 'swipe';
       case 'salary': return r < 0.3 + 0.3 * f ? 'frenzy' : 'swipe';
       // the nurse darts in and slashes fast; the surgeon brings the machete down hard; soldiers charge and claw
       case 'nurse': return far ? 'lunge' : r < 0.4 + 0.3 * f ? 'frenzy' : 'swipe';
@@ -1833,6 +1881,7 @@ export class Game {
   }
   updateEnemy(e: Enemy, dt: number) {
     const h = this.hero, d = e.d; e.t += dt; e.hitT -= dt; e.flash -= dt; e.burnT -= dt; e.dizzy -= dt; e.blockT -= dt; e.finT -= dt; e.finCd -= dt;
+    if (e.type === 'brute') { if (e.armBreak > 0) { e.armBreak -= dt; if (e.armBreak <= 0) { e.poise = GOLEM_POISE; if (e.hp > 0) this.sparks(e.x, this.fy(e.z) - 150, 6, '#c8d8ff'); } } else if (e.poise < GOLEM_POISE && this.time - e.armAt > ARMOR_REGEN) e.poise = GOLEM_POISE; }
     const dx = h.x - e.x, dz = h.z - e.z;
     // safety net: nothing stands around on an empty bar (v2 let a soaked last hit leave brutes walking at 0 hp)
     if (e.hp <= 0 && e.type !== 'boss' && (e.st === 'idle' || e.st === 'walk' || e.st === 'guard' || e.st === 'wind' || e.st === 'atk' || e.st === 'hold' || e.st === 'enter' || e.st === 'aim' || (e.st === 'hurt' && e.t > 0.25))) {
@@ -1872,7 +1921,7 @@ export class Game {
           // orbits Ren at a distance, closing the ring as the timer runs down
           e.ang += dt * 1.5 * e.spinDir; const rad = 150 + 60 * Math.min(1, e.circleT / 2);
           want = h.x + Math.cos(e.ang) * rad; wz = h.z + Math.sin(e.ang) * 34; run = 1.25;
-        } else if (e.temper === 'rush') { want = h.x + side * d.reach * 0.75; wz = h.z + e.slot * 8; run = attackers >= 4 ? 0.8 : e.sprint ? 2.2 : 1.55; }
+        } else if (e.temper === 'rush') { want = h.x + side * d.reach * 0.75; wz = h.z + e.slot * 8; run = e.type === 'brute' ? 1.15 : attackers >= 4 ? 0.8 : e.sprint ? 2.2 : 1.55; }
         else { want = h.x + side * (d.reach * 0.8 + (crowd ? 150 + 40 * Math.sin(this.time * 0.7 + e.slot * 4) : 0) + (e.type === 'spitter' ? 280 : 0)); wz = h.z + e.slot * 14 + (crowd ? Math.sin(this.time * 0.9 + e.slot * 6) * 30 : 0); }
         if (crowd && e.temper === 'stalk' && Math.random() < dt * 0.15) { e.tauntT = rnd(0.5, 0.9); sfx('growl'); break; }
         // an offset that would park them against the back wall goes in front of Ren instead, so nobody hugs the scenery
@@ -1890,7 +1939,7 @@ export class Game {
           else if (wantsNeck(this, e)) { e.pat = 'neck'; e.st = 'wind'; e.t = 0; e.atkHit = false; sfx('growl'); }
           else if (inRange) { e.pat = this.pickPattern(e, dx); e.st = 'wind'; e.t = 0; e.atkHit = false; e.swipe = 0; e.mode = 0; if (Math.random() < 0.6) sfx('growl'); if (e.temper === 'circle') e.circleT = Math.min(e.circleT, 0); }
           else if (e.type === 'knife' && Math.abs(dx) < 300 && Math.abs(dz) < 16) { e.pat = this.pickPattern(e, dx); e.st = 'wind'; e.t = 0; e.atkHit = false; e.mode = 1; }
-          else if ((e.type === 'brute' || e.type === 'cop' || e.temper === 'rush') && e.type !== 'spitter' && Math.abs(dx) < 360 && Math.abs(dx) > 120 && Math.abs(dz) < 14 && Math.random() < 0.015 + 0.025 * this.fero) { e.pat = 'charge'; e.st = 'wind'; e.t = 0; e.mode = 1; e.atkHit = false; }
+          else if ((e.type === 'cop' || e.temper === 'rush') && e.type !== 'spitter' && e.type !== 'brute' && Math.abs(dx) < 360 && Math.abs(dx) > 120 && Math.abs(dz) < 14 && Math.random() < 0.015 + 0.025 * this.fero) { e.pat = 'charge'; e.st = 'wind'; e.t = 0; e.mode = 1; e.atkHit = false; }
         }
         break;
       }
@@ -1975,7 +2024,7 @@ export class Game {
         }
         if ((e.pat === 'bite' || e.pat === 'grab') && !e.atkHit && e.t > 0.04 && e.t < 0.3 && touching && grabbable) {
           e.atkHit = true; if (this.tryParry(e)) break;
-          if (e.pat === 'bite') { e.st = 'hold'; e.t = 0; e.vx = 0; h.grabBy = e; h.mash = 0; h.face = -e.face; this.setH('grabbed'); h.x = e.x + e.face * 62; this.addTag('GRABBED!', 0); sfx('growl'); sfx('bite'); }
+          if (e.pat === 'bite' || e.type === 'brute') { e.st = 'hold'; e.t = 0; e.vx = 0; h.grabBy = e; h.mash = 0; h.face = -e.face; this.setH('grabbed'); h.x = e.x + e.face * (e.type === 'brute' ? 78 : 62); this.addTag('GRABBED!', 0); sfx('growl'); sfx('bite'); }
           else { this.hurtHero(d.dmg, e.face, true); h.vx = e.face * 460; h.vy = -620; this.addTag('THROWN', 0); this.shake = 10; }
           break;
         }
@@ -2002,9 +2051,10 @@ export class Game {
         if (e.type === 'boss') { this.bossAI(e, dt); break; }
         // biting: chips away until Ren shakes free (mash any button) or the zombie lets go
         e.face = dx > 0 ? 1 : -1;
-        if (Math.floor(e.t / 0.38) !== Math.floor((e.t - dt) / 0.38)) { if (!this.god) h.hp -= 3; this.damageTaken += 3; h.flash = 0.1; sfx('hurt'); this.gore(h.x - h.face * 10, this.fy(h.z) - 150, 4, -e.face, 0.3, 0.4, this.fy(h.z)); if (h.hp <= 0) { this.release(e, false); this.hurtHero(1, e.face, true); } }
+        const bt = e.type === 'brute' ? 0.45 : 0.38, bd = e.type === 'brute' ? 5 : 3;
+        if (Math.floor(e.t / bt) !== Math.floor((e.t - dt) / bt)) { if (e.type === 'brute') { sfx('bite'); this.shake = Math.max(this.shake, 5); } if (!this.god) h.hp -= bd; this.damageTaken += bd; h.flash = 0.1; sfx('hurt'); this.gore(h.x - h.face * 10, this.fy(h.z) - 150, 4, -e.face, 0.3, 0.4, this.fy(h.z)); if (h.hp <= 0) { this.release(e, false); this.hurtHero(1, e.face, true); } }
         if (h.st !== 'grabbed' || h.grabBy !== e) { e.st = 'idle'; e.t = 0; e.cool = 0.8; break; }
-        if (h.mash >= 7 || e.t > 2.2) this.release(e, h.mash >= 7);
+        { const need = e.type === 'brute' ? 10 : 7; if (h.mash >= need || e.t > (e.type === 'brute' ? 2.5 : 2.2)) this.release(e, h.mash >= need); }
         break;
       }
       case 'hurt': { e.x += e.vx * dt; e.vx *= Math.pow(0.001, dt);
@@ -2891,7 +2941,7 @@ export class Game {
         if (e.type === 'brute' && A.bruteX.frames.length >= 8 && (e.pat === 'grab' || e.pat === 'pound')) { a = A.bruteX; i = e.pat === 'grab' ? 6 : 7; }
         if (A.zombA.frames.length >= 8) { if (e.type === 'cop' && e.pat === 'smash' && isCop) { a = A.zombA; i = 5; } if (e.type === 'punk' && e.pat === 'bite') { a = A.zombA; i = 0; } }
         break;
-      case 'hold': i = MIDS.has(e.type) ? (Math.floor(e.t * 8) % 2 ? 3 : 2) : d.atk; if (A.zombA.frames.length >= 8 && e.type === 'punk') { a = A.zombA; i = 1; } break;
+      case 'hold': i = MIDS.has(e.type) ? (Math.floor(e.t * 8) % 2 ? 3 : 2) : d.atk; if (A.zombA.frames.length >= 8 && e.type === 'punk') { a = A.zombA; i = 1; } if (e.type === 'brute' && A.bruteX.frames.length >= 8) { a = A.bruteX; i = 6; } break;
       case 'atk': {
         i = e.type === 'brute' ? (e.pat === 'charge' ? 3 : 0) : d.atk;
         if (MIDS.has(e.type) && e.pat === 'combo3') i = e.t % 0.32 < 0.1 ? 2 : 3;
