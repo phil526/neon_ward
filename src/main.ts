@@ -24,10 +24,10 @@ const cv = document.getElementById('game') as HTMLCanvasElement; const c = cv.ge
 // v55 (Philip's iPad photo 6 Dec: stage 2 drawn as one giant tilted STYLE bar on black). A drawing step that stops part-way
 // (Safari only) left a zoom/clip in place, so every later frame drew off screen. Every save is counted now, and whatever a
 // frame leaves open is undone before the next one, so one bad step can't wreck the picture for good.
-const BUILD = 'v59'; let ctxDepth = 0, leakNote = '';
+const BUILD = 'v60'; let ctxDepth = 0, leakNote = '';
 // v56 diagnostics: add ?debug to the address (or it stays on once used) for a live readout of the game's state in the corner
 // v57: the readout is on for everyone for now (iPad black-screen hunt); ?nodebug turns it off on that device
-const DEBUG = (() => { try { if (/nodebug/.test(location.search + location.hash)) localStorage.setItem('nw_debug', '0'); if (/[?&#]debug/.test(location.search + location.hash)) localStorage.setItem('nw_debug', '1'); return localStorage.getItem('nw_debug') !== '0'; } catch { return !/nodebug/.test(location.search + location.hash); } })();
+const DEBUG = /[?&#]debug/.test(location.search + location.hash); // v60: the iPad black screen is fixed, so the readout is off again (add ?debug to see it)
 let dbgWorld = '', dbgLeak = '', dbgHud = '', ctxLost = 0, ctxBack = 0, fpsN = 0, fpsAt = 0, fps = 0;
 cv.addEventListener('contextlost', () => { ctxLost++; }); cv.addEventListener('contextrestored', () => { ctxBack++; });
 { const sv = c.save.bind(c), rs = c.restore.bind(c); c.save = () => { ctxDepth++; sv(); }; c.restore = () => { if (ctxDepth > 0) { ctxDepth--; rs(); } }; }
@@ -140,7 +140,7 @@ function hudP2(g: Game) {
   for (let i = 0; i < 6; i++) { const f = Math.max(0, Math.min(1, (h.spirit - i * 16.67) / 16.67)); c.fillStyle = '#2a2006'; c.fillRect(x0 + 20 + i * 40, y0 + 38, 36, 7); c.fillStyle = f >= 0.99 ? '#ffd23a' : '#a08020'; c.fillRect(x0 + 20 + i * 40, y0 + 38, 36 * f, 7); }
 }
 const comboCol = (n: number) => (n < 10 ? '#ffffff' : n < 25 ? '#ffd23a' : n < 50 ? '#ff8a20' : '#ff2a2a');
-let lastRank = 0, rankT = -9;
+let lastRank = 0, rankT = -9, rankG: unknown = null;
 function hud(g: Game) {
   const h = g.hero, kyo = HERO.id === 'kyoko', hc = kyo ? '#ff4a6a' : '#8a5aff';
   // (5) an angled VHS-era panel behind the bars
@@ -197,8 +197,12 @@ function hud(g: Game) {
   }
   if (DEBUG) { const m = c.getTransform(); if (m.a !== 1 || m.b || m.c || m.d !== 1 || m.e || m.f) dbgHud = `m[${[m.a, m.b, m.c, m.d, m.e, m.f].map((v) => +v.toFixed(2)).join(',')}] d${ctxDepth} @${g.room?.id} t${g.time.toFixed(1)}`; }
   // style rank (v21): D C B A S, with a bar to the next letter
+  // v60 (Philip's iPad photo 6 Dec 18:13, the black screen at the start of each stage): each stage starts a new Game whose clock
+  // starts at 0, but rankT still held the previous stage's rank-up time, so t went negative and the rank pop scaled a "D" by
+  // thousands. Safari draws that giant letter over the whole screen until the new clock catches up; Chrome skips it.
+  if (rankG !== g) { rankG = g; rankT = -9; lastRank = g.styleRank; }
   if (g.styleRank > lastRank && g.styleRank > 0) { rankT = g.time; sfx('slam'); } lastRank = g.styleRank;
-  if (g.time - rankT < 0.7) { const t = g.time - rankT, r = g.styleRank, k = Math.min(1, t / 0.14), sc = 3.2 - 2.2 * k, col = ['#9a90b0', '#60c0ff', '#60ff90', '#ffd23a', '#ff3050'][r];
+  if (g.time - rankT >= 0 && g.time - rankT < 0.7) { const t = g.time - rankT, r = g.styleRank, k = Math.min(1, t / 0.14), sc = 3.2 - 2.2 * k, col = ['#9a90b0', '#60c0ff', '#60ff90', '#ffd23a', '#ff3050'][r];
     c.save(); c.globalAlpha = Math.min(1, (0.7 - t) * 4); c.translate(W - 150, g.coop ? 250 : 200); c.rotate(-0.12); c.scale(sc, sc); c.textAlign = 'center'; c.font = '90px Bangers, Impact, sans-serif'; c.lineWidth = 8; c.strokeStyle = '#0a0410'; c.strokeText(STYLE_RANKS[r], 0, 30); c.fillStyle = col; c.fillText(STYLE_RANKS[r], 0, 30);
     c.font = '22px Bangers, Impact'; c.lineWidth = 5; c.strokeText(['', 'COOL', 'BRUTAL', 'AWESOME', 'SAVAGE!'][r] || '', 0, 58); c.fillStyle = '#fff'; c.fillText(['', 'COOL', 'BRUTAL', 'AWESOME', 'SAVAGE!'][r] || '', 0, 58); c.restore(); }
   if (g.style > 1 || g.styleRank > 0) {
