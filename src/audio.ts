@@ -153,7 +153,7 @@ export function sfx(name: string) {
 }
 
 // ---------------- voices: kiai, grunts and death cries (recorded) ----------------
-const vLast: Record<string, number> = {}; let anyV = 0;
+const vLast: Record<string, number> = {}; let anyV = 0; const vPrev: Record<string, string> = {};
 // who: 'ren' | 'kyo' | 'th' (thugs; pitched down for the possessed) | boss key. kind picks the line set.
 const VOX: Record<string, Record<string, string[]>> = {
   ren: { atk: ['ren_a1', 'ren_a2', 'ren_a3'], big: ['ren_a4', 'ren_take', 'ren_kiai'], rise: ['ren_rise'], sup: ['ren_end', 'ren_hell'], hurt: ['ren_h1', 'ren_h2', 'ren_h3'], die: ['ren_die'] },
@@ -168,7 +168,9 @@ export function voice(who: string, kind: string, chance = 1, rate = 1) {
   const key = who + kind, gap = kind === 'atk' ? 0.45 : kind === 'hurt' ? 0.5 : 0.25;
   if (vLast[key] && t - vLast[key] < gap) return; if (kind !== 'die' && kind !== 'sup' && t - anyV < 0.12) return;
   const n = set.filter((k) => rec[k]); if (!n.length) return; vLast[key] = t; anyV = t;
-  play(pick(n), who === 'th' ? 0.85 : 1, rate * (0.97 + Math.random() * 0.06));
+  // v68 the Ultimate's two lines take turns (random start, never the same one twice running)
+  let ln = pick(n); if (kind === 'sup' && n.length > 1) { const last = vPrev[key]; ln = last === undefined ? ln : n[(n.indexOf(last) + 1) % n.length]; vPrev[key] = ln; }
+  play(ln, who === 'th' ? 0.85 : 1, rate * (0.97 + Math.random() * 0.06));
 }
 
 // ---------------- music: an 80s OVA score ----------------

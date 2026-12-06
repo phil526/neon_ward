@@ -16,6 +16,8 @@ export const SPIRIT_GAIN = 0.8;
 const STOMP_PACE = 0.9;
 // the first bosses (Ren's Conductor, Kyoko's Matron) hunt you: lunges, longer telegraphed wind-ups
 const FIERCE = new Set<string>(['conductor', 'matron']);
+const STOMP_BASE: Record<string, number> = { punk: 0, salary: 2, knife: 4, cop: 6 };
+const VIC_DELAY = 1.0, VIC_LEN = 3.4, VIC_AT = [0, 0.35, 0.75, 1.2, 1.6, 1.95, 2.45, 3.3];
 const DIE_FALL = 0.3, DIE_WHITE = 1.0, DIE_ASH = 1.3, DIE_FADE = 0.7;
 // v35 (Philip 5 Dec: "spend the credits" on boss music): every boss has its own recorded theme, music/boss_<skin>.mp3; the Conductor keeps boss.mp3
 export const bossTheme = () => (bossSkin === 'conductor' ? 'boss' : 'boss_' + bossSkin);
@@ -117,6 +119,38 @@ function drawAura(c: CanvasRenderingContext2D, a: Atlas, i: number, x: number, y
   // a soft wide halo: the same picture shrunk to a fifth and stretched back (a cheap blur that works on every browser)
   const sc2 = AURA_CV.s!, sx = AURA_CV.sx!; sx.globalCompositeOperation = 'copy'; sx.drawImage(ac, 0, 0, sc2.width, sc2.height);
   c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = k * 0.7; c.drawImage(sc2, x - ox, y - oy, ac.width, ac.height); c.globalAlpha = k; c.drawImage(ac, x - ox, y - oy); c.restore();
+}
+// v68 Ren's victory cigarette: the painted sheet keys out the thin white cigarette and grey smoke, so they are drawn here.
+// Tip of the cigarette per frame (facing right, from the feet anchor): 3 lighter flame, 4 in his mouth, 5 at his lips, 6-7 hanging in his right hand
+const VIC_TIP: Record<number, [number, number]> = { 3: [16, -191], 4: [17, -196], 5: [23, -191], 6: [33, -99], 7: [31, -100] };
+function drawVicSmoke(c: CanvasRenderingContext2D, i: number, x: number, y: number, face: boolean, time: number, vt: number) {
+  const tp = VIC_TIP[i]; if (!tp) return; const s = face ? 1 : -1, tx = x + s * tp[0], ty = y + tp[1];
+  c.save();
+  if (i === 3) { const fl = 0.8 + 0.2 * Math.sin(time * 40); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(tx, ty, 0, tx, ty, 26 * fl); g.addColorStop(0, 'rgba(255,230,150,0.9)'); g.addColorStop(0.3, 'rgba(255,140,40,0.45)'); g.addColorStop(1, 'rgba(255,90,20,0)'); c.fillStyle = g; c.fillRect(tx - 30, ty - 30, 60, 60);
+    c.fillStyle = 'rgba(255,240,190,0.95)'; c.beginPath(); c.ellipse(tx, ty - 4 * fl, 2.2, 5 * fl, 0, 0, 7); c.fill(); c.restore(); return; }
+  // the cigarette itself and its ember
+  const hang = i >= 6, ex = tx + s * (hang ? 2 : 4), ey = ty + (hang ? 7 : 1);
+  c.strokeStyle = '#f2ede2'; c.lineWidth = 2.2; c.lineCap = 'round'; c.beginPath(); c.moveTo(tx - s * (hang ? 1 : 3), ty - (hang ? 6 : 1)); c.lineTo(ex, ey); c.stroke();
+  const pulse = 0.6 + 0.4 * Math.sin(time * 3.1); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(ex, ey, 0, ex, ey, 9); g.addColorStop(0, `rgba(255,170,70,${0.9 * pulse})`); g.addColorStop(1, 'rgba(255,80,20,0)'); c.fillStyle = g; c.fillRect(ex - 10, ey - 10, 20, 20);
+  c.globalCompositeOperation = 'source-over';
+  // a thin curl of smoke rising off the ember, stateless: each wisp loops up from the tip
+  for (let n = 0; n < 9; n++) { const p = (time * 0.45 + n / 9) % 1, sw = Math.sin(p * 7 + n * 1.7 + time) * (3 + 14 * p);
+    c.fillStyle = `rgba(215,215,225,${0.4 * (1 - p) * Math.min(1, p * 6)})`; c.beginPath(); c.arc(ex + sw + s * p * 10, ey - p * 110, 2 + p * 9, 0, 7); c.fill(); }
+  // frame 7: he breathes out a long drift of smoke over his shoulder
+  if (i === 7) { const mx = x + s * 14, my = y - 196, k = (vt % 1.8) / 1.8;
+    for (let n = 0; n < 7; n++) { const p = clamp(k * 1.4 - n * 0.06, 0, 1); if (p <= 0) continue; c.fillStyle = `rgba(220,220,230,${0.36 * (1 - p)})`; c.beginPath(); c.arc(mx + s * (8 + p * 70 + n * 6), my - p * 26 + Math.sin(p * 5 + n) * 4, 3 + p * 12, 0, 7); c.fill(); } }
+  c.restore();
+}
+// v68 Kyoko's talisman (frames 6-7 of kyoWin): the painted crimson flame keys out with the magenta, so it burns here
+function drawVicCharm(c: CanvasRenderingContext2D, i: number, x: number, y: number, face: boolean, time: number, bt: number) {
+  if (i < 6) return; const s = face ? 1 : -1, hx = x + s * 26, hy = y - 194; c.save(); c.globalCompositeOperation = 'lighter';
+  if (i === 6) { const k = clamp(bt / 0.85, 0, 1), fl = 0.85 + 0.15 * Math.sin(time * 37);
+    const g = c.createRadialGradient(hx, hy - 8, 0, hx, hy - 8, 40 * fl); g.addColorStop(0, `rgba(255,220,220,${0.9 * (1 - k * 0.6)})`); g.addColorStop(0.35, 'rgba(255,40,80,0.55)'); g.addColorStop(1, 'rgba(160,0,30,0)'); c.fillStyle = g; c.fillRect(hx - 45, hy - 55, 90, 90);
+    for (let n = 0; n < 4; n++) { const ph = time * 9 + n * 1.7; c.fillStyle = 'rgba(255,60,90,0.7)'; c.beginPath(); c.ellipse(hx + Math.sin(ph) * 4, hy - 10 - n * 7 - k * 6, 5 - n, 10 - n * 2, Math.sin(ph) * 0.3, 0, 7); c.fill(); } }
+  // embers drifting up and away on the wind, stateless loops
+  const n0 = i === 6 ? 6 : 10; for (let n = 0; n < n0; n++) { const p = (time * 0.35 + n / n0) % 1, ex = hx + s * (p * 70 + Math.sin(n * 3.1) * 16) + Math.sin(p * 9 + n) * 6, ey = hy - 6 - p * 120 + (i === 7 ? 40 : 0);
+    c.fillStyle = `rgba(255,${60 + (n % 3) * 40},80,${0.85 * (1 - p)})`; c.fillRect(ex, ey, 2.5, 2.5); }
+  c.restore();
 }
 // v65 a red hanko seal (ult_kanji cell 6 or 7) slammed down: big and faint, then small and solid
 function stampSeal(c: CanvasRenderingContext2D, cell: number, x: number, y: number, size: number, k: number, rot: number) {
@@ -386,7 +420,7 @@ interface Sup { t: number; kind: number; a: number; go: boolean; ended: boolean;
 export class Enemy {
   x = 0; z = 50; y = 0; vx = 0; vy = 0; vz = 0; face = -1; hp: number; max: number; st: EState = 'enter'; t = 0; d: EDef;
   lf = 0; turnAt = -9; lph = -1; xfAt = -9; xfPend = false; // v58 boss walk sheet: turn frame + phase-transformation pose
-  ultMark = false; doom = false; cutT = -1;
+  ultMark = false; doom = false; cutT = -1; stompAt = -9; // v68 last stomp, for the painted stomp reaction
   hitT = 0; burnT = 0; cool = rnd(0.4, 1.4); hits = 0; armorHits = 0; tgt = 0; tgtT = 0; poise = 0; armBreak = 0; armAt = -9; gone = false; slot = rnd(-1, 1); spin = 0; rot = 0;
   bounced = false; gb = false; gbKick = 0; clawHp = 150; clawOff = 0; hitFront = true; xf = 0; gp = 3; dizzy = 0; blockT = 0; hurtF = 0; finT = 0; finCd = 0; pat = 'swipe'; swipe = 0; sprint = false; lastHitBy = ''; gun: boolean; ammo = 0; atkHit = false; flash = 0; jugg = 0; mode = 0; tx = 0; otg = 0; scooped = false; tauntT = 0; kdPh = 0; finF = false; phase = 0; dgCd = 0; lvCd = 6; guardian = false; away = false; missed = false; diveX = 0; diveZ = 0; drawA: Atlas | null = null; drawI = 0; drawSc = 1; wallN = 0;
   // how this one comes at you: rushers sprint straight in, circlers orbit for a few seconds then commit,
@@ -419,6 +453,7 @@ export class Hero {
   x = 160; z = 60; y = 0; vx = 0; vy = 0; face = 1; hp = 100; lives = 5; spirit = 34; st: HState = 'idle'; t = 0;
   move: Move | null = null; chain = 0; queued = ''; hitSet = new Set<Enemy | Prop>(); inv = 0; walkT = 0;
   gun: { kind: 'rifle' | 'pistol'; ammo: number } | null = null; fireT = 0; shotT = 0; lastTapX = 0; tapT = 0; airAtk = false; flash = 0; chainT = 0; lights = 0; skidT = 0; landT = 0; seq = ''; bumpT = 0; mash = 0; recoil = 0; grabBy: Enemy | null = null;
+  vic = -1; // v68 boss-clear victory pose start time (game clock), -1 = not posing
   hold: Enemy | null = null; holdN = 0; kneeT = 0; rh: Enemy | null = null; rhT = 0; airDash = false; adT = 0; wallK = false; pile: Enemy | null = null; parryAt = -9; lAt = -9; hAt = -9; gbGo = false;
   bufA = -9; bufH = -9; launchT = 0; chase = false; airN = 0; charge = 0; charged = false; dcN = 0; dc = 0; qD = -9; qS = -9; qSx = 0;
 }
@@ -431,7 +466,7 @@ export class Game {
   justDodges = 0;
   score = 0; combo = 0; comboT = 0; comboBest = 0; tags: Tag[] = []; freeze = 0; shake = 0; shakeX = 0; shakeY = 0;
   goT = 0; fade = 0; fadeDir = 0; nextRoom = -1; banner = ''; bannerT = 0; target: Enemy | null = null; targetT = 0;
-  over = false; cleared = false; bossDead = 0; beamT = 4; beamX = -1; tunnelT = 0; kills = 0; hitsTotal = 0; damageTaken = 0;
+  over = false; cleared = false; bossDead = 0; vicT = -99; beamT = 4; beamX = -1; tunnelT = 0; kills = 0; hitsTotal = 0; damageTaken = 0;
   god = false; started = false;
   // God mode extras (set from the God mode menu)
   godSpirit = false; godGun: '' | 'pistol' | 'rifle' = ''; godPower = false; godGunT = 0;
@@ -586,6 +621,11 @@ export class Game {
     this.cam = clamp(this.cam, lo, Math.max(lo, hi));
     if (this.coop) for (const q of this.heroes) if (q.st !== 'dead' && q.st !== 'cine') q.x = clamp(q.x, this.cam + 24, this.cam + W - 24);
     if (this.bossDead > 0) { this.bossDead -= dt; if (this.bossDead <= 0) this.cleared = true; }
+    // v68 Philip: after the boss, the hero turns his back and lights up (Ren) / Kyoko's own pose, before the results
+    if (this.vicT > -50 && this.bossDead > 0) { this.vicT += dt;
+      if (this.vicT >= 0 && !this.fin && !this.sup && this.ultPose <= 0) for (const q of (this.coop ? this.heroes : [this.hero])) if (q.vic < 0 && q.st !== 'dead' && q.y <= 0 && q.st !== 'grabbed') {
+        q.vic = this.time; q.move = null; q.hold = null; q.vx = 0; q.vy = 0; q.st = 'cine'; q.t = 0; q.gun = null;
+        if (this.target && this.target.type === 'boss') q.face = this.target.x > q.x ? 1 : -1; } }
   }
 
   // ---------- waves ----------
@@ -1659,7 +1699,7 @@ export class Game {
     if (charge >= 0.34) { this.sparks(ix, iy, charge >= 0.67 ? 7 : 4, charge >= 0.67 ? '#d050ff' : '#a060ff'); if (charge >= 0.67 && heavy) this.light(ix, iy, 140, [190, 70, 255], 0.5, 0.12); }
     if (airborne && by !== 'gun') this.addTag('AIR STRIKE', 100);
     if (e.st === 'down' && by === 'stomp') {
-      e.otg++; if (e.otg <= 3) e.t = Math.max(0, e.t - 0.3); this.dust(e.x, e.z, 6); this.addTag(e.otg > 1 ? 'STOMP x' + e.otg : 'STOMP', 20);
+      e.otg++; if (e.otg <= 3) e.t = Math.max(0, e.t - 0.3); this.dust(e.x, e.z, 6); e.stompAt = this.time; e.hitT = 0.12; this.shake = Math.max(this.shake, 7); this.sparks(e.x, this.fy(e.z) - 18, 4, '#ffffff'); this.addTag(e.otg > 1 ? 'STOMP x' + e.otg : 'STOMP', 20);
       if (e.hp <= 0) this.startDying(e); return;
     }
     if (e.st === 'down' && by === 'scoop') { e.scooped = true; e.y = 2; this.addTag('RE-LAUNCH', 60); }
@@ -1923,7 +1963,8 @@ export class Game {
   killBoss(e: Enemy) {
     this.panelAt(e.x, this.fy(e.z) - 160, 'boss'); e.st = 'dying'; e.t = 0; this.score += 5000; this.bossDead = 4.5; this.freeze = 0.2; this.slow = 1.4; this.wflash = 0.14; this.rflash = 0.8; this.shake = 24; sfx('bossDie'); if (bossSkin === 'conductor') sfx('brake');
     // the Conductor dies slowly: a frozen frame, a stagger, the cap falls, the claw tears loose and crawls off
-    if (bossSkin === 'conductor' && A.condDeath.frames.length >= 8) { this.bossDead = 7.2; this.slow = 0; this.freeze = 0.55; this.impact = 0.5; e.vx = 0; e.vy = 0; e.y = 0; } if (NEWBOSS.has(bossSkin)) voice(bossSkin, 'die'); if (this.room.id === 'r3_rift') this.addTag('THE COCOON BREAKS - MIO IS FREE', 0); if (this.room.id === 'k3_stone') this.addTag('THE STONE IS SEALED AGAIN', 0); this.addTag(BOSS_INFO[bossSkin].down, 1000);
+    this.bossDead += VIC_LEN; this.vicT = -VIC_DELAY;
+    if (bossSkin === 'conductor' && A.condDeath.frames.length >= 8) { this.bossDead = 7.2 + VIC_LEN; this.slow = 0; this.freeze = 0.55; this.impact = 0.5; e.vx = 0; e.vy = 0; e.y = 0; } if (NEWBOSS.has(bossSkin)) voice(bossSkin, 'die'); if (this.room.id === 'r3_rift') this.addTag('THE COCOON BREAKS - MIO IS FREE', 0); if (this.room.id === 'k3_stone') this.addTag('THE STONE IS SEALED AGAIN', 0); this.addTag(BOSS_INFO[bossSkin].down, 1000);
     this.fires = []; this.waves = [];
     for (let i = 0; i < 6; i++) this.light(e.x + rnd(-80, 80), this.fy(e.z) - rnd(40, 240), 300, [255, 90, 40], 1.2, 1.2 + i * 0.2);
     this.boom(e.x, this.fy(e.z) + 6, 1.6); this.boom(e.x - 90, this.fy(e.z) - 40, 0.9); this.boom(e.x + 100, this.fy(e.z) - 70, 0.8);
@@ -3091,6 +3132,9 @@ export class Game {
         if (d > -0.24 && d < 0.62) { a = K; i = (this.fin.kind === 0 ? 0 : 4) + (d < -0.08 ? 0 : d < 0.1 ? 1 : d < 0.3 ? 2 : 3); } } }
       if (!a.frames[i]) { a = A.renMove; i = 0; }
     }
+    // v68 victory pose (renWin / kyoWin, 4x2): play through once, then the last two frames breathe/smoke in a slow loop
+    if (h.vic >= 0) { const V = (A as unknown as Record<string, Atlas>)[HERO.id === 'kyoko' ? 'kyoWin' : 'renWin']; if (V && V.frames.length >= 8) { const vt = this.time - h.vic;
+      let k = 0; while (k < 7 && vt >= VIC_AT[k + 1]) k++; a = V; i = k; rot = 0; } }
     let sc = 1;
     if (h.st === 'atk' && h.t < (h.move?.start || 0)) sc = 0.97;
     // v67 spirit aura (Philip: back, fainter, on every animation): the painted flame loop (fx_aura, tinted per hero) poured into a dilated,
@@ -3112,6 +3156,8 @@ export class Game {
     const chg = h.st === 'atk' && h.charge > 0 && h.t <= (h.move?.start ?? 0) + 0.02;
     const tint = h.flash > 0 ? '#ffd6cc' : chg ? (HERO.id === 'kyoko' ? '#ff3060' : '#b040ff') : lit?.[0]; const tA = h.flash > 0 ? 0.34 * Math.min(1, h.flash / 0.1) : chg ? (h.charged ? 0.45 + 0.15 * Math.sin(this.time * 40) : 0.15 + 0.3 * h.charge / CHARGE_T) : lit?.[1];
     this.sprite(c, a, i, x, y - bob, f, { tint, tintA: tA, rot, sc, alpha: h.inv > 0 && h.st !== 'getup' ? 0.72 + 0.18 * Math.sin(this.time * 14) : undefined });
+    if (h.vic >= 0 && (a === (A as unknown as Record<string, Atlas>).renWin)) drawVicSmoke(c, i, x, y - bob, f, this.time, this.time - h.vic);
+    if (h.vic >= 0 && (a === (A as unknown as Record<string, Atlas>).kyoWin)) drawVicCharm(c, i, x, y - bob, f, this.time, this.time - h.vic - VIC_AT[6]);
     // slash trail on every strike: red for light, blue for heavy, purple when spirit-charged
     const mv = h.move; if (mv?.arc && (h.st === 'atk' || h.st === 'jump' && h.airAtk) && h.t >= mv.start - 0.02 && h.t < mv.start + mv.act + 0.12) {
       const k = clamp((h.t - mv.start + 0.02) / (mv.act + 0.04), 0, 1), fade = h.t > mv.start + mv.act ? 1 - (h.t - mv.start - mv.act) / 0.12 : 1;
@@ -3320,6 +3366,11 @@ export class Game {
     if (e.type === 'boss' && !tint && e.phase > 0 && a === A.boss) { tint = e.phase === 2 ? '#ff2020' : '#b030ff'; tA = 0.18 + 0.08 * Math.sin(this.time * 6); }
     // across on the other train: smaller, further off, in its window light
     let esc = e.type === 'boss' && a === A.brute ? 1.4 : 1, ey = y;
+    // v68 stomped while down: the painted crush + rebound (punk, salaryman, knife girl, riot cop), everyone else jolts and bounces
+    { const st = this.time - e.stompAt; if (e.st === 'down' && st >= 0 && st < 0.5) {
+      const base = STOMP_BASE[e.type], own = base !== undefined && (a === (A as unknown as Record<string, Atlas>)[e.type] || a === A.copDown);
+      if (own && A.stompR.frames.length >= 8) { a = A.stompR; i = base + (st < 0.13 ? 0 : 1); rot = 0; }
+      ey -= Math.max(0, Math.sin(clamp((st - 0.06) / 0.3, 0, 1) * Math.PI)) * 9; if (!own || A.stompR.frames.length < 8) rot += st < 0.08 ? 0.1 * (f ? 1 : -1) : 0; } }
     if (e.st === 'xleap') esc *= 1 - 0.3 * Math.min(1, e.t / 0.7); if (e.st === 'xdive') esc *= 0.7 + 0.3 * Math.min(1, e.t / 0.45);
     if (e.away) { esc *= 0.7; ey = RIVAL_Y + this.rivalBob(); if (!tint) { tint = '#1a0610'; tA = 0.35; } }
     if (e.doom) { tint = HERO.id === 'kyoko' ? '#ff2050' : '#b040ff'; tA = 0.55 + 0.35 * Math.sin(this.time * 30); }
