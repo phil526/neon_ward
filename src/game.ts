@@ -93,7 +93,7 @@ const NEWBOSS = new Set(['baron', 'abbot', 'kagami', 'fox']);
 const SHE = new Set(['matron', 'fox', 'madam', 'hag']);
 const thRate = (e: { type: string }) => (e.type === 'spitter' || e.type === 'salary' ? 0.74 : e.type === 'brute' ? 0.82 : 0.95);
 import { S } from './settings';
-import { HERO } from './hero';
+import { HERO, setHero } from './hero';
 import { impactFrame, reflectCanvas, mirrorAbout, blitReflections, filmLook, shadowCanvas, castAbout, blitShadows } from './vfx';
 const KO_LEN = 0.9, GHOST_LIFE = 0.26, GHOST_MOVES = new Set(['hv3', 'hv4', 'dragon', 'upper', 'scoop', 'hspin', 'whirl', 'round', 'fknee', 'shoulder', 'slide', 'fly']);
 import { MIDS, manGun, quake } from './sets2';
@@ -316,7 +316,7 @@ interface Hound { x: number; z: number; dir: number; hit: Set<Enemy> }
 interface Sup { t: number; kind: number; a: number; go: boolean; ended: boolean; hounds?: Hound[]; sx?: number; tg?: Enemy[]; boomI?: number; booms?: { x: number; y: number; t: number }[]; fromX?: number; toX?: number; hy?: number; lastChip?: number; claws?: { e: Enemy; hx: number; hy: number; got?: boolean }[]; gx?: number; cx?: number; cy?: number; cDir?: number; hitSet?: Set<Enemy>; flashed?: boolean }
 export class Enemy {
   x = 0; z = 50; y = 0; vx = 0; vy = 0; vz = 0; face = -1; hp: number; max: number; st: EState = 'enter'; t = 0; d: EDef;
-  hitT = 0; burnT = 0; cool = rnd(0.4, 1.4); hits = 0; armorHits = 0; poise = 0; armBreak = 0; armAt = -9; gone = false; slot = rnd(-1, 1); spin = 0; rot = 0;
+  hitT = 0; burnT = 0; cool = rnd(0.4, 1.4); hits = 0; armorHits = 0; tgt = 0; tgtT = 0; poise = 0; armBreak = 0; armAt = -9; gone = false; slot = rnd(-1, 1); spin = 0; rot = 0;
   bounced = false; gb = false; gbKick = 0; clawHp = 150; clawOff = 0; hitFront = true; xf = 0; gp = 3; dizzy = 0; blockT = 0; hurtF = 0; finT = 0; finCd = 0; pat = 'swipe'; swipe = 0; sprint = false; lastHitBy = ''; gun: boolean; ammo = 0; atkHit = false; flash = 0; jugg = 0; mode = 0; tx = 0; otg = 0; scooped = false; tauntT = 0; phase = 0; dgCd = 0; lvCd = 6; guardian = false; away = false; missed = false; diveX = 0; diveZ = 0; drawA: Atlas | null = null; drawI = 0; drawSc = 1; wallN = 0;
   // how this one comes at you: rushers sprint straight in, circlers orbit for a few seconds then commit,
   // stalkers hang back while others attack but lose patience and come in anyway; gunmen walk in shooting
@@ -377,6 +377,26 @@ export class Game {
   // v20 effects: afterimage ghosts (world x), the wet-floor reflection pass, the last-enemy KO beat, the old-tape film look
   ghosts: { a: Atlas; i: number; x: number; y: number; f: boolean; t: number }[] = []; ghostLast = 0; reflecting = false; koT = 0; koE: Enemy | null = null; filmK = 0;
   pe: Partial<Record<EdgeKey, boolean>> = {};
+  // v50 co-op (Philip 6 Dec): two heroes on one screen. this.hero always points at the one being updated or drawn;
+  // as(i) swaps the pointer, the sprite sheets and the move set over to that player's fighter.
+  coop = false; heroes: Hero[] = []; hid: ('ren' | 'kyoko')[] = ['ren']; pi = 0; lead = 0; pe2: Partial<Record<EdgeKey, boolean>> = {}; frameN = 0;
+  as(i: number) {
+    if (!this.coop) return; this.pi = i; this.hero = this.heroes[i];
+    if (HERO.id !== this.hid[i]) { setHero(this.hid[i]); applyHeroMoves(this.hid[i]); }
+  }
+  enableCoop(ids: ['ren' | 'kyoko', 'ren' | 'kyoko']) {
+    this.coop = true; this.hid = ids; const h2 = new Hero(); h2.lives = this.hero.lives; h2.x = this.hero.x - 60; h2.z = 30; h2.face = 1;
+    this.heroes = [this.hero, h2]; this.pi = 0; setHero(ids[0]); applyHeroMoves(ids[0]);
+  }
+  // who an enemy goes for: the nearest fighter still standing, re-chosen every couple of seconds
+  tgtOf(e: Enemy, dt: number): number {
+    e.tgtT -= dt; const dead = (i: number) => this.heroes[i].st === 'dead';
+    if (e.tgtT <= 0 || dead(e.tgt)) {
+      const d = (i: number) => dead(i) ? 1e9 : Math.abs(this.heroes[i].x - e.x) + 2 * Math.abs(this.heroes[i].z - e.z);
+      e.tgt = d(1) < d(0) * (e.tgt === 1 ? 1.25 : 0.8) ? 1 : 0; e.tgtT = rnd(1.4, 2.8);
+    }
+    return e.tgt;
+  }
   booms: { x: number; y: number; t: number; s: number }[] = [];
   style = 0; styleRank = 0; styleRecent: string[] = [];
   lc = document.createElement('canvas'); lx: CanvasRenderingContext2D; tc = document.createElement('canvas'); tx: CanvasRenderingContext2D;
@@ -393,6 +413,7 @@ export class Game {
     this.gapX = 0; this.uncT = 0; this.carBack = 0; this.darkT = 0; this.darkCd = 0; this.drag = null; this.dragFade = 0; this.onRoof = false; this.rival = null; this.rivalCd = 0;
     this.tfx.cans = newCans(this.room); this.tfx.pass = 0; this.tfx.nextPass = 5 + Math.random() * 4; this.tfx.wasOut = false; this.tfx.burst = 0;
     const h = this.hero; h.x = 120; h.z = 55; h.y = 0; h.vx = 0; h.vy = 0; h.face = 1; if (h.st !== 'cine') this.setH('idle');
+    if (this.coop) for (const q of this.heroes) if (q !== h && q.st !== 'dead') { q.x = 70; q.z = 28; q.y = 0; q.vx = 0; q.vy = 0; q.face = 1; q.st = 'idle'; q.t = 0; q.grabBy = null; q.hold = null; q.move = null; }
     this.banner = this.room.title; this.bannerT = 2.2; this.beamT = 3.5; this.beamX = -1;
     this.ally = null; this.allyCd = 8; if (bossSkin === 'lastpass') this.fireT = 5;
   }
@@ -411,7 +432,10 @@ export class Game {
   fy(z: number) { const r = this.room; return r.floorBot - (z / 100) * (r.floorBot - r.floorTop); }   // screen y of the floor at depth z
 
   // ---------- update ----------
-  update(dt: number, pad: Pad) {
+  update(dt: number, pad: Pad, pad2?: Pad) {
+    const padOne = pad;
+    if (this.coop) this.as(this.sup || this.fin || this.drag ? this.lead : 0);
+    if (this.coop && pad2) { if (this.fin || this.sup || this.bossIntro > 0 || this.midIntro > 0 || this.drag) this.pe2 = {}; else for (const k of EDGE_KEYS) if (pad2[k]) this.pe2[k] = true; if (this.lead === 1) pad = pad2; }
     // presses made during hit-stop or slow frames are kept for the next frame Ren can act on (they used to be dropped)
     if (this.fin || this.sup || this.bossIntro > 0 || this.midIntro > 0 || this.drag) this.pe = {}; else for (const k of EDGE_KEYS) if (pad[k]) this.pe[k] = true;
     if (this.fadeDir) {
@@ -446,12 +470,24 @@ export class Game {
     if (this.drag) { this.updateDrag(dt); this.updateParts(dt); for (const l of this.lights) l.t += dt; this.lights = this.lights.filter((l) => l.t < l.life); for (const t of this.tags) t.t -= dt; this.tags = this.tags.filter((t) => t.t > 0); return; }
     this.dragFade = Math.max(0, this.dragFade - dt * 1.6);
     if (this.fin) { this.updateFinisher(dt, pad); this.updateParts(dt); for (const l of this.lights) l.t += dt; this.lights = this.lights.filter((l) => l.t < l.life); for (const t of this.tags) t.t -= dt; this.tags = this.tags.filter((t) => t.t > 0); return; }
-    { const pp: Pad = { ...blankPad(), ...pad }; for (const k of EDGE_KEYS) if (this.pe[k]) pp[k] = true; this.pe = {}; this.updateHero(dt, pp); }
-    this.edgeCheck(dt);
+    if (this.coop && pad2) {
+      const pads = [padOne, pad2];
+      for (let i = 0; i < 2; i++) {
+        this.as(i); if (this.hero.st === 'dead') continue;
+        const pe = i ? this.pe2 : this.pe, pp: Pad = { ...blankPad(), ...pads[i] }; for (const k of EDGE_KEYS) if (pe[k]) pp[k] = true; if (i) this.pe2 = {}; else this.pe = {};
+        const had = !!(this.sup || this.fin); this.updateHero(dt, pp); if (!had && (this.sup || this.fin)) this.lead = i; this.edgeCheck(dt);
+      }
+      this.as(0);
+    } else {
+      { const pp: Pad = { ...blankPad(), ...pad }; for (const k of EDGE_KEYS) if (this.pe[k]) pp[k] = true; this.pe = {}; this.updateHero(dt, pp); }
+      this.edgeCheck(dt);
+    }
     if (this.room.lift) updateLift(this, dt); else this.updateWaves(dt);
     updateSets(this, dt);
-    for (const e of this.enemies) this.updateEnemy(e, dt);
+    for (const e of this.enemies) { if (this.coop) this.as(this.tgtOf(e, dt)); const hadDrag = !!this.drag; this.updateEnemy(e, dt); if (this.coop && !hadDrag && this.drag) this.lead = this.pi; }
     this.enemies = this.enemies.filter((e) => !e.gone);
+    // hazards and pick-ups check one fighter a frame in turn (each still gets checked every other frame)
+    if (this.coop) { this.frameN++; const k = this.frameN % 2; this.as(this.heroes[k].st === 'dead' ? 1 - k : k); }
     this.updateItems(dt); this.updateBolts(dt); this.updateGlobs(dt); updateShots(this, dt); this.updateParts(dt); this.updateBossFx(dt); this.updateWeather(dt);
     if (this.room.roof) this.updateBeams(dt);
     this.comboT -= dt; if (this.comboT <= 0 && this.combo) { this.combo = 0; }
@@ -460,10 +496,13 @@ export class Game {
     for (const l of this.lights) l.t += dt; this.lights = this.lights.filter((l) => l.t < l.life);
     for (const p of this.props) p.shake = Math.max(0, p.shake - dt * 8);
     // camera
-    const h = this.hero; const want = h.x - W * 0.42 + h.face * 40;
+    if (this.coop) this.as(0);
+    const h = this.hero; let want = h.x - W * 0.42 + h.face * 40;
+    if (this.coop) { const up = this.heroes.filter((q) => q.st !== 'dead'); if (up.length) { const a = Math.min(...up.map((q) => q.x)), b = Math.max(...up.map((q) => q.x)); want = clamp((a + b) / 2 - W / 2, b - W + 60, a - 60); } }
     let lo = 0, hi = this.room.width - W; if (this.locked) { lo = Math.max(lo, this.lockL); hi = Math.min(hi, this.lockR - W); }
     this.cam += (clamp(want, lo, Math.max(lo, hi)) - this.cam) * Math.min(1, dt * 6);
     this.cam = clamp(this.cam, lo, Math.max(lo, hi));
+    if (this.coop) for (const q of this.heroes) if (q.st !== 'dead' && q.st !== 'cine') q.x = clamp(q.x, this.cam + 24, this.cam + W - 24);
     if (this.bossDead > 0) { this.bossDead -= dt; if (this.bossDead <= 0) this.cleared = true; }
   }
 
@@ -490,6 +529,8 @@ export class Game {
     }
   }
   spawn(s: Spawn) {
+    // co-op: both heroes are already here, so the finale skips the hero-vs-hero fight
+    if (this.coop && s.type === 'rival') return;
     const z = s.z ?? rnd(10, 90);
     // the first ones of a fight are already in view and coming at you; later ones arrive from off screen
     const x = s.side === 'L' ? this.cam - 80 : s.side === 'T' ? this.hero.x + 200 : this.cam + W + (this.waveT < 0.5 && s.type !== 'boss' && !MIDS.has(s.type) ? -30 : 80);
@@ -529,7 +570,7 @@ export class Game {
     // light + heavy together on a full spirit bar: the OVA super
     if (h.spirit >= 100 && !h.gun && (p.attackP || p.tauntP) && Math.abs(h.lAt - h.hAt) < 0.12 && (canAct || h.st === 'skid' || (h.st === 'atk' && h.t < 0.16))) { this.startSuper(); return; }
     // horizontal limits: the room, and the screen while a wave is on
-    const xmin = Math.max(this.gapX ? this.gapX + 20 : 0, this.locked ? this.lockL + 30 : Math.max(40, this.cam + 30)), xmax = this.locked ? this.lockR - 30 : r.width - 30;
+    const xmin = Math.max(this.gapX ? this.gapX + 20 : 0, this.locked ? this.lockL + 30 : Math.max(40, this.cam + 30)), xmax = Math.min(this.locked ? this.lockR - 30 : r.width - 30, this.coop ? this.cam + W - 30 : 1e9);
     if (canAct) {
       // double-tap to run
       if (p.leftP || p.rightP) { const dir = p.rightP ? 1 : -1; if (h.tapT > 0 && h.lastTapX === dir) this.setH('run'); h.lastTapX = dir; h.tapT = 0.25; }
@@ -1838,7 +1879,7 @@ export class Game {
   }
   loseLife() {
     const h = this.hero; h.lives--;
-    if (h.lives < 0) { h.lives = 0; this.setH('dead'); this.over = true; sfx('over'); voice(hv(), 'die'); return; }
+    if (h.lives < 0) { h.lives = 0; this.setH('dead'); voice(hv(), 'die'); if (!this.coop || this.heroes.every((q) => q.st === 'dead')) { this.over = true; sfx('over'); } else this.addTag((HERO.id === 'kyoko' ? 'KYOKO' : 'REN') + ' IS DOWN!', 0); return; }
     h.hp = 100; h.spirit = Math.max(h.spirit, 34); this.setH('getup'); h.inv = 2.5;
     // clear the area like an arcade revive
     for (const e of this.enemies) if (e.alive && Math.abs(e.x - h.x) < 300 && e.type !== 'boss') this.hitEnemy(e, 10, Math.sign(e.x - h.x || 1) * 400, 400, true, 'revive');
@@ -2398,6 +2439,7 @@ export class Game {
 
   // =================== drawing ===================
   draw(c: CanvasRenderingContext2D) {
+    if (this.coop) this.as(this.sup || this.fin || this.drag ? this.lead : 0);
     const r = this.room, cam = Math.round(this.cam - this.shakeX - this.camKick);
     c.save(); c.translate(0, Math.round(this.shakeY));
     // the carriage rolls gently as the train sways
@@ -2419,24 +2461,26 @@ export class Game {
     for (const a of this.acid) { const x = a.x - cam, y = this.fy(a.z), k = Math.min(1, a.t * 6) * Math.min(1, (4 - a.t) * 2); c.save(); c.globalAlpha = 0.75 * k; c.fillStyle = '#5a8a10'; c.beginPath(); c.ellipse(x, y, 60, 14, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(x + 30, y + 2, 22, 6, 0, 0, 7); c.ellipse(x - 34, y - 1, 18, 5, 0, 0, 7); c.fill(); c.globalCompositeOperation = 'lighter'; c.fillStyle = `rgba(170,255,60,${0.25 + 0.15 * Math.sin(this.time * 12 + a.x)})`; c.beginPath(); c.ellipse(x, y, 46, 9, 0, 0, 7); c.fill(); c.restore(); if (Math.random() < 0.3) this.parts.push({ x: a.x + rnd(-44, 44), y: y - 4, vx: 0, vy: -rnd(30, 80), t: 0, life: 0.7, kind: 'puff', col: '#8adf3a', s: rnd(4, 7), r: 0, vr: 0 }); }
     if (r.train) { this.tfx.cam = cam; drawCans(c, this.tfx, (z) => this.fy(z)); }
     if (this.panel) this.drawPanel(c, cam);
-    if (!r.roof) this.drawReflections(c, cam);
+    if (!r.roof) { this.drawReflections(c, cam); if (this.coop) this.as(this.sup || this.fin || this.drag ? this.lead : 0); }
     // shadows
     c.fillStyle = 'rgba(0,0,0,0.45)';
     const ents: { y: number; f: () => void }[] = [];
     const h = this.hero;
     const shadow = (x: number, z: number, w: number) => { c.beginPath(); c.ellipse(x - cam, this.fy(z), w, w * 0.22, 0, 0, Math.PI * 2); c.fill(); };
-    shadow(h.x, h.z, 46);
+    shadow(h.x, h.z, 46); if (this.coop) for (const q of this.heroes) if (q !== h && q.st !== 'dead') shadow(q.x, q.z, 46);
     for (const e of this.enemies) if (!e.away && !(e.y > 120 && (e.st === 'xleap' || e.st === 'xdive'))) shadow(e.x, e.z, e.type === 'boss' ? 90 : e.type === 'brute' ? 60 : 44);
     for (const p of this.props) if (!p.gone) shadow(p.x, p.z, 40);
     for (const it of this.items) shadow(it.x, it.z, 18);
-    this.drawCastShadows(c, cam); c.fillStyle = 'rgba(0,0,0,0.45)';
-    ents.push({ y: this.fy(h.z), f: () => this.drawHero(c, cam) });
+    this.drawCastShadows(c, cam); if (this.coop) this.as(this.sup || this.fin || this.drag ? this.lead : 0); c.fillStyle = 'rgba(0,0,0,0.45)';
+    if (this.coop) this.heroes.forEach((q, i) => { if (q.st !== 'dead') ents.push({ y: this.fy(q.z), f: () => { this.as(i); this.drawHero(c, cam); this.coopTag(c, cam, i); } }); });
+    else ents.push({ y: this.fy(h.z), f: () => this.drawHero(c, cam) });
     { const pz = this.allyPose(), al = this.ally; if (pz && al) { const pa = hv() === 'kyo' ? A.rivalRen : A.rivalKyo, [px, py, pf] = pz; ents.push({ y: this.fy(al.z), f: () => { const fy = this.fy(al.z); c.save(); c.globalAlpha = 0.35; c.fillStyle = '#000'; c.beginPath(); c.ellipse(px - cam, fy, 46, 10, 0, 0, 7); c.fill(); c.restore(); this.sprite(c, pa, pa.frames[pf] ? pf : 0, px - cam, fy - py, al.t < 0.8 ? al.s < 0 : al.s > 0, { tint: hv() === 'kyo' ? '#a050ff' : '#ff3060', tintA: 0.12 }); } }); } }
     for (const e of this.enemies) if (!e.away) ents.push({ y: this.fy(e.z) + (e.st === 'dying' ? 0.1 : 0), f: () => this.drawEnemy(c, e, cam) });
     for (const p of this.props) if (!p.gone) ents.push({ y: this.fy(p.z), f: () => this.drawProp(c, p, cam) });
       else if (p.kind === 'crate' && A.props.frames[7]) ents.push({ y: this.fy(p.z) - 1, f: () => this.sprite(c, A.props, 7, p.x - cam, this.fy(p.z), true) });
     for (const it of this.items) ents.push({ y: this.fy(it.z) + 0.2, f: () => this.drawItem(c, it, cam) });
     ents.sort((a, b) => a.y - b.y); for (const e of ents) e.f();
+    if (this.coop) this.as(this.sup || this.fin || this.drag ? this.lead : 0);
     for (const p of this.parts) if (p.kind !== 'crack' && p.kind !== 'splat') this.drawPart(c, p, cam);
     if (h.st === 'grabbed') { const x = h.x - cam, y = this.fy(h.z) - 240, pu = 1 + 0.12 * Math.abs(Math.sin(this.time * 14));
       c.save(); c.translate(x, y); c.scale(pu, pu); c.textAlign = 'center'; c.font = '700 22px Oswald, sans-serif'; c.lineWidth = 5; c.strokeStyle = '#000'; c.fillStyle = '#ffd23a'; c.strokeText('MASH!', 0, 0); c.fillText('MASH!', 0, 0); c.restore(); }
@@ -2774,9 +2818,16 @@ export class Game {
     const one = (wx: number, z: number, draw: () => void) => { x.save(); castAbout(x, wx - cam, this.fy(z)); draw(); x.restore(); };
     try {
       for (const e of this.enemies) if (!e.away && e.st !== 'dying' && !(e.y > 120 && (e.st === 'xleap' || e.st === 'xdive'))) one(e.x, e.z, () => this.drawEnemy(x, e, cam));
-      const h = this.hero; if (h.st !== 'dead') one(h.x, h.z, () => this.drawHero(x, cam));
+      if (this.coop) this.heroes.forEach((q, i) => { if (q.st !== 'dead') { this.as(i); one(q.x, q.z, () => this.drawHero(x, cam)); } });
+      else { const h = this.hero; if (h.st !== 'dead') one(h.x, h.z, () => this.drawHero(x, cam)); }
     } finally { this.reflecting = false; }
     blitShadows(c, r.floorTop, r.blackout ? 0.34 : 0.64);
+  }
+  // co-op: a P1 / P2 marker over each fighter's head
+  coopTag(c: CanvasRenderingContext2D, cam: number, i: number) {
+    if (this.reflecting) return; const h = this.heroes[i], x = h.x - cam, y = this.fy(h.z) - h.y - 236, col = i ? '#4ac8ff' : '#ffd23a';
+    c.save(); c.fillStyle = col; c.beginPath(); c.moveTo(x - 7, y); c.lineTo(x + 7, y); c.lineTo(x, y + 9); c.closePath(); c.fill();
+    c.font = '700 14px Oswald, sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#05030a'; c.strokeText(i ? 'P2' : 'P1', x, y - 4); c.fillText(i ? 'P2' : 'P1', x, y - 4); c.restore();
   }
   drawReflections(c: CanvasRenderingContext2D, cam: number) {
     const r = this.room, x = reflectCanvas(); if (!x) return;
@@ -2784,7 +2835,7 @@ export class Game {
     const one = (z: number, draw: () => void) => { x.save(); mirrorAbout(x, this.fy(z)); draw(); x.restore(); };
     try {
       for (const e of this.enemies) if (!e.away && e.st !== 'dying') one(e.z, () => this.drawEnemy(x, e, cam));
-      one(this.hero.z, () => this.drawHero(x, cam));
+      if (this.coop) this.heroes.forEach((q, i) => { if (q.st !== 'dead') { this.as(i); one(q.z, () => this.drawHero(x, cam)); } }); else one(this.hero.z, () => this.drawHero(x, cam));
     } finally { this.reflecting = false; }
     blitReflections(c, r.floorTop, r.wet || r.rain ? 0.5 : r.train ? 0.36 : 0.26, this.time);
   }
