@@ -7,6 +7,8 @@ let bossSkin: BossSkin = 'conductor';
 const FIN_ELITE = 4.2, FIN_BOSS = 4.8;
 // Philip 6 Dec: jabs and heavies another 10% slower (on top of the 90% game pace).
 const ATK_PACE = 0.9;
+// the first bosses (Ren's Conductor, Kyoko's Matron) hunt you: lunges, longer telegraphed wind-ups
+const FIERCE = new Set<string>(['conductor', 'matron']);
 const DIE_FALL = 0.3, DIE_WHITE = 1.0, DIE_ASH = 1.3, DIE_FADE = 0.7;
 // v35 (Philip 5 Dec: "spend the credits" on boss music): every boss has its own recorded theme, music/boss_<skin>.mp3; the Conductor keeps boss.mp3
 export const bossTheme = () => (bossSkin === 'conductor' ? 'boss' : 'boss_' + bossSkin);
@@ -1908,7 +1910,7 @@ export class Game {
         const pw: Record<string, number> = { neck: 1.5, combo3: 0.8, swipe: 1, frenzy: 0.8, bite: 1.25, lunge: 1, pounce: 0.9, smash: 1.4, charge: 1.3, grab: 0.9, pound: 1.3 };
         let wt = d.wind * (pw[e.pat] || 1) * (1 - 0.35 * this.fero);
         // Philip 6 Dec: the first boss winds up longer and you can see it coming (eyes, red glow, a pull back)
-        if (e.type === 'boss' && bossSkin === 'conductor') {
+        if (e.type === 'boss' && FIERCE.has(bossSkin)) {
           wt = (e.pat === 'lunge' ? 0.95 : e.pat === 'combo3' ? 0.9 : wt * 1.6) * (1 - 0.08 * e.phase);
           e.x -= e.face * (e.pat === 'lunge' ? 34 : 18) * dt; e.z += clamp(h.z - e.z, -60 * dt, 60 * dt);
           if (e.t + dt > wt - 0.12 && e.t <= wt - 0.12) { sfx('glint'); this.light(e.x + e.face * 80, this.fy(e.z) - 150, 260, [255, 60, 40], 1.4, 0.18); }
@@ -2087,7 +2089,7 @@ export class Game {
         e.cool -= dt * (this.darkT > 0 ? 1.7 : 1);
         const want = h.x - e.face * 170; const mx = want - e.x; const mz = h.z - e.z;
         if (e.st === 'walk' && bossSkin === 'conductor' && Math.random() < dt * 7) this.sparks(e.x + e.face * 105, this.fy(e.z) - 18, 2, '#ffb040');
-        if (Math.abs(mx) > 20 || Math.abs(mz) > 8) { e.st = 'walk'; e.x += Math.sign(mx) * Math.min(Math.abs(mx), e.d.speed * (bossSkin === 'conductor' ? 1.3 : 1) * dt); e.z += Math.sign(mz) * Math.min(Math.abs(mz), 70 * dt); } else e.st = 'idle';
+        if (Math.abs(mx) > 20 || Math.abs(mz) > 8) { e.st = 'walk'; e.x += Math.sign(mx) * Math.min(Math.abs(mx), e.d.speed * (FIERCE.has(bossSkin) ? 1.3 : 1) * dt); e.z += Math.sign(mz) * Math.min(Math.abs(mz), 70 * dt); } else e.st = 'idle';
         if (e.cool <= 0) {
           const r = Math.random(), ph = e.phase, near = Math.abs(dx) < 250 && Math.abs(mz) < 22;
           const thralls = this.enemies.filter((o) => o.alive && o.type !== 'boss').length;
@@ -2096,13 +2098,13 @@ export class Game {
           else if (e.hp < e.max * 0.2 && e.dgCd <= 0 && near) { e.st = 'dgrab'; e.t = 0; e.atkHit = false; e.dgCd = 12; sfx('bossRoar'); this.addTag('!!', 0); }
           else if (this.rival && !e.away && this.rival.t > 1.2 && this.rival.t < this.rival.life - 3.4 && r < 0.7) { e.st = 'xleap'; e.t = 0; e.atkHit = false; sfx('jump'); sfx('bossRoar'); }
           // the Conductor hunts: from across the car he crouches, eyes blazing, then lunges claw-first
-          else if (bossSkin === 'conductor' && Math.abs(dx) < 720 && Math.abs(mz) < 46 && (!near && r < 0.8 || near && r < 0.22)) { e.pat = 'lunge'; e.st = 'wind'; e.t = 0; e.atkHit = false; e.missed = true; e.vx = 0; sfx('growl'); sfx('warn'); }
-          else if (near && r < (bossSkin === 'conductor' ? 0.7 : 0.45)) { if (NEWBOSS.has(bossSkin)) voice(bossSkin, 'atk', 0.5); else if (bossSkin === 'conductor') sfx('warn'); e.pat = 'combo3'; e.st = 'wind'; e.t = 0; e.mode = 0; e.atkHit = false; e.swipe = -1; e.missed = true; sfx('growl'); }
+          else if (FIERCE.has(bossSkin) && Math.abs(dx) < 720 && Math.abs(mz) < 46 && (!near && r < 0.8 || near && r < 0.22)) { e.pat = 'lunge'; e.st = 'wind'; e.t = 0; e.atkHit = false; e.missed = true; e.vx = 0; sfx('growl'); sfx('warn'); }
+          else if (near && r < (FIERCE.has(bossSkin) ? 0.7 : 0.45)) { if (NEWBOSS.has(bossSkin)) voice(bossSkin, 'atk', 0.5); else if (FIERCE.has(bossSkin)) sfx('warn'); e.pat = 'combo3'; e.st = 'wind'; e.t = 0; e.mode = 0; e.atkHit = false; e.swipe = -1; e.missed = true; sfx('growl'); }
           else if (r < 0.62) { e.st = 'scream'; e.t = 0; e.atkHit = false; }
           else if (ph >= 1 && e.lvCd <= 0 && r < 0.75 && !this.onRoof) { e.st = 'lever'; e.t = 0; e.atkHit = false; e.lvCd = 10; }
           else if (thralls < 2 && r < 0.86) { e.st = 'summon'; e.t = 0; sfx('summon'); }
           else { e.st = 'leap'; e.t = 0; e.tx = h.x; e.vy = -900; e.atkHit = false; sfx('jump'); }
-          e.cool = [rnd(1.4, 2.1), rnd(1.0, 1.6), rnd(0.7, 1.2)][ph] * (bossSkin === 'conductor' ? 0.6 : 1);
+          e.cool = [rnd(1.4, 2.1), rnd(1.0, 1.6), rnd(0.7, 1.2)][ph] * (FIERCE.has(bossSkin) ? 0.6 : 1);
           if (bossSkin === 'conductor') sfx('glint');
         }
         break;
@@ -2942,7 +2944,7 @@ export class Game {
     else if (e.st === 'dying' && e.type !== 'rival') { const t = e.t; if (t >= DIE_WHITE) { tint = '#ffffff'; tA = 1; } else if (t >= DIE_FALL * 0.6) { tint = '#ffffff'; tA = Math.floor(t * (9 + t * 16)) % 2 ? 0.92 : 0.12; } }
     if (tint) { /* shot strobe or dying */ }
     else if (e.flash > 0 && e.burnT <= 0) { tint = '#fff4dc'; tA = 0.38 * Math.min(1, e.flash / 0.06); }
-    else if (e.st === 'wind' && e.type === 'boss' && bossSkin === 'conductor') { tint = '#ff2020'; tA = Math.min(0.5, e.t * 0.6) * (0.75 + 0.25 * Math.sin(this.time * 26)); }
+    else if (e.st === 'wind' && e.type === 'boss' && FIERCE.has(bossSkin)) { tint = '#ff2020'; tA = Math.min(0.5, e.t * 0.6) * (0.75 + 0.25 * Math.sin(this.time * 26)); }
     else if (e.st === 'wind') { tint = '#ff3030'; tA = Math.min(0.3, e.t * 0.9); }   // a steady red build-up, no strobing
     else { const l = this.litBy(e.x, this.fy(e.z) - 100); if (l) { tint = l[0]; tA = l[1]; } }
     const jit = e.hitT > 0 ? Math.sin(e.hitT * 90) * 4 * (e.hitT / 0.12) : 0;   // a quick shudder that dies away
@@ -2974,7 +2976,7 @@ export class Game {
       const g = c.createRadialGradient(ex, ey2, 0, ex, ey2, 60); g.addColorStop(0, `rgba(255,230,220,${k})`); g.addColorStop(0.25, `rgba(255,40,40,${0.8 * k})`); g.addColorStop(1, 'rgba(255,0,0,0)'); c.fillStyle = g; c.fillRect(ex - 60, ey2 - 60, 120, 120);
       c.fillStyle = `rgba(255,60,50,${0.6 * k})`; c.fillRect(ex - 70, ey2 - 1.5, 140, 3); c.restore(); }
     // the Conductor's warning: a red '!' over his head for the whole wind-up (two for the lunge)
-    if (e.type === 'boss' && bossSkin === 'conductor' && e.st === 'wind') { const k = Math.min(1, e.t * 5), bx = x + e.face * 78 * esc, by = ey - 236 * esc - 8 * Math.abs(Math.sin(this.time * 14));
+    if (e.type === 'boss' && FIERCE.has(bossSkin) && e.st === 'wind') { const k = Math.min(1, e.t * 5), bx = x + e.face * 78 * esc, by = ey - 236 * esc - 8 * Math.abs(Math.sin(this.time * 14));
       c.save(); c.globalAlpha = k; c.font = 'bold 44px monospace'; c.textAlign = 'center'; c.lineWidth = 6; c.strokeStyle = '#200000'; c.fillStyle = Math.floor(this.time * 12) % 2 ? '#ff3030' : '#ffe0a0';
       const txt = e.pat === 'lunge' ? '!!' : '!'; c.strokeText(txt, bx, by); c.fillText(txt, bx, by); c.restore(); }
     // the weak spot: a burning heart that shows in his chest after a big attack
