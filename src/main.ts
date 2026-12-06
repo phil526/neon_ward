@@ -2,6 +2,7 @@
 import { pollInput, initTouch, touch, blankPad, Pad, XBOX, applyDpad } from './input';
 import { skinButtons } from './buttons';
 import { Game, W, H, bossTheme, applyHeroMoves, ULTS, ULT_TIPS, STYLE_RANKS, STYLE_AT } from './game';
+import { Partner } from './bot';
 import { ROOMS, KYO_START, heroOf, stageStart, STAGE_NAME } from './level';
 import { ready, IMG, A, drawFrame, imgsReady, PACK } from './assets';
 import { drawIntro, introLen, shotAt, setIntro, STAGE_CS, csLen, drawStageCs, preloadVids, stopVids } from './intro';
@@ -24,7 +25,7 @@ const cv = document.getElementById('game') as HTMLCanvasElement; const c = cv.ge
 // v55 (Philip's iPad photo 6 Dec: stage 2 drawn as one giant tilted STYLE bar on black). A drawing step that stops part-way
 // (Safari only) left a zoom/clip in place, so every later frame drew off screen. Every save is counted now, and whatever a
 // frame leaves open is undone before the next one, so one bad step can't wreck the picture for good.
-const BUILD = 'v62'; let ctxDepth = 0, leakNote = '';
+const BUILD = 'v64'; let ctxDepth = 0, leakNote = '';
 // v56 diagnostics: add ?debug to the address (or it stays on once used) for a live readout of the game's state in the corner
 // v57: the readout is on for everyone for now (iPad black-screen hunt); ?nodebug turns it off on that device
 const DEBUG = /[?&#]debug/.test(location.search + location.hash); // v60: the iPad black screen is fixed, so the readout is off again (add ?debug to see it)
@@ -48,6 +49,7 @@ let cardNext: Scene = 'play';
 const roomLoaded = () => imgsReady([...game.room.bg, ...ROOMS.filter((r) => heroOf(r) === heroOf(game.room) && (r.act || 1) === (game.room.act || 1)).flatMap((r) => r.bg)], PACK);
 let scene: Scene = 'title'; let st = 0; let game = new Game(); let menuI = 0; let introT = 0;
 const pad: Pad = blankPad(), pad1: Pad = blankPad(), pad2: Pad = blankPad();
+const partner = new Partner();
 // v50 co-op (Philip 6 Dec): P2 joins on a second device (another controller, or the numpad / arrow keys); P1 keeps every other device
 const CO = { lastP1: '', on: false, p2: '', ids: ['ren', 'kyoko'] as ['ren' | 'kyoko', 'ren' | 'kyoko'], done: new Set<string>(), lastDev: '' };
 function mergeInto(p: Pad, ds: { id: string; pad: Pad }[]) {
@@ -66,7 +68,7 @@ const ok = () => pad.attackP || pad.jumpP || pad.startP;
 function newGame(skipIntro: boolean) {
   setHero(S.hero); applyHeroMoves(S.hero);
   game = new Game(); applyGod(game); game.load(S.hero === 'kyoko' ? KYO_START : 0); setIntro(S.hero); for (const k in RES) delete RES[k];
-  if (CO.on && CO.p2) { CO.ids = [S.hero, S.hero === 'kyoko' ? 'ren' : 'kyoko']; CO.done = new Set(); game.enableCoop(CO.ids); game.load(game.ri); }
+  if (CO.on && CO.p2) { CO.ids = [S.hero, S.hero === 'kyoko' ? 'ren' : 'kyoko']; CO.done = new Set(); game.enableCoop(CO.ids); game.cpu = CO.p2 === 'cpu'; game.load(game.ri); }
   if (skipIntro) { scene = 'into'; st = 0; } else { scene = 'intro'; introT = 0; music('ova'); sfx('engine'); }
 }
 // ---------------- God mode: its own menu (title or pause) ----------------
@@ -101,7 +103,7 @@ function godGo() {
 function godActivate(i: number) {
   if (i <= 5) { godChange(i, 1); return; }
   if (i === 6) { godGo(); return; }
-  sfx('menuOk'); if (godFrom === 'pause') { applyGod(game); scene = 'pause'; menuI = 3; } else { scene = 'title'; menuI = 4; } st = 0;
+  sfx('menuOk'); if (godFrom === 'pause') { applyGod(game); scene = 'pause'; menuI = 3; } else { scene = 'title'; menuI = 5; } st = 0;
 }
 function godUpdate() {
   const n = GOD_ITEMS().length;
@@ -134,7 +136,7 @@ function hudP2(g: Game) {
   c.save(); c.beginPath(); c.moveTo(x0 + 14, y0); c.lineTo(W - 10, y0); c.lineTo(W - 10, y0 + 54); c.lineTo(x0, y0 + 54); c.closePath(); c.fillStyle = 'rgba(8,4,16,0.62)'; c.fill(); c.strokeStyle = '#4ac8ff'; c.lineWidth = 2; c.stroke(); c.restore();
   const face = IMG[kyo ? 'ui_kyo_face' : 'ui_ren_face']; c.save(); c.fillStyle = '#0a0612'; c.fillRect(W - 60, y0 + 4, 46, 46); if (face?.naturalWidth) c.drawImage(face, W - 60, y0 + 4, 46, 46);
   if (h.st === 'dead') { c.fillStyle = 'rgba(0,0,0,0.65)'; c.fillRect(W - 60, y0 + 4, 46, 46); } c.strokeStyle = h.flash > 0 ? '#fff' : hc; c.lineWidth = 2; c.strokeRect(W - 60, y0 + 4, 46, 46); c.restore();
-  c.textAlign = 'left'; c.font = '700 13px Oswald, sans-serif'; outline('P2  ' + (kyo ? 'KYOKO SHIBA' : 'REN ASAGIRI'), x0 + 20, y0 + 16, '#4ac8ff');
+  c.textAlign = 'left'; c.font = '700 13px Oswald, sans-serif'; outline((game.cpu ? 'CPU  ' : 'P2  ') + (kyo ? 'KYOKO SHIBA' : 'REN ASAGIRI'), x0 + 20, y0 + 16, '#4ac8ff');
   outline(h.st === 'dead' ? 'DOWN' : '×' + h.lives, W - 110, y0 + 16, '#ffd23a');
   bar(x0 + 16, y0 + 22, 250, 10, Math.max(0, h.hp / 100), '#ff2a3a', '#5a0a10');
   for (let i = 0; i < 6; i++) { const f = Math.max(0, Math.min(1, (h.spirit - i * 16.67) / 16.67)); c.fillStyle = '#2a2006'; c.fillRect(x0 + 20 + i * 40, y0 + 38, 36, 7); c.fillStyle = f >= 0.99 ? '#ffd23a' : '#a08020'; c.fillRect(x0 + 20 + i * 40, y0 + 38, 36 * f, 7); }
@@ -264,7 +266,7 @@ const TOUCH_LBL = () => 'TOUCH CONTROLS: ' + (S.dpad ? 'D-PAD' : 'JOYSTICK');
 // Philip 6 Dec: hit stars can be switched off (off by default)
 const STARS_LBL = () => 'HIT STARS: ' + (S.hitStars ? 'ON' : 'OFF');
 function toggleStars() { S.hitStars = !S.hitStars; saveSettings(); sfx('menuMove'); }
-const MENU = () => ['NEW GAME', 'NEW GAME (SKIP THE OPENING)', 'CO-OP  (2 PLAYERS)', 'OPTIONS  ▸', 'GOD MODE' + (godOn() ? ' (ON)' : '') + '  ▸'];
+const MENU = () => ['NEW GAME', 'NEW GAME (SKIP THE OPENING)', 'CO-OP  (2 PLAYERS)', 'CO-OP  (WITH COMPUTER)', 'OPTIONS  ▸', 'GOD MODE' + (godOn() ? ' (ON)' : '') + '  ▸'];
 // ---- UI pass (Philip 6 Dec, all 10 ideas) ----
 // (2) one OPTIONS screen for every setting
 const onOff = (b: boolean) => (b ? 'ON' : 'OFF'), pct = (v: number) => Math.round(v * 100) + '%';
@@ -283,7 +285,7 @@ let optI = 0, optFrom: 'title' | 'pause' = 'title';
 // the settings' defaults (sound 0.8, music 0.7) map onto the mix the game always had (0.85 / 0.5)
 const applyVol = () => setVolumes(Math.min(1, S.sfx * 0.85 / 0.8), S.music * 0.5 / 0.7);
 function optChange(i: number, d: number) { if (i >= OPTS.length - 1) return; OPTS[i].ch(d); saveSettings(); applyVol(); sfx('menuMove'); }
-function optBack() { sfx('menuMove'); scene = optFrom; menuI = 2; st = 0; }
+function optBack() { sfx('menuMove'); scene = optFrom; menuI = optFrom === 'title' ? 4 : 2; st = 0; }
 function optionsUpdate() {
   const n = OPTS.length;
   if (pad.upP) { optI = (optI + n - 1) % n; sfx('menuMove'); } if (pad.downP) { optI = (optI + 1) % n; sfx('menuMove'); }
@@ -361,16 +363,16 @@ function drawTitle(bgOnly = false) {
   if (st < 0.5) { c.fillStyle = `rgba(255,255,255,${Math.max(0, 0.7 - Math.abs(st - 0.35) * 5)})`; c.fillRect(0, 0, W, H); }
   c.font = '700 13px Oswald, sans-serif'; c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillText('WORKING TITLE  •  VERTICAL SLICE  •  ' + BUILD.toUpperCase(), 66, 236);
   const items = MENU(); c.font = '700 26px Oswald, sans-serif';
-  items.forEach((t, i) => { const y = 290 + i * 40; const on = i === menuI; const sx = Math.max(0, 1 - (st - 0.3 - i * 0.07) / 0.25) * -300; c.save(); c.translate(sx, 0); if (on) { c.fillStyle = 'rgba(255,90,176,0.25)'; c.fillRect(56, y - 28, 380, 38); cursor(76, y - 9); c.font = '700 26px Oswald, sans-serif'; } c.fillStyle = on ? '#fff' : '#a898c0'; c.fillText(t, 104, y); c.restore(); });
+  items.forEach((t, i) => { const y = 284 + i * 36; const on = i === menuI; const sx = Math.max(0, 1 - (st - 0.3 - i * 0.07) / 0.25) * -300; c.save(); c.translate(sx, 0); if (on) { c.fillStyle = 'rgba(255,90,176,0.25)'; c.fillRect(56, y - 26, 380, 34); cursor(76, y - 9); c.font = '700 26px Oswald, sans-serif'; } c.fillStyle = on ? '#fff' : '#a898c0'; c.fillText(t, 104, y); c.restore(); });
   drawMenuFx();
   c.font = '700 14px Oswald, sans-serif'; c.fillStyle = 'rgba(255,255,255,0.6)';
   c.fillText(touch.active ? 'HIT: combo   HEAVY: launch / finisher   SPIRIT: slam   DASH: run / air dash   ULT: ultimate' : XBOX || navigator.getGamepads?.()[0] ? 'X: hit   Y: heavy   A: jump   B: spirit slam (forward + B: demon bolt)   LB: run / air dash   LT: ultimate   Menu: pause' : 'WASD move   F hit   R heavy   G jump   H spirit (forward + H: demon bolt)   U run / air dash   Q ultimate   P pause', 60, H - 52);
   c.fillStyle = 'rgba(255,210,58,0.55)'; c.fillText('Walk into a dazed enemy: GRAB    Heavy just before a hit: PARRY    Full spirit: ULTIMATE hits everyone on screen', 60, H - 30);
 }
 function titleGo(i: number) {
-  CO.on = i === 2; CO.p2 = ''; CO.lastP1 = CO.lastDev || 'kbA';
-  if (i <= 2) { skipOpen = i === 1 || i === 2; selI = S.hero === 'kyoko' ? 1 : 0; scene = 'select'; st = 0; }
-  else if (i === 3) { optFrom = 'title'; optI = 0; scene = 'options'; st = 0; } else { godFrom = 'title'; godI = 0; scene = 'god'; st = 0; }
+  CO.on = i === 2 || i === 3; CO.p2 = i === 3 ? 'cpu' : ''; CO.lastP1 = CO.lastDev || 'kbA'; partner.reset();
+  if (i <= 3) { skipOpen = i >= 1; selI = S.hero === 'kyoko' ? 1 : 0; scene = 'select'; st = 0; }
+  else if (i === 4) { optFrom = 'title'; optI = 0; scene = 'options'; st = 0; } else { godFrom = 'title'; godI = 0; scene = 'god'; st = 0; }
 }
 function titleUpdate() {
   const n = MENU().length;
@@ -430,9 +432,9 @@ function drawSelect() {
   if (CO.on) {
     // co-op: who is P1 and P2, and how P2 joins
     const p2k = 1 - selI; c.save(); c.textAlign = 'center'; c.font = '20px Bangers, Impact';
-    for (const [k, lab, col] of [[selI, 'P1', '#ffd23a'], [p2k, CO.p2 ? 'P2' : 'P2 ?', '#4ac8ff']] as [number, string, string][]) { const x = panelX(k) + 215; c.fillStyle = col; c.beginPath(); c.moveTo(x - 30, 58); c.lineTo(x + 30, 58); c.lineTo(x + 22, 84); c.lineTo(x - 22, 84); c.closePath(); c.fill(); c.fillStyle = '#05030a'; c.fillText(lab, x, 79); }
+    for (const [k, lab, col] of [[selI, 'P1', '#ffd23a'], [p2k, CO.p2 === 'cpu' ? 'CPU' : CO.p2 ? 'P2' : 'P2 ?', '#4ac8ff']] as [number, string, string][]) { const x = panelX(k) + 215; c.fillStyle = col; c.beginPath(); c.moveTo(x - 30, 58); c.lineTo(x + 30, 58); c.lineTo(x + 22, 84); c.lineTo(x - 22, 84); c.closePath(); c.fill(); c.fillStyle = '#05030a'; c.fillText(lab, x, 79); }
     c.font = '700 15px Oswald, sans-serif'; c.fillStyle = CO.p2 ? '#4ac8ff' : `rgba(74,200,255,${0.6 + 0.4 * Math.sin(st * 5)})`;
-    c.fillText(CO.p2 ? 'P2 JOINED  •  P1 PICKS A FIGHTER, P2 TAKES THE OTHER' : 'P2: PRESS HIT ON A SECOND CONTROLLER (OR NUMPAD 1) TO JOIN', W / 2, 503); c.restore();
+    c.fillText(CO.p2 === 'cpu' ? 'CO-OP WITH COMPUTER  •  PICK A FIGHTER, THE COMPUTER TAKES THE OTHER' : CO.p2 ? 'P2 JOINED  •  P1 PICKS A FIGHTER, P2 TAKES THE OTHER' : 'P2: PRESS HIT ON A SECOND CONTROLLER (OR NUMPAD 1) TO JOIN', W / 2, 503); c.restore();
   }
   if (selPick >= 0) { c.fillStyle = `rgba(255,255,255,${Math.max(0, 0.5 - (st - selT) * 2)})`; c.fillRect(0, 0, W, H); }
 }
@@ -453,7 +455,7 @@ function pickFighter() { unlock(); applyVol(); selPick = selI; selT = st; sfx('m
 cv.addEventListener('pointerdown', (ev) => {
   const r = cv.getBoundingClientRect(); const px = (ev.clientX - r.left) / r.width * W, py = (ev.clientY - r.top) / r.height * H;
   if (scene === 'god') { const n = GOD_ITEMS().length; for (let i = 0; i < n; i++) { const y = GOD_Y + i * GOD_ROW + (i >= 6 ? 14 : i >= 4 ? 7 : 0); if (py >= y - 2 && py < y + GOD_ROW - 6 && px > 100 && px < W - 100) { godI = i; godActivate(i); return; } } return; }
-  if (scene === 'title') { const n = MENU().length; for (let i = 0; i < n; i++) { const y = 290 + i * 40; if (py >= y - 28 && py < y + 10 && px > 50 && px < 440) { menuI = i; unlock(); sfx('menuOk'); okFx(); applyVol(); titleGo(i); return; } } return; }
+  if (scene === 'title') { const n = MENU().length; for (let i = 0; i < n; i++) { const y = 284 + i * 36; if (py >= y - 26 && py < y + 10 && px > 50 && px < 440) { menuI = i; unlock(); sfx('menuOk'); okFx(); applyVol(); titleGo(i); return; } } return; }
   if (scene === 'options') { for (let i = 0; i < OPTS.length; i++) { const y = OPT_Y + i * OPT_ROW + (i === OPTS.length - 1 ? 10 : 0); if (py >= y - 2 && py < y + OPT_ROW - 6 && px > 150 && px < W - 150) { optI = i; if (i === OPTS.length - 1) optBack(); else optChange(i, 1); return; } } return; }
   if (scene === 'pause') { for (let i = 0; i < 5; i++) { const y = PAUSE_Y + i * 44; if (py >= y - 30 && py < y + 12 && px > PAUSE_X - 30 && px < PAUSE_X + 330) { pausePick = i; return; } } return; }
   if (scene === 'moves') { pausePick = 0; return; }
@@ -512,7 +514,7 @@ function step(dt: number) {
     case 'into': if (st > 1.8 || (st > 0.4 && ok())) { scene = 'play'; game.hero.st = 'idle'; music('fight'); game.started = true; } break;
     case 'play': {
       if (pad.startP) { scene = 'pause'; menuI = 0; sfx('menuMove'); break; }
-      game.update(dt * PACE, game.coop ? pad1 : pad, game.coop ? pad2 : undefined);
+      game.update(dt * PACE, game.coop ? pad1 : pad, game.coop ? (CO.p2 === 'cpu' ? partner.pad(game, dt * PACE) : pad2) : undefined);
       const im = game.introMusic(); if (im === 'hush') stopMusic(); else if (im === 'boss') music(bossTheme());
       else if (game.room.exit.kind === 'boss' && game.enemies.some((e) => e.type === 'boss')) music(bossTheme());
       if (game.over) { scene = 'over'; st = 0; }
@@ -637,7 +639,7 @@ function render() {
     case 'play': case 'pause': case 'over': case 'clear': case 'moves': {
       // v55: the world and the HUD draw separately, so a step that fails in one can't take the other down with it
       try { game.draw(c); } catch (err) { noteErr('world', err); } if (DEBUG) { const m = c.getTransform(); dbgWorld = `d${ctxDepth} m[${[m.a, m.b, m.c, m.d, m.e, m.f].map((v) => +v.toFixed(2)).join(',')}] a${c.globalAlpha.toFixed(2)} ${c.globalCompositeOperation}`; if (ctxDepth || m.a !== 1 || m.d !== 1 || m.e || m.f) dbgLeak = dbgWorld + ' @' + (game.room?.id || '') + ' t' + game.time.toFixed(1); } unwind('world'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
-      try { if (!game.introMusic()) hud(game); } catch (err) { noteErr('hud', err); } unwind('hud'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+      try { if (!game.introMusic()) hud(game); game.drawOrbs(c); } catch (err) { noteErr('hud', err); } unwind('hud'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
       if (game.fade > 0) { c.fillStyle = `rgba(0,0,0,${game.fade})`; c.fillRect(0, 0, W, H); }
       if (scene === 'pause') drawPause();
       if (scene === 'moves') drawMoves();
