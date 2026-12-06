@@ -143,6 +143,10 @@ export function sfx(name: string) {
     case 'alarm': tone(t, 0.32, 620, 920, 0.18, 'sawtooth'); tone(t + 0.32, 0.32, 920, 620, 0.18, 'sawtooth'); break;
     case 'mg': noise(t, 0.05, 1800 * r, 0.8, 0.55, 'bandpass', 500); tone(t, 0.04, 120, 50, 0.5); break;
     case 'popup': tone(t, 0.12, 300, 500, 0.15, 'square'); break;
+    // v54 story map: the route's pen nib, the case-file typewriter, the results stamp
+    case 'pen': noise(t, 0.05 + Math.random() * 0.04, 3200 + Math.random() * 2400, 5, 0.07, 'bandpass', 2600); break;
+    case 'type': tone(t, 0.012, 1900 * r, 1700, 0.05, 'square'); noise(t, 0.015, 5000, 2, 0.05, 'highpass'); break;
+    case 'stamp': tone(t, 0.22, 95, 40, 0.8); noise(t, 0.16, 700, 0.7, 0.7, 'lowpass', 120); noise(t, 0.05, 2600, 1.2, 0.3, 'bandpass'); break;
     // the three-bell confirm chime plays a little quieter than the tick (5 Dec)
     case 'menuMove': case 'menuOk': { const b = chime[name]; if (b) { const s = ac.createBufferSource(); s.buffer = b; const g = ac.createGain(); g.gain.value = name === 'menuOk' ? 0.8 : 1; s.connect(g); g.connect(sfxBus); s.start(); } break; }
   }
@@ -289,3 +293,28 @@ function tickMusic() {
 }
 export function stopMusic() { song = ''; if (curEl) { curEl.pause(); curEl = null; } }
 export const musState = () => ({ song, file: curEl ? curEl.src.split('/').pop() : '', paused: curEl ? curEl.paused : true, t: curEl ? Math.round(curEl.currentTime * 10) / 10 : 0, fail: musFail, recs: Object.keys(rec).length });
+
+// v54 story map ambience: rain on the glass and sirens far off across the city. Idempotent: call it every frame.
+let amb: { g: GainNode; nodes: AudioScheduledSourceNode[] } | null = null;
+export function mapAmb(on: boolean) {
+  if (!ac || ac.state !== 'running') return;
+  const t = ac.currentTime;
+  if (on && !amb) {
+    const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1, t + 1.2); g.connect(sfxBus);
+    // rain: looping noise, a soft hiss plus a low patter
+    const rn = ac.createBufferSource(); rn.buffer = noiseBuf; rn.loop = true;
+    const hp = ac.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 2600; hp.Q.value = 0.35; const hg = ac.createGain(); hg.gain.value = 0.085;
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; const lg = ac.createGain(); lg.gain.value = 0.12;
+    rn.connect(hp); hp.connect(hg); hg.connect(g); rn.connect(lp); lp.connect(lg); lg.connect(g); rn.start(t);
+    // sirens: a wailing tone that swells in and out of earshot, muffled by distance
+    const o = ac.createOscillator(); o.type = 'triangle'; o.frequency.value = 700;
+    const wl = ac.createOscillator(); wl.frequency.value = 0.22; const wd = ac.createGain(); wd.gain.value = 170; wl.connect(wd); wd.connect(o.frequency);
+    const sw = ac.createOscillator(); sw.frequency.value = 0.06; const sd = ac.createGain(); sd.gain.value = 0.016; const sg = ac.createGain(); sg.gain.value = 0.012; sw.connect(sd); sd.connect(sg.gain);
+    const mf = ac.createBiquadFilter(); mf.type = 'lowpass'; mf.frequency.value = 1100;
+    o.connect(mf); mf.connect(sg); sg.connect(g); o.start(t); wl.start(t); sw.start(t);
+    amb = { g, nodes: [rn, o, wl, sw] };
+  } else if (!on && amb) {
+    const a = amb; amb = null; a.g.gain.cancelScheduledValues(t); a.g.gain.setValueAtTime(Math.max(0.0001, a.g.gain.value), t); a.g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+    a.nodes.forEach((n) => n.stop(t + 0.7)); setTimeout(() => a.g.disconnect(), 900);
+  }
+}
