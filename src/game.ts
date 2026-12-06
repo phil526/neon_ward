@@ -7,6 +7,9 @@ let bossSkin: BossSkin = 'conductor';
 const FIN_ELITE = 4.2, FIN_BOSS = 4.8;
 // Philip 6 Dec: jabs and heavies another 10% slower (on top of the 90% game pace).
 const ATK_PACE = 0.9;
+// Philip 6 Dec 18:23: the light string (jab, jab, cross, hook, knee, roundhouse) a further 20% slower, on top of ATK_PACE
+const JAB_PACE = 0.8;
+const movePace = (n: string) => ATK_PACE * (n === 'stomp' ? STOMP_PACE : 1) * (CHAIN.includes(n) ? JAB_PACE : 1);
 // Philip 6 Dec 12:12: spirit fills 25% slower (every gain x0.8, so the ultimate takes 25% longer)
 export const SPIRIT_GAIN = 0.8;
 // Philip 6 Dec 11:35: the ground stomp another 10% slower for more impact
@@ -561,7 +564,7 @@ export class Game {
   // ---------- hero ----------
   setH(st: HState) { const h = this.hero; h.st = st; h.t = 0; }
   updateHero(dt: number, p: Pad) {
-    const h = this.hero; if (S.aura) this.aura(dt); h.t += dt * (h.st === 'atk' && h.move && !h.move.spirit ? ATK_PACE * (h.move.name === 'stomp' ? STOMP_PACE : 1) : 1); h.chainT -= dt; h.landT -= dt; if (h.chainT <= 0 && h.st !== 'atk') h.chain = 0; h.inv = Math.max(0, h.inv - dt); h.flash = Math.max(0, h.flash - dt); h.shotT = Math.max(0, h.shotT - dt); h.recoil = Math.max(0, h.recoil - dt);
+    const h = this.hero; if (S.aura) this.aura(dt); h.t += dt * (h.st === 'atk' && h.move && !h.move.spirit ? movePace(h.move.name) : 1); h.chainT -= dt; h.landT -= dt; if (h.chainT <= 0 && h.st !== 'atk') h.chain = 0; h.inv = Math.max(0, h.inv - dt); h.flash = Math.max(0, h.flash - dt); h.shotT = Math.max(0, h.shotT - dt); h.recoil = Math.max(0, h.recoil - dt);
     const r = this.room; const zmin = 0, zmax = 100;
     const canAct = h.st === 'idle' || h.st === 'walk' || h.st === 'run';
     if (h.st === 'cine' || h.st === 'dead') return;
@@ -693,7 +696,7 @@ export class Game {
           if (Math.random() < 0.7) { const a0 = rnd(0, 6.28), rr = rnd(50, 90); this.parts.push({ x: h.x + Math.cos(a0) * rr, y: this.fy(h.z) - 120 + Math.sin(a0) * rr, vx: -Math.cos(a0) * rr * 4, vy: -Math.sin(a0) * rr * 4, t: 0, life: 0.22, kind: 'puff', col: HERO.id === 'kyoko' ? '#ff4070' : '#c060ff', s: rnd(3, 5), r: 0, vr: 0 }); }
           if (h.charge >= CHARGE_T && !h.charged) { h.charged = true; sfx('burst'); this.addTag('CHARGED!', 0); this.light(h.x, this.fy(h.z) - 120, 220, HERO.id === 'kyoko' ? [255, 60, 90] : [200, 80, 255], 1, 0.3); }
         }
-        if (h.t < m.start + m.act && !gbHold) h.x += h.face * m.lunge * dt * ATK_PACE * (m.name === 'stomp' ? STOMP_PACE : 1) * (m.name === 'slide' ? 1 : 0.9);
+        if (h.t < m.start + m.act && !gbHold) h.x += h.face * m.lunge * dt * movePace(m.name) * (m.name === 'slide' ? 1 : 0.9);
         // swing trail sparks: white flecks peel off the fist or foot along the strike
         if (S.swingSparks && !m.spirit && h.t >= m.start - 0.03 && h.t < m.start + m.act + 0.05) this.swingSparks(m, dt);
         if (m.name === 'slide' && h.t > m.start && h.t < m.start + m.act && Math.random() < 0.5) this.dust(h.x + h.face * 40, h.z, 1);
