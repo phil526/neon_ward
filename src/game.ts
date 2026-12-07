@@ -18,6 +18,7 @@ const STOMP_PACE = 0.9;
 const FIERCE = new Set<string>(['conductor', 'matron']);
 const STOMP_BASE: Record<string, number> = { punk: 0, salary: 2, knife: 4, cop: 6 };
 const VIC_DELAY = 1.0, VIC_LEN = 3.4, VIC_AT = [0, 0.35, 0.75, 1.2, 1.6, 1.95, 2.45, 3.3];
+const STRING_HOLD = new Set(['jab', 'jab2', 'cross', 'hook', 'knee', 'palm']);
 const DIE_FALL = 0.3, DIE_WHITE = 1.0, DIE_ASH = 1.3, DIE_FADE = 0.7;
 // v35 (Philip 5 Dec: "spend the credits" on boss music): every boss has its own recorded theme, music/boss_<skin>.mp3; the Conductor keeps boss.mp3
 export const bossTheme = () => (bossSkin === 'conductor' ? 'boss' : 'boss_' + bossSkin);
@@ -1750,6 +1751,11 @@ export class Game {
     if (e.hp <= 0 && !airborne && !heavy && by !== 'gun') { heavy = true; lift = Math.max(lift, 380); kb = (kb || h.face) * 0 + h.face * 480; }
     if (light && e.hp > 0 && e.d.armor && e.armorHits++ < e.d.armor && e.st !== 'hurt') { e.flash = 0.1; return; }
     e.armorHits = 0;
+    // v71 Philip 7 Dec: the light string's middle hits keep an ordinary enemy on its feet and close by (no launch, short slide,
+    // a longer stun for the slower pace), so the whole string lands and only its last hit knocks them down
+    if (STRING_HOLD.has(by) && !airborne && e.hp > 0 && e.st !== 'air' && e.y <= 2 && !ch) {
+      e.st = 'hurt'; e.t = -0.14; e.vx = Math.sign(kb || h.face) * Math.min(Math.abs(kb), 40) * 1.5; e.hurtF = (e.hurtF + 1) % 3; if (by === 'knee') e.hitT = 0.14; return;
+    }
     if (M[by]?.stag && !airborne && e.hp > 0 && e.st !== 'air') {
       // the heavy string's first three hits rock them on their feet so the next one connects
       e.st = 'hurt'; e.t = -0.17; e.vx = kb * 1.4; e.hurtF = (e.hurtF + 1) % 3; if (M[by].crumple) { e.t = -0.3; this.addTag('CRUMPLE', 20); }
