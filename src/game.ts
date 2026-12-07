@@ -6,7 +6,7 @@ let bossSkin: BossSkin = 'conductor';
 // v39 (Philip 6 Dec: "a longer wait for the finishing move"): how long the FINISH! window stays open, in seconds (was 2.2 elite / 2.6 boss)
 const FIN_ELITE = 4.2, FIN_BOSS = 4.8;
 // Philip 6 Dec: jabs and heavies another 10% slower (on top of the 90% game pace).
-const ATK_PACE = 0.9;
+const ATK_PACE = 0.72; // Philip 7 Dec 23:06: every attack a further 20% slower (was 0.9)
 // Philip 6 Dec 18:23: the light string (jab, jab, cross, hook, knee, roundhouse) a further 20% slower, on top of ATK_PACE
 const JAB_PACE = 0.8;
 const movePace = (n: string) => ATK_PACE * (n === 'stomp' ? STOMP_PACE : 1) * (CHAIN.includes(n) ? JAB_PACE : 1);
