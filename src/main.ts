@@ -266,7 +266,12 @@ const TOUCH_LBL = () => 'TOUCH CONTROLS: ' + (S.dpad ? 'D-PAD' : 'JOYSTICK');
 // Philip 6 Dec: hit stars can be switched off (off by default)
 const STARS_LBL = () => 'HIT STARS: ' + (S.hitStars ? 'ON' : 'OFF');
 function toggleStars() { S.hitStars = !S.hitStars; saveSettings(); sfx('menuMove'); }
-const MENU = () => ['NEW GAME', 'NEW GAME (SKIP THE OPENING)', 'CO-OP  (2 PLAYERS)', 'CO-OP  (WITH COMPUTER)', 'OPTIONS  ▸', 'GOD MODE' + (godOn() ? ' (ON)' : '') + '  ▸'];
+// Played from the Trocadero Arcade website (phil526.github.io): the title and pause menus then offer
+// BACK TO ARCADE, which opens the arcade's home page. Hidden on the Claude link and elsewhere (?arcade shows it anywhere).
+const ARCADE = location.hostname === 'phil526.github.io' || new URLSearchParams(location.search).has('arcade');
+const goToArcade = () => { setTimeout(() => { location.href = 'https://phil526.github.io/'; }, 200); };
+const MENU = () => ['NEW GAME', 'NEW GAME (SKIP THE OPENING)', 'CO-OP  (2 PLAYERS)', 'CO-OP  (WITH COMPUTER)', 'OPTIONS  ▸', 'GOD MODE' + (godOn() ? ' (ON)' : '') + '  ▸', ...(ARCADE ? ['BACK TO ARCADE'] : [])];
+const TY0 = ARCADE ? 276 : 284, TDY = ARCADE ? 31 : 36;   // title menu rows
 // ---- UI pass (Philip 6 Dec, all 10 ideas) ----
 // (2) one OPTIONS screen for every setting
 const onOff = (b: boolean) => (b ? 'ON' : 'OFF'), pct = (v: number) => Math.round(v * 100) + '%';
@@ -363,7 +368,7 @@ function drawTitle(bgOnly = false) {
   if (st < 0.5) { c.fillStyle = `rgba(255,255,255,${Math.max(0, 0.7 - Math.abs(st - 0.35) * 5)})`; c.fillRect(0, 0, W, H); }
   c.font = '700 13px Oswald, sans-serif'; c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillText('WORKING TITLE  •  VERTICAL SLICE  •  ' + BUILD.toUpperCase(), 66, 236);
   const items = MENU(); c.font = '700 26px Oswald, sans-serif';
-  items.forEach((t, i) => { const y = 284 + i * 36; const on = i === menuI; const sx = Math.max(0, 1 - (st - 0.3 - i * 0.07) / 0.25) * -300; c.save(); c.translate(sx, 0); if (on) { c.fillStyle = 'rgba(255,90,176,0.25)'; c.fillRect(56, y - 26, 380, 34); cursor(76, y - 9); c.font = '700 26px Oswald, sans-serif'; } c.fillStyle = on ? '#fff' : '#a898c0'; c.fillText(t, 104, y); c.restore(); });
+  items.forEach((t, i) => { const y = TY0 + i * TDY; const on = i === menuI; const sx = Math.max(0, 1 - (st - 0.3 - i * 0.07) / 0.25) * -300; c.save(); c.translate(sx, 0); if (on) { c.fillStyle = 'rgba(255,90,176,0.25)'; c.fillRect(56, y - 26, 380, 34); cursor(76, y - 9); c.font = '700 26px Oswald, sans-serif'; } c.fillStyle = on ? '#fff' : '#a898c0'; c.fillText(t, 104, y); c.restore(); });
   drawMenuFx();
   c.font = '700 14px Oswald, sans-serif'; c.fillStyle = 'rgba(255,255,255,0.6)';
   c.fillText(touch.active ? 'HIT: combo   HEAVY: launch / finisher   SPIRIT: slam   DASH: run / air dash   ULT: ultimate' : XBOX || navigator.getGamepads?.()[0] ? 'X: hit   Y: heavy   A: jump   B: spirit slam (forward + B: demon bolt)   LB: run / air dash   LT: ultimate   Menu: pause' : 'WASD move   F hit   R heavy   G jump   H spirit (forward + H: demon bolt)   U run / air dash   Q ultimate   P pause', 60, H - 52);
@@ -372,7 +377,7 @@ function drawTitle(bgOnly = false) {
 function titleGo(i: number) {
   CO.on = i === 2 || i === 3; CO.p2 = i === 3 ? 'cpu' : ''; CO.lastP1 = CO.lastDev || 'kbA'; partner.reset();
   if (i <= 3) { skipOpen = i >= 1; selI = S.hero === 'kyoko' ? 1 : 0; scene = 'select'; st = 0; }
-  else if (i === 4) { optFrom = 'title'; optI = 0; scene = 'options'; st = 0; } else { godFrom = 'title'; godI = 0; scene = 'god'; st = 0; }
+  else if (i === 4) { optFrom = 'title'; optI = 0; scene = 'options'; st = 0; } else if (i === 6) goToArcade(); else { godFrom = 'title'; godI = 0; scene = 'god'; st = 0; }
 }
 function titleUpdate() {
   const n = MENU().length;
@@ -455,9 +460,9 @@ function pickFighter() { unlock(); applyVol(); selPick = selI; selT = st; sfx('m
 cv.addEventListener('pointerdown', (ev) => {
   const r = cv.getBoundingClientRect(); const px = (ev.clientX - r.left) / r.width * W, py = (ev.clientY - r.top) / r.height * H;
   if (scene === 'god') { const n = GOD_ITEMS().length; for (let i = 0; i < n; i++) { const y = GOD_Y + i * GOD_ROW + (i >= 6 ? 14 : i >= 4 ? 7 : 0); if (py >= y - 2 && py < y + GOD_ROW - 6 && px > 100 && px < W - 100) { godI = i; godActivate(i); return; } } return; }
-  if (scene === 'title') { const n = MENU().length; for (let i = 0; i < n; i++) { const y = 284 + i * 36; if (py >= y - 26 && py < y + 10 && px > 50 && px < 440) { menuI = i; unlock(); sfx('menuOk'); okFx(); applyVol(); titleGo(i); return; } } return; }
+  if (scene === 'title') { const n = MENU().length; for (let i = 0; i < n; i++) { const y = TY0 + i * TDY; if (py >= y - 26 && py < y + 10 && px > 50 && px < 440) { menuI = i; unlock(); sfx('menuOk'); okFx(); applyVol(); titleGo(i); return; } } return; }
   if (scene === 'options') { for (let i = 0; i < OPTS.length; i++) { const y = OPT_Y + i * OPT_ROW + (i === OPTS.length - 1 ? 10 : 0); if (py >= y - 2 && py < y + OPT_ROW - 6 && px > 150 && px < W - 150) { optI = i; if (i === OPTS.length - 1) optBack(); else optChange(i, 1); return; } } return; }
-  if (scene === 'pause') { for (let i = 0; i < 5; i++) { const y = PAUSE_Y + i * 44; if (py >= y - 30 && py < y + 12 && px > PAUSE_X - 30 && px < PAUSE_X + 330) { pausePick = i; return; } } return; }
+  if (scene === 'pause') { for (let i = 0; i < PAUSE_N; i++) { const y = PAUSE_Y + i * PAUSE_DY; if (py >= y - 30 && py < y + 12 && px > PAUSE_X - 30 && px < PAUSE_X + 330) { pausePick = i; return; } } return; }
   if (scene === 'moves') { pausePick = 0; return; }
   if (scene !== 'select') return;
   if (py >= 90 && py < 150) { selUlt = px < W / 2 ? 0 : 1; return; }
@@ -522,7 +527,7 @@ function step(dt: number) {
       break;
     }
     case 'pause': {
-      if (pad.upP) { menuI = (menuI + 4) % 5; sfx('menuMove'); } if (pad.downP) { menuI = (menuI + 1) % 5; sfx('menuMove'); }
+      if (pad.upP) { menuI = (menuI + PAUSE_N - 1) % PAUSE_N; sfx('menuMove'); } if (pad.downP) { menuI = (menuI + 1) % PAUSE_N; sfx('menuMove'); }
       if (pausePick >= 0) { menuI = pausePick; pausePick = -1; if (menuI === 0) { scene = 'play'; sfx('menuOk'); break; } pauseGo(); break; }
       if (pad.startP || (ok() && menuI === 0)) { scene = 'play'; sfx('menuOk'); }
       else if (ok()) pauseGo();
@@ -550,9 +555,10 @@ function pauseGo() {
   else if (menuI === 2) { optFrom = 'pause'; optI = 0; scene = 'options'; st = 0; sfx('menuOk'); }
   else if (menuI === 3) { godFrom = 'pause'; godI = 0; scene = 'god'; st = 0; sfx('menuOk'); }
   else if (menuI === 4) { scene = 'title'; menuI = 0; st = 0; sfx('menuOk'); }
+  else if (menuI === 5) { sfx('menuOk'); goToArcade(); }
 }
 // (7) the pause screen: a painted hero pose, the menu, and a map of the stage with the current room marked
-const PAUSE_X = 560, PAUSE_Y = 214;
+const PAUSE_X = 560, PAUSE_Y = 214, PAUSE_N = ARCADE ? 6 : 5, PAUSE_DY = ARCADE ? 40 : 44;
 function drawPause() {
   c.fillStyle = 'rgba(4,2,10,0.72)'; c.fillRect(0, 0, W, H);
   const kyo = HERO.id === 'kyoko', im = IMG[kyo ? 'ult_end_kyo' : 'ult_end_ren'] || IMG[kyo ? 'op_k_face' : 'op_face'];
@@ -560,7 +566,7 @@ function drawPause() {
     const g = c.createLinearGradient(260, 0, 520, 0); g.addColorStop(0, 'rgba(4,2,10,0)'); g.addColorStop(1, 'rgba(4,2,10,0.95)'); c.fillStyle = g; c.fillRect(0, 0, 520, H); c.restore();
     c.save(); c.strokeStyle = kyo ? '#ff4a6a' : '#8a5aff'; c.lineWidth = 4; c.beginPath(); c.moveTo(520, 0); c.lineTo(440, H); c.stroke(); c.restore(); }
   c.textAlign = 'left'; c.font = '72px Bangers, Impact'; c.lineWidth = 8; c.strokeStyle = '#120410'; c.strokeText('PAUSED', PAUSE_X, 150); c.fillStyle = '#ffd23a'; c.fillText('PAUSED', PAUSE_X, 150);
-  c.font = '700 26px Oswald, sans-serif'; ['RESUME', 'MOVE LIST', 'OPTIONS  ▸', 'GOD MODE' + (godOn() ? ' (ON)' : '') + '  ▸', 'QUIT TO TITLE'].forEach((t, i) => { const y = PAUSE_Y + i * 44, on = i === menuI; if (on) { c.fillStyle = 'rgba(255,90,176,0.2)'; c.fillRect(PAUSE_X - 20, y - 30, 340, 40); cursor(PAUSE_X - 2, y - 10); } c.fillStyle = on ? '#fff' : '#9080b0'; c.fillText(t, PAUSE_X + 26, y); });
+  c.font = '700 26px Oswald, sans-serif'; ['RESUME', 'MOVE LIST', 'OPTIONS  ▸', 'GOD MODE' + (godOn() ? ' (ON)' : '') + '  ▸', 'QUIT TO TITLE', 'BACK TO ARCADE'].slice(0, PAUSE_N).forEach((t, i) => { const y = PAUSE_Y + i * PAUSE_DY, on = i === menuI; if (on) { c.fillStyle = 'rgba(255,90,176,0.2)'; c.fillRect(PAUSE_X - 20, y - 30, 340, 40); cursor(PAUSE_X - 2, y - 10); } c.fillStyle = on ? '#fff' : '#9080b0'; c.fillText(t, PAUSE_X + 26, y); });
   // the stage map: one node per room, current one pulsing
   const r = game.room, hh = heroOf(r), act = r.act || 1, rooms = ROOMS.filter((q) => heroOf(q) === hh && (q.act || 1) === act), cur = rooms.indexOf(r), n = rooms.length;
   if (n > 0) { const x0 = PAUSE_X, x1 = W - 40, y = H - 62, dx = n > 1 ? (x1 - x0) / (n - 1) : 0;
