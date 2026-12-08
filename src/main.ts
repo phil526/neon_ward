@@ -1,7 +1,7 @@
 // NEON WARD (working title): the opening drive, then Stage 1 - LAST TRAIN TO KUROZAKI.
 import { pollInput, initTouch, touch, blankPad, Pad, XBOX, applyDpad } from './input';
 import { skinButtons } from './buttons';
-import { Game, W, H, bossTheme, applyHeroMoves, ULTS, ULT_TIPS, STYLE_RANKS, STYLE_AT } from './game';
+import { Game, W, H, bossTheme, applyHeroMoves, ULTS, ULT_TIPS, STYLE_RANKS, STYLE_AT, STR_NAMES, STR_DESC } from './game';
 import { Partner } from './bot';
 import { ROOMS, KYO_START, heroOf, stageStart, STAGE_NAME } from './level';
 import { ready, IMG, A, drawFrame, imgsReady, PACK } from './assets';
@@ -25,7 +25,7 @@ const cv = document.getElementById('game') as HTMLCanvasElement; const c = cv.ge
 // v55 (Philip's iPad photo 6 Dec: stage 2 drawn as one giant tilted STYLE bar on black). A drawing step that stops part-way
 // (Safari only) left a zoom/clip in place, so every later frame drew off screen. Every save is counted now, and whatever a
 // frame leaves open is undone before the next one, so one bad step can't wreck the picture for good.
-const BUILD = 'v71'; let ctxDepth = 0, leakNote = '';
+const BUILD = 'v72'; let ctxDepth = 0, leakNote = '';
 // v56 diagnostics: add ?debug to the address (or it stays on once used) for a live readout of the game's state in the corner
 // v57: the readout is on for everyone for now (iPad black-screen hunt); ?nodebug turns it off on that device
 const DEBUG = /[?&#]debug/.test(location.search + location.hash); // v60: the iPad black screen is fixed, so the readout is off again (add ?debug to see it)
@@ -125,6 +125,8 @@ function drawGod() {
     if (v) { c.textAlign = 'right'; c.fillStyle = v === 'OFF' ? '#706080' : on ? '#ffd23a' : '#e8d8a0'; c.fillText((on && i <= 5 ? '◀  ' : '') + v + (on && i <= 5 ? '  ▶' : ''), W - 140, y + 26); c.textAlign = 'left'; }
   });
   c.textAlign = 'center'; c.font = '700 14px Oswald, sans-serif'; c.fillStyle = 'rgba(255,255,255,0.6)';
+  // v72: the light string the highlighted combo style gives (Philip 8 Dec, try them out in game)
+  const ck = OPTS[optI]?.k; if (ck === 'REN COMBO' || ck === 'KYOKO COMBO') { const id = ck === 'REN COMBO' ? 'ren' : 'kyoko'; c.font = '700 16px Oswald, sans-serif'; c.fillStyle = '#ffd23a'; c.fillText('LIGHT STRING: ' + STR_DESC[id][(id === 'ren' ? S.strRen : S.strKyo) | 0].toUpperCase(), W / 2, H - 50); c.font = '700 14px Oswald, sans-serif'; c.fillStyle = 'rgba(255,255,255,0.6)'; }
   c.fillText(touch.active ? 'TAP A LINE TO CHANGE IT   •   TAP GO TO STAGE TO PLAY' : XBOX || navigator.getGamepads?.()[0] ? '▲▼ CHOOSE    ◀ ▶ CHANGE    A: SELECT    B: BACK' : '▲▼ CHOOSE    ◀ ▶ CHANGE    F: SELECT    H: BACK', W / 2, H - 20);
   c.textAlign = 'left';
 }
@@ -283,6 +285,8 @@ const OPTS: { k: string; v: () => string; ch: (d: number) => void }[] = [
   { k: 'HIT STARS', v: () => onOff(S.hitStars), ch: () => { S.hitStars = !S.hitStars; } },
   { k: 'HIT AURA', v: () => onOff(S.aura), ch: () => { S.aura = !S.aura; } },
   { k: 'SWING SPARKS', v: () => onOff(S.swingSparks), ch: () => { S.swingSparks = !S.swingSparks; } },
+  { k: 'REN COMBO', v: () => STR_NAMES.ren[S.strRen] ?? 'CLASSIC', ch: (d) => { S.strRen = ((S.strRen | 0) + 3 + d) % 3; } },
+  { k: 'KYOKO COMBO', v: () => STR_NAMES.kyoko[S.strKyo] ?? 'CLASSIC', ch: (d) => { S.strKyo = ((S.strKyo | 0) + 3 + d) % 3; } },
   { k: 'TOUCH CONTROLS', v: () => (S.dpad ? 'D-PAD' : 'JOYSTICK'), ch: () => { S.dpad = !S.dpad; applyDpad(); } },
   { k: 'BACK', v: () => '', ch: () => 0 },
 ];
@@ -298,7 +302,7 @@ function optionsUpdate() {
   if ((pad.specialP && !pad.attackP) || pad.startP) { optBack(); return; }
   if (pad.attackP || pad.jumpP) { if (optI === n - 1) { optBack(); return; } optChange(optI, 1); okFx(); }
 }
-const OPT_Y = 118, OPT_ROW = 40;
+const OPT_Y = 108, OPT_ROW = 32;
 function drawOptions() {
   if (optFrom === 'pause') { game.draw(c); c.fillStyle = 'rgba(0,0,0,0.8)'; c.fillRect(0, 0, W, H); }
   else { drawTitle(true); c.fillStyle = 'rgba(4,2,10,0.9)'; c.fillRect(0, 0, W, H); }
@@ -312,6 +316,8 @@ function drawOptions() {
       if (o.k.endsWith('VOLUME')) { const f = o.k.startsWith('MUSIC') ? S.music : S.sfx; c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(W - 420, y + 14, 140, 6); c.fillStyle = on ? '#ffd23a' : '#a08850'; c.fillRect(W - 420, y + 14, 140 * f, 6); } }
   });
   c.textAlign = 'center'; c.font = '700 14px Oswald, sans-serif'; c.fillStyle = 'rgba(255,255,255,0.6)';
+  // v72: the light string the highlighted combo style gives (Philip 8 Dec, try them out in game)
+  const ck = OPTS[optI]?.k; if (ck === 'REN COMBO' || ck === 'KYOKO COMBO') { const id = ck === 'REN COMBO' ? 'ren' : 'kyoko'; c.font = '700 16px Oswald, sans-serif'; c.fillStyle = '#ffd23a'; c.fillText('LIGHT STRING: ' + STR_DESC[id][(id === 'ren' ? S.strRen : S.strKyo) | 0].toUpperCase(), W / 2, H - 50); c.font = '700 14px Oswald, sans-serif'; c.fillStyle = 'rgba(255,255,255,0.6)'; }
   c.fillText(touch.active ? 'TAP A LINE TO CHANGE IT' : XBOX || navigator.getGamepads?.()[0] ? '▲▼ CHOOSE    ◀ ▶ CHANGE    B: BACK' : '▲▼ CHOOSE    ◀ ▶ CHANGE    H: BACK', W / 2, H - 22);
   c.textAlign = 'left'; drawMenuFx();
 }
@@ -587,7 +593,7 @@ function drawMoves() {
   const k = (q: string) => q.split(' ').map((t) => (t === 'L' ? L : t === 'H' ? Hv : t)).join(' ');
   const strings: [string, string][] = kyo ? [
     [k('H H H H'), 'CRIMSON DANCE: charm palm, spinning hook kick, rising knee, crescent axe kick'],
-    [k('L L L L L L'), 'jab, jab, palm, knee, roundhouse, TANTO DRAW'],
+    [k(S.strKyo ? STR_DESC.kyoko[S.strKyo].split(',').map(() => 'L').join(' ') : 'L L L L L'), STR_DESC.kyoko[S.strKyo | 0] + (S.strKyo ? ' (' + STR_NAMES.kyoko[S.strKyo] + ')' : '')],
     [k('L L H'), 'OFUDA TOSS (charm throw)'],
     [k('L L L') + ' →+' + Hv, 'CRIMSON ASCENT (rising uppercut)'],
     [k('L H L H L H'), 'SEVERING LINE'],
@@ -596,7 +602,7 @@ function drawMoves() {
     [k('L L H L H'), 'CRANE CYCLONE'],
   ] : [
     [k('H H H H'), 'HELLFIRE BARRAGE: demon hook, gut knee, flame backfist, hammer-fist slam'],
-    [k('L L L L L L'), 'six-hit chain, ends in a roundhouse'],
+    [k(STR_DESC.ren[S.strRen | 0].split(',').map(() => 'L').join(' ')), S.strRen ? STR_DESC.ren[S.strRen] + ' (' + STR_NAMES.ren[S.strRen] + ')' : 'six-hit chain, ends in a roundhouse'],
     [k('L L L') + ' →+' + Hv, 'RISING DEMON (rising uppercut)'],
     [k('L H L H L H'), 'HAMMER OF HELL'],
     [k('L L H H H H'), 'DEMON CYCLONE'],
