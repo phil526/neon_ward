@@ -1,6 +1,6 @@
 // Two fighters share every move: picking Kyoko swaps Ren's sprite sheets for hers (same frame layout, frame for frame).
 import { A, Atlas } from './assets';
-const KEYS = ['renWalk', 'renRun', 'renLight', 'renHeavy', 'renMix', 'renFin', 'renIdle', 'renGun', 'renHg', 'renMove', 'renAtk', 'renH4a', 'renH4b', 'renH5a', 'renH5b'] as const;
+const KEYS = ['renWalk', 'renRun', 'renLight', 'renHeavy', 'renMix', 'renFin', 'renIdle', 'renGun', 'renHg', 'renMove', 'renAtk', 'renH4a', 'renH4b', 'renH5a', 'renH5b', 'renK6a', 'renK6b'] as const;
 const KYO: Partial<Record<typeof KEYS[number], keyof typeof A>> = { renWalk: 'kyoWalk', renRun: 'kyoRun', renLight: 'kyoLight', renHeavy: 'kyoHeavy', renMix: 'kyoMix', renFin: 'kyoFin', renIdle: 'kyoIdle', renGun: 'kyoGun', renHg: 'kyoHg', renMove: 'kyoIdle', renAtk: 'kyoHeavy', renH4a: 'kyoH4a', renH4b: 'kyoH4b', renH5a: 'kyoH5a', renH5b: 'kyoH5b' };
 const REN: Record<string, Atlas> = {};
 export const HERO = { id: 'ren' as 'ren' | 'kyoko', name: 'REN ASAGIRI', face: 'ui_ren_face' };
