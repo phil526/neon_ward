@@ -334,18 +334,18 @@ const KROUTES: Record<string, string> = { ...ROUTES,
   LLLH: 'hspin', LLLLH: 'haxe', LLLLLH: 'charm',
   HL: 'palm', HLL: 'knee', HLLH: 'charm', HHL: 'fknee', HHLH: 'tanto',
 };
-// v72 Philip 8 Dec: two more light strings per hero to try out, picked in OPTIONS (REN COMBO / KYOKO COMBO).
+// v72 Philip 8 Dec (v73: Ren's redone to end in flashy kicks): two more light strings per hero to try out, picked in OPTIONS (REN COMBO / KYOKO COMBO).
 // Style 0 is the string the game always had; 1 and 2 swap only the all-light presses (L, LL, LLL...), every mixed route stays.
-export const STR_NAMES: Record<'ren' | 'kyoko', string[]> = { ren: ['CLASSIC', 'DEMON BOXER', 'BREAKER'], kyoko: ['CLASSIC', 'CRANE', 'EXORCIST'] };
+export const STR_NAMES: Record<'ren' | 'kyoko', string[]> = { ren: ['CLASSIC', 'STORM KICKER', 'HURRICANE'], kyoko: ['CLASSIC', 'CRANE', 'EXORCIST'] };
 export const STR_DESC: Record<'ren' | 'kyoko', string[]> = {
-  ren: ['jab, jab, cross, hook, knee, roundhouse', 'jab, jab, body blow, hook, elbow, launching uppercut', 'jab, backfist, elbow, body blow, shoulder charge'],
+  ren: ['jab, jab, cross, hook, knee, roundhouse', 'jab, jab, knee, front kick, spinning hook kick, axe kick', 'jab, backfist, knee, flying knee, sweep kick, whirlwind kick'],
   kyoko: ['jab, jab, palm, knee, roundhouse', 'jab, jab, backfist, palm, spinning kick', 'jab, body blow, palm, knee, ofuda toss'],
 };
 const STRINGS: Record<'ren' | 'kyoko', string[][]> = {
-  ren: [CHAIN, ['jab', 'jab2', 'body', 'hook', 'elbow', 'upper'], ['jab', 'backfist', 'elbow', 'body', 'shoulder']],
+  ren: [CHAIN, ['jab', 'jab2', 'knee', 'hv2', 'hspin', 'haxe'], ['jab', 'backfist', 'knee', 'fknee', 'sweep', 'whirl']],
   kyoko: [['jab', 'jab2', 'palm', 'knee', 'round'], ['jab', 'jab2', 'backfist', 'palm', 'hspin'], ['jab', 'body', 'palm', 'knee', 'charm']],
 };
-const STR_END: Record<'ren' | 'kyoko', string[]> = { ren: ['', 'KNOCKOUT LIFT', 'BULLDOZER'], kyoko: ['', 'CRANE WING', 'EXORCISM SEAL'] };
+const STR_END: Record<'ren' | 'kyoko', string[]> = { ren: ['', 'THUNDER AXE', 'EYE OF THE STORM'], kyoko: ['', 'CRANE WING', 'EXORCISM SEAL'] };
 const strStyle = () => { const v = HERO.id === 'kyoko' ? S.strKyo : S.strRen; return v === 1 || v === 2 ? v : 0; };
 const strMoves = () => STRINGS[HERO.id === 'kyoko' ? 'kyoko' : 'ren'][strStyle()];
 const allL = (q: string) => q.length > 0 && /^L+$/.test(q);
@@ -835,7 +835,8 @@ export class Game {
         if (h.t >= m.start && h.t < m.start + m.act) this.activeHits(m);
         if (m.name === 'slam' && h.t >= m.start && !h.hitSet.has(h as unknown as Enemy)) { h.hitSet.add(h as unknown as Enemy); this.slamFx(); }
         if (m.name === 'blast' && h.t >= m.start && !h.hitSet.has(h as unknown as Enemy)) { h.hitSet.add(h as unknown as Enemy); const kyo = HERO.id === 'kyoko'; this.bolts.push({ x: h.x + h.face * (kyo ? 96 : 70), z: h.z, y: kyo ? 128 : 120, dir: h.face, t: 0, hit: new Set(), kyo }); if (kyo) { sfx('magnum'); sfx('seal'); this.shake = 8; this.light(h.x + h.face * 96, this.fy(h.z) - 128, 280, [255, 60, 90], 1.4, 0.2); } else { sfx('summon'); this.shake = 5; this.light(h.x + h.face * 70, this.fy(h.z) - 120, 260, [220, 60, 255], 1.4, 0.2); } }
-        const ender = ENDERS.has(m.name);
+        // an alternative string's own middle moves keep chaining even if they're enders elsewhere (v73)
+        const ender = ENDERS.has(m.name) && !(strStyle() && allL(h.seq) && h.seq.length < strMoves().length);
         if (m.name === 'crash' && h.t >= m.start) { this.setH('jump'); h.vy = -820; h.vx = h.face * 110; h.airAtk = true; h.move = M.crashdive; h.hitSet.clear(); h.y = 2; sfx('jump'); break; }
         if (m.name === 'whirl' && h.t >= m.start && h.t < m.start + m.act) this.whirlHits();
         if (m.name === 'charm' && h.t >= m.start && h.t - dt < m.start) { sfx('seal'); for (let q = 0; q < 5; q++) this.parts.push({ x: h.x + h.face * 50, y: this.fy(h.z) - rnd(110, 150), vx: h.face * rnd(700, 950), vy: rnd(-90, 90), t: 0, life: 0.26, kind: 'puff', col: q % 2 ? '#f4e6c8' : '#ff3050', s: rnd(5, 8), r: 0, vr: 0 }); this.light(h.x + h.face * 120, this.fy(h.z) - 130, 220, [255, 50, 80], 0.9, 0.25); }
