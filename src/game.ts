@@ -221,6 +221,7 @@ type Key = [() => Atlas, number, number];
 interface Move { anim: Key[]; fb: [() => Atlas, number]; start: number; act: number; rec: number; dmg: number; kb: number; lift: number; reach: number; lunge: number; heavy?: boolean; aoe?: number; spirit?: number; name: string; up?: number; bounce?: boolean; arc?: 'mid' | 'up' | 'down' | 'low' | 'thrust' | 'ring'; leg?: boolean; crumple?: boolean; stag?: boolean }
 export const MUZ_GUN: { rifle: [number, number]; pistol: [number, number] } = { rifle: [88, -173], pistol: [77, -178] };
 const KF = () => (A.kyoFx.frames.length >= 8 ? A.kyoFx : A.renHeavy);
+const K6A = () => A.renK6a, K6B = () => A.renK6b;
 const RL = () => A.renLight, RH = () => A.renHeavy, P4 = () => A.renH4a, K4 = () => A.renH4b, P5 = () => A.renH5a, Q5 = () => A.renH5b, RA = () => A.renAtk, RX = () => A.renMix, RF = () => A.renFin;
 const M: Record<string, Move> = {
   // light string: jab, jab, cross, hook, knee, roundhouse (6 hits)
@@ -239,6 +240,8 @@ const M: Record<string, Move> = {
   // Ren HELLFIRE BARRAGE = demon hook, knee to the gut, spinning flame backfist, hammer-fist floor slam.
   // Kyoko CRIMSON DANCE (her own sheets swap in) = charm palm, spinning hook kick, rising knee, crescent axe kick.
   hv1: { anim: [[P5, 0, 0.07], [P5, 1, 0.13], [P5, 2, 0.3], [P5, 3, 9]], fb: [RA, 1], start: 0.13, act: 0.08, rec: 0.17, dmg: 12, kb: 140, lift: 0, reach: 114, lunge: 170, heavy: true, arc: 'mid', name: 'hv1', stag: true },
+  // v74 Philip 8 Dec: Ren's painted kick sheets (ChatGPT): a front snap kick for STORM KICKER
+  kfront: { anim: [[K6A, 0, 0.05], [K6A, 1, 0.1], [K6A, 2, 0.28], [K6A, 3, 9]], fb: [RA, 6], start: 0.1, act: 0.08, rec: 0.16, dmg: 11, kb: 120, lift: 0, reach: 128, lunge: 130, heavy: true, arc: 'mid', name: 'kfront', leg: true },
   hv2: { anim: [[P5, 4, 0.06], [P5, 5, 0.11], [P5, 6, 0.3], [P5, 7, 9]], fb: [RA, 6], start: 0.11, act: 0.08, rec: 0.17, dmg: 12, kb: 70, lift: 0, reach: 96, lunge: 150, heavy: true, arc: 'up', name: 'hv2', leg: true, stag: true, crumple: true },
   hv3: { anim: [[Q5, 0, 0.05], [Q5, 1, 0.1], [Q5, 2, 0.3], [Q5, 3, 9]], fb: [RA, 2], start: 0.1, act: 0.09, rec: 0.17, dmg: 13, kb: 170, lift: 0, reach: 124, lunge: 150, heavy: true, arc: 'mid', name: 'hv3', stag: true },
   hv4: { anim: [[Q5, 4, 0.1], [Q5, 5, 0.2], [Q5, 6, 0.27], [Q5, 7, 9]], fb: [RA, 7], start: 0.25, act: 0.08, rec: 0.3, dmg: 20, kb: 60, lift: 0, reach: 128, lunge: 110, heavy: true, arc: 'down', name: 'hv4', up: 260, bounce: true },
@@ -287,6 +290,13 @@ const M: Record<string, Move> = {
   slam: { anim: [[RA, 7, 9]], fb: [RA, 7], start: 0.12, act: 0.08, rec: 0.3, dmg: 22, kb: 280, lift: 620, reach: 0, lunge: 0, heavy: true, aoe: 190, spirit: 34, name: 'slam' },
 };
 // Kyoko has no separate flying-kick / slam sheet: her dive kick and landing crouch stand in
+// v74: Ren's painted flying knee, sweep and whirlwind kick (ren_k6a 4-7, ren_k6b); Kyoko keeps her own frames
+const K6_REN: Record<string, Key[]> = {
+  fknee: [[K6A, 4, 0.03], [K6A, 5, 0.05], [K6A, 6, 0.2], [K6A, 7, 9]],
+  sweep: [[K6B, 0, 0.03], [K6B, 1, 0.06], [K6B, 2, 0.17], [K6B, 3, 9]],
+  whirl: [[K6B, 4, 0.06], [K6B, 5, 0.14], [K6B, 6, 0.36], [K6B, 7, 9]],
+};
+const K6_OLD: Record<string, Key[]> = { fknee: M.fknee.anim, sweep: M.sweep.anim, whirl: M.whirl.anim, kfront: M.hv2.anim };
 const REN_FLY = M.fly.anim, REN_SLAM = M.slam.anim, REN_BLAST = M.blast.anim;
 export const MUZ_REN = { rifle: [88, -173] as [number, number], pistol: [77, -178] as [number, number] };
 export const MUZ_KYO = { rifle: [87, -156] as [number, number], pistol: [86, -168] as [number, number] };
@@ -308,6 +318,9 @@ export function applyHeroMoves(id: 'ren' | 'kyoko') {
   const own = (k: string) => { const a = (A as unknown as Record<string, { frames: unknown[] } | undefined>)[['hspin', 'haxe'].includes(k) ? 'kyoH4b' : 'kyoH4a']; return !!a && a.frames.length >= 8; };
   for (const k of H4) M[k].anim = id === 'kyoko' && !own(k) ? KYO_H4[k] : REN_H4[k];
   M.fly.anim = id === 'kyoko' ? [[RH, 7, 9]] : REN_FLY;
+  const k6 = (k: string) => { const a = (A as unknown as Record<string, { frames: unknown[] } | undefined>)[k]; return !!a && a.frames.length >= 8; };
+  for (const k of Object.keys(K6_REN)) M[k].anim = id === 'ren' && k6(k === 'fknee' ? 'renK6a' : 'renK6b') ? K6_REN[k] : K6_OLD[k];
+  M.kfront.anim = id === 'ren' && k6('renK6a') ? [[K6A, 0, 0.05], [K6A, 1, 0.1], [K6A, 2, 0.28], [K6A, 3, 9]] : K6_OLD.kfront;
   // Kyoko's own spirit moves: CHARM STORM (hand seal, charms burst out round her) and SPIRIT ROUND (a sealed magnum round)
   M.slam.anim = id === 'kyoko' ? [[KF, 4, 9]] : REN_SLAM;
   M.blast.anim = id === 'kyoko' ? [[KF, 4, 0.1], [KF, 5, 9]] : REN_BLAST;
@@ -342,7 +355,7 @@ export const STR_DESC: Record<'ren' | 'kyoko', string[]> = {
   kyoko: ['jab, jab, palm, knee, roundhouse', 'jab, jab, backfist, palm, spinning kick', 'jab, body blow, palm, knee, ofuda toss'],
 };
 const STRINGS: Record<'ren' | 'kyoko', string[][]> = {
-  ren: [CHAIN, ['jab', 'jab2', 'knee', 'hv2', 'hspin', 'haxe'], ['jab', 'backfist', 'knee', 'fknee', 'sweep', 'whirl']],
+  ren: [CHAIN, ['jab', 'jab2', 'knee', 'kfront', 'hspin', 'haxe'], ['jab', 'backfist', 'knee', 'fknee', 'sweep', 'whirl']],
   kyoko: [['jab', 'jab2', 'palm', 'knee', 'round'], ['jab', 'jab2', 'backfist', 'palm', 'hspin'], ['jab', 'body', 'palm', 'knee', 'charm']],
 };
 const STR_END: Record<'ren' | 'kyoko', string[]> = { ren: ['', 'THUNDER AXE', 'EYE OF THE STORM'], kyoko: ['', 'CRANE WING', 'EXORCISM SEAL'] };
@@ -839,6 +852,7 @@ export class Game {
         const ender = ENDERS.has(m.name) && !(strStyle() && allL(h.seq) && h.seq.length < strMoves().length);
         if (m.name === 'crash' && h.t >= m.start) { this.setH('jump'); h.vy = -820; h.vx = h.face * 110; h.airAtk = true; h.move = M.crashdive; h.hitSet.clear(); h.y = 2; sfx('jump'); break; }
         if (m.name === 'whirl' && h.t >= m.start && h.t < m.start + m.act) this.whirlHits();
+        if ((m.name === 'whirl' || m.name === 'fknee') && (m.anim[0][0] === K6A || m.anim[0][0] === K6B)) { const T = m.start + m.act + (m.name === 'whirl' ? 0.06 : 0.04), k = clamp(h.t / T, 0, 1); h.y = h.t < T ? (m.name === 'whirl' ? 70 : 50) * Math.sin(Math.PI * k) : 0; }
         if (m.name === 'charm' && h.t >= m.start && h.t - dt < m.start) { sfx('seal'); for (let q = 0; q < 5; q++) this.parts.push({ x: h.x + h.face * 50, y: this.fy(h.z) - rnd(110, 150), vx: h.face * rnd(700, 950), vy: rnd(-90, 90), t: 0, life: 0.26, kind: 'puff', col: q % 2 ? '#f4e6c8' : '#ff3050', s: rnd(5, 8), r: 0, vr: 0 }); this.light(h.x + h.face * 120, this.fy(h.z) - 130, 220, [255, 50, 80], 0.9, 0.25); }
         if (m.name === 'hv3' && h.t >= m.start && h.t - dt < m.start) this.hvTrail();
         if (m.name === 'hv3' && HERO.id === 'kyoko') { const k = clamp(h.t / (m.start + m.act + 0.06), 0, 1); h.y = h.t < m.start + m.act + 0.06 ? 54 * Math.sin(Math.PI * k) : 0; }

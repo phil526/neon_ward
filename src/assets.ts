@@ -130,12 +130,16 @@ import copDownP from '../assets/ext/sprites/copDown.png'; import copDownJ from '
 import stompRP from '../assets/ext/sprites/stompR.png'; import stompRJ from '../assets/ext/sprites/stompR.json';
 import renWinP from '../assets/ext/sprites/renWin.png'; import renWinJ from '../assets/ext/sprites/renWin.json';
 import kyoWinP from '../assets/ext/sprites/kyoWin.png'; import kyoWinJ from '../assets/ext/sprites/kyoWin.json';
+import renK6aP from '../assets/ext/sprites/ren_k6a.png'; import renK6aJ from '../assets/ext/sprites/ren_k6a.json';
+import renK6bP from '../assets/ext/sprites/ren_k6b.png'; import renK6bJ from '../assets/ext/sprites/ren_k6b.json';
 export interface Atlas { img: HTMLImageElement; frames: Frame[]; faceRight: boolean }
 
 const img = (src: string) => { const i = new Image(); i.src = src; return i; };
 const atlas = (p: string, j: { frames: number[][] }, faceRight: boolean): Atlas => ({ img: img(p), frames: j.frames as Frame[], faceRight });
 
 export const A = {
+  renK6b: atlas(renK6bP, renK6bJ, true),
+  renK6a: atlas(renK6aP, renK6aJ, true),
   stompR: atlas(stompRP, stompRJ, false),
   kyoWin: atlas(kyoWinP, kyoWinJ, true),
   renWin: atlas(renWinP, renWinJ, true),
