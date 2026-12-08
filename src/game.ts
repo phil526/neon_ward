@@ -9,7 +9,7 @@ const FIN_ELITE = 4.2, FIN_BOSS = 4.8;
 const ATK_PACE = 0.72; // Philip 7 Dec 23:06: every attack a further 20% slower (was 0.9)
 // Philip 6 Dec 18:23: the light string (jab, jab, cross, hook, knee, roundhouse) a further 20% slower, on top of ATK_PACE
 const JAB_PACE = 0.8;
-const movePace = (n: string) => ATK_PACE * (n === 'stomp' ? STOMP_PACE : 1) * (CHAIN.includes(n) ? JAB_PACE : 1);
+const movePace = (n: string, seq = '') => ATK_PACE * (n === 'stomp' ? STOMP_PACE : 1) * (CHAIN.includes(n) || (strStyle() && allL(seq)) ? JAB_PACE : 1);
 // Philip 6 Dec 12:12: spirit fills 25% slower (every gain x0.8, so the ultimate takes 25% longer)
 export const SPIRIT_GAIN = 0.8;
 // Philip 6 Dec 11:35: the ground stomp another 10% slower for more impact
@@ -334,6 +334,29 @@ const KROUTES: Record<string, string> = { ...ROUTES,
   LLLH: 'hspin', LLLLH: 'haxe', LLLLLH: 'charm',
   HL: 'palm', HLL: 'knee', HLLH: 'charm', HHL: 'fknee', HHLH: 'tanto',
 };
+// v72 Philip 8 Dec: two more light strings per hero to try out, picked in OPTIONS (REN COMBO / KYOKO COMBO).
+// Style 0 is the string the game always had; 1 and 2 swap only the all-light presses (L, LL, LLL...), every mixed route stays.
+export const STR_NAMES: Record<'ren' | 'kyoko', string[]> = { ren: ['CLASSIC', 'DEMON BOXER', 'BREAKER'], kyoko: ['CLASSIC', 'CRANE', 'EXORCIST'] };
+export const STR_DESC: Record<'ren' | 'kyoko', string[]> = {
+  ren: ['jab, jab, cross, hook, knee, roundhouse', 'jab, jab, body blow, hook, elbow, launching uppercut', 'jab, backfist, elbow, body blow, shoulder charge'],
+  kyoko: ['jab, jab, palm, knee, roundhouse', 'jab, jab, backfist, palm, spinning kick', 'jab, body blow, palm, knee, ofuda toss'],
+};
+const STRINGS: Record<'ren' | 'kyoko', string[][]> = {
+  ren: [CHAIN, ['jab', 'jab2', 'body', 'hook', 'elbow', 'upper'], ['jab', 'backfist', 'elbow', 'body', 'shoulder']],
+  kyoko: [['jab', 'jab2', 'palm', 'knee', 'round'], ['jab', 'jab2', 'backfist', 'palm', 'hspin'], ['jab', 'body', 'palm', 'knee', 'charm']],
+};
+const STR_END: Record<'ren' | 'kyoko', string[]> = { ren: ['', 'KNOCKOUT LIFT', 'BULLDOZER'], kyoko: ['', 'CRANE WING', 'EXORCISM SEAL'] };
+const strStyle = () => { const v = HERO.id === 'kyoko' ? S.strKyo : S.strRen; return v === 1 || v === 2 ? v : 0; };
+const strMoves = () => STRINGS[HERO.id === 'kyoko' ? 'kyoko' : 'ren'][strStyle()];
+const allL = (q: string) => q.length > 0 && /^L+$/.test(q);
+const STR_ROUTES: Record<string, Record<string, string>> = {};
+function strRoutes(kyo: boolean): Record<string, string> {
+  const base = kyo ? KROUTES : ROUTES, st = strStyle(); if (!st) return base;
+  const key = (kyo ? 'k' : 'r') + st; if (STR_ROUTES[key]) return STR_ROUTES[key];
+  const R = { ...base }; for (let i = 1; i <= 7; i++) delete R['L'.repeat(i)];
+  STRINGS[kyo ? 'kyoko' : 'ren'][st].forEach((m, i) => { R['L'.repeat(i + 1)] = m; });
+  return (STR_ROUTES[key] = R);
+}
 const KROUTE_TAG: Record<string, string> = { HHHH: 'CRIMSON DANCE', LLLLLL: 'TANTO DRAW', LHLHLH: 'SEVERING LINE', LLH: 'OFUDA TOSS', HLLH: 'OFUDA TOSS', LLLLLH: 'CHARM STORM', HHLH: 'IAIDO', LLHLH: 'CRANE CYCLONE' };
 // held heavy (half a second) powers these up: more damage, and they crush an elite's guard
 const CHARGE = new Set(['hv1', 'hv4', 'hstraight', 'hspin', 'haxe', 'round', 'hammer', 'shoulder', 'whirl', 'dsweep', 'backthrow', 'sweep', 'charm', 'tanto']);
@@ -673,7 +696,7 @@ export class Game {
   // ---------- hero ----------
   setH(st: HState) { const h = this.hero; h.st = st; h.t = 0; }
   updateHero(dt: number, p: Pad) {
-    const h = this.hero; if (S.aura) this.aura(dt); h.t += dt * (h.st === 'atk' && h.move && !h.move.spirit ? movePace(h.move.name) : 1); h.chainT -= dt; h.landT -= dt; if (h.chainT <= 0 && h.st !== 'atk') h.chain = 0; h.inv = Math.max(0, h.inv - dt); h.flash = Math.max(0, h.flash - dt); h.shotT = Math.max(0, h.shotT - dt); h.recoil = Math.max(0, h.recoil - dt);
+    const h = this.hero; if (S.aura) this.aura(dt); h.t += dt * (h.st === 'atk' && h.move && !h.move.spirit ? movePace(h.move.name, h.seq) : 1); h.chainT -= dt; h.landT -= dt; if (h.chainT <= 0 && h.st !== 'atk') h.chain = 0; h.inv = Math.max(0, h.inv - dt); h.flash = Math.max(0, h.flash - dt); h.shotT = Math.max(0, h.shotT - dt); h.recoil = Math.max(0, h.recoil - dt);
     const r = this.room; const zmin = 0, zmax = 100;
     const canAct = h.st === 'idle' || h.st === 'walk' || h.st === 'run';
     if (h.st === 'cine' || h.st === 'dead') return;
@@ -805,7 +828,7 @@ export class Game {
           if (Math.random() < 0.7) { const a0 = rnd(0, 6.28), rr = rnd(50, 90); this.parts.push({ x: h.x + Math.cos(a0) * rr, y: this.fy(h.z) - 120 + Math.sin(a0) * rr, vx: -Math.cos(a0) * rr * 4, vy: -Math.sin(a0) * rr * 4, t: 0, life: 0.22, kind: 'puff', col: HERO.id === 'kyoko' ? '#ff4070' : '#c060ff', s: rnd(3, 5), r: 0, vr: 0 }); }
           if (h.charge >= CHARGE_T && !h.charged) { h.charged = true; sfx('burst'); this.addTag('CHARGED!', 0); this.light(h.x, this.fy(h.z) - 120, 220, HERO.id === 'kyoko' ? [255, 60, 90] : [200, 80, 255], 1, 0.3); }
         }
-        if (h.t < m.start + m.act && !gbHold) h.x += h.face * m.lunge * dt * movePace(m.name) * (m.name === 'slide' ? 1 : 0.9);
+        if (h.t < m.start + m.act && !gbHold) h.x += h.face * m.lunge * dt * movePace(m.name, h.seq) * (m.name === 'slide' ? 1 : 0.9);
         // swing trail sparks: white flecks peel off the fist or foot along the strike
         if (S.swingSparks && !m.spirit && h.t >= m.start - 0.03 && h.t < m.start + m.act + 0.05) this.swingSparks(m, dt);
         if (m.name === 'slide' && h.t > m.start && h.t < m.start + m.act && Math.random() < 0.5) this.dust(h.x + h.face * 40, h.z, 1);
@@ -892,7 +915,7 @@ export class Game {
     // nobody standing in front but someone on the floor: stomp them, or scoop them back up (once)
     const dn = this.downTarget(); if (dn) { h.seq = ''; return kind === 'L' || dn.scooped ? 'stomp' : 'scoop'; }
     const going = h.chainT > 0 || h.st === 'atk' || h.dc > 0; if (!going) h.dcN = 0;
-    const kyo = HERO.id === 'kyoko', R = kyo ? KROUTES : ROUTES;
+    const kyo = HERO.id === 'kyoko', R = strRoutes(kyo);
     let sq = going ? h.seq + kind : kind; if (sq.length > 7) sq = kind;
     let n = R[sq]; if (!n) { sq = kind; n = R[sq]; }
     if (kind === 'H' && p.y < -0.6) n = 'upper';
@@ -909,7 +932,9 @@ export class Game {
       if (back) { h.seq = sq; this.addTag('REVERSAL THROW', 60); return 'backthrow'; }
       if (fwd) { h.seq = sq; return 'upper'; }
     }
-    h.seq = sq; const tag = (kyo ? KROUTE_TAG[sq] : undefined) ?? ROUTE_TAG[sq]; if (tag) this.addTag(tag, 120);
+    h.seq = sq; const st = strStyle();
+    if (st) { if (allL(sq)) { if (sq.length === strMoves().length) this.addTag(STR_END[kyo ? 'kyoko' : 'ren'][st], 120); return n; } }
+    const tag = (kyo ? KROUTE_TAG[sq] : undefined) ?? ROUTE_TAG[sq]; if (tag) this.addTag(tag, 120);
     return n;
   }
   startMove(n: string, chained = false, cost?: number) {
@@ -1753,7 +1778,7 @@ export class Game {
     e.armorHits = 0;
     // v71 Philip 7 Dec: the light string's middle hits keep an ordinary enemy on its feet and close by (no launch, short slide,
     // a longer stun for the slower pace), so the whole string lands and only its last hit knocks them down
-    if (STRING_HOLD.has(by) && !airborne && e.hp > 0 && e.st !== 'air' && e.y <= 2 && !ch) {
+    if ((strStyle() && allL(h.seq) ? by === strMoves()[h.seq.length - 1] && h.seq.length < strMoves().length : STRING_HOLD.has(by)) && !airborne && e.hp > 0 && e.st !== 'air' && e.y <= 2 && !ch) {
       e.st = 'hurt'; e.t = -0.14; e.vx = Math.sign(kb || h.face) * Math.min(Math.abs(kb), 40) * 1.5; e.hurtF = (e.hurtF + 1) % 3; if (by === 'knee') e.hitT = 0.14; return;
     }
     if (M[by]?.stag && !airborne && e.hp > 0 && e.st !== 'air') {
