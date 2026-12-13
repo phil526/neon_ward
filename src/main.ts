@@ -636,7 +636,7 @@ function drawMoves() {
 function render() {
   c.setTransform(1, 0, 0, 1, 0, 0);
   switch (scene) {
-    case 'title': drawTitle(); break;
+    case 'title': (window as any).FSB?.menu(); drawTitle(); break; // FSB: full screen button, top right, on the title menu
     case 'select': drawSelect(); break;
     case 'god': drawGod(); break;
     case 'options': drawOptions(); break;
