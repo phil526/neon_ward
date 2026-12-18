@@ -270,7 +270,7 @@ const STARS_LBL = () => 'HIT STARS: ' + (S.hitStars ? 'ON' : 'OFF');
 function toggleStars() { S.hitStars = !S.hitStars; saveSettings(); sfx('menuMove'); }
 // Played from the Trocadero Arcade website (phil526.github.io): the title and pause menus then offer
 // BACK TO ARCADE, which opens the arcade's home page. Hidden on the Claude link and elsewhere (?arcade shows it anywhere).
-const ARCADE = location.hostname === 'phil526.github.io' || new URLSearchParams(location.search).has('arcade');
+const ARCADE = /^(phil526\.github\.io|(www\.)?trocaderoarcade\.com)$/.test(location.hostname) || new URLSearchParams(location.search).has('arcade');
 const goToArcade = () => { setTimeout(() => { location.href = 'https://phil526.github.io/'; }, 200); };
 const MENU = () => ['NEW GAME', 'NEW GAME (SKIP THE OPENING)', 'CO-OP  (2 PLAYERS)', 'CO-OP  (WITH COMPUTER)', 'OPTIONS  ▸', 'GOD MODE' + (godOn() ? ' (ON)' : '') + '  ▸', ...(ARCADE ? ['BACK TO ARCADE'] : [])];
 const TY0 = ARCADE ? 276 : 284, TDY = ARCADE ? 31 : 36;   // title menu rows
@@ -639,7 +639,7 @@ function drawMoves() {
 function render() {
   c.setTransform(1, 0, 0, 1, 0, 0);
   switch (scene) {
-    case 'title': drawTitle(); break;
+    case 'title': (window as any).FSB?.menu(); drawTitle(); break; // FSB: full screen button, top right, on the title menu
     case 'select': drawSelect(); break;
     case 'god': drawGod(); break;
     case 'options': drawOptions(); break;
