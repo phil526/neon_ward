@@ -7,7 +7,7 @@ import { ROOMS, KYO_START, heroOf, stageStart, STAGE_NAME } from './level';
 import { ready, IMG, A, drawFrame, imgsReady, PACK } from './assets';
 import { drawIntro, introLen, shotAt, setIntro, STAGE_CS, csLen, drawStageCs, preloadVids, stopVids } from './intro';
 import { setHero, HERO, idleOf, pickSheet } from './hero';
-import { sfx, music, stopMusic, unlock, recCount, musState, setVolumes, voice, mapAmb } from './audio';
+import { sfx, music, stopMusic, unlock, recCount, musState, setVolumes, voice, mapAmb, audioOn, hasCsSound } from './audio';
 import { S, saveSettings, DIFFS } from './settings';
 import { drawStoryMap, MAP_TRAVEL, MAP_AUTO, MAP_ORDER, type MapRes } from './storymap';
 // v48 story map between stages: the marker rides from the stage just cleared to the next one
@@ -25,7 +25,7 @@ const cv = document.getElementById('game') as HTMLCanvasElement; const c = cv.ge
 // v55 (Philip's iPad photo 6 Dec: stage 2 drawn as one giant tilted STYLE bar on black). A drawing step that stops part-way
 // (Safari only) left a zoom/clip in place, so every later frame drew off screen. Every save is counted now, and whatever a
 // frame leaves open is undone before the next one, so one bad step can't wreck the picture for good.
-const BUILD = 'v74'; let ctxDepth = 0, leakNote = '';
+const BUILD = 'v75'; let ctxDepth = 0, leakNote = '';
 // v56 diagnostics: add ?debug to the address (or it stays on once used) for a live readout of the game's state in the corner
 // v57: the readout is on for everyone for now (iPad black-screen hunt); ?nodebug turns it off on that device
 const DEBUG = /[?&#]debug/.test(location.search + location.hash); // v60: the iPad black screen is fixed, so the readout is off again (add ?debug to see it)
@@ -43,7 +43,7 @@ let csKey = '';
 // the story cutscene for the stage just loaded, then its title card
 // v37 (Philip 6 Dec: "slow the pace of the game down around 10%"): the fight runs at 90% speed (animations, movement, timers alike)
 const PACE = 0.9;
-function toStage() { const r = game.room, k = heroOf(r) + (r.act || 1); if ((r.act || 1) === 6) preloadVids('end_' + heroOf(r)); if (STAGE_CS[k] && STAGE_CS[k].every((s) => !s.img || IMG[s.img])) { csKey = k; introT = 0; scene = 'cs'; st = 0; music('menu'); return; } scene = 'card'; cardNext = 'play'; st = 0; sfx('boom'); music('menu'); }
+function toStage() { const r = game.room, k = heroOf(r) + (r.act || 1); if ((r.act || 1) === 6) preloadVids('end_' + heroOf(r)); if (STAGE_CS[k] && STAGE_CS[k].every((s) => !s.img || IMG[s.img])) { csKey = k; introT = 0; scene = 'cs'; st = 0; preloadVids(k); music(hasCsSound(k) ? 'cs_' + k : 'menu'); return; } scene = 'card'; cardNext = 'play'; st = 0; sfx('boom'); music('menu'); }
 let cardNext: Scene = 'play';
 // stage packs (stages 4-6) stream in after boot: the card holds until the room's pictures are here
 const roomLoaded = () => imgsReady([...game.room.bg, ...ROOMS.filter((r) => heroOf(r) === heroOf(game.room) && (r.act || 1) === (game.room.act || 1)).flatMap((r) => r.bg)], PACK);
@@ -380,9 +380,12 @@ function drawTitle(bgOnly = false) {
   c.fillText(touch.active ? 'HIT: combo   HEAVY: launch / finisher   SPIRIT: slam   DASH: run / air dash   ULT: ultimate' : XBOX || navigator.getGamepads?.()[0] ? 'X: hit   Y: heavy   A: jump   B: spirit slam (forward + B: demon bolt)   LB: run / air dash   LT: ultimate   Menu: pause' : 'WASD move   F hit   R heavy   G jump   H spirit (forward + H: demon bolt)   U run / air dash   Q ultimate   P pause', 60, H - 52);
   c.fillStyle = 'rgba(255,210,58,0.55)'; c.fillText('Walk into a dazed enemy: GRAB    Heavy just before a hit: PARRY    Full spirit: ULTIMATE hits everyone on screen', 60, H - 30);
 }
+// v75 Philip 18 Dec: the Seedance anime opening plays on NEW GAME (then the fighter pick), and on the title after 30 s idle
+let opNext: Scene = 'title', idleT = 0;
+function playOp(next: Scene) { if (!STAGE_CS.op) return; opNext = next; preloadVids('op'); csKey = 'op'; introT = 0; scene = 'cs'; st = 0; music('ova'); }
 function titleGo(i: number) {
   CO.on = i === 2 || i === 3; CO.p2 = i === 3 ? 'cpu' : ''; CO.lastP1 = CO.lastDev || 'kbA'; partner.reset();
-  if (i <= 3) { skipOpen = i >= 1; selI = S.hero === 'kyoko' ? 1 : 0; scene = 'select'; st = 0; }
+  if (i <= 3) { skipOpen = i >= 1; selI = S.hero === 'kyoko' ? 1 : 0; scene = 'select'; st = 0; if (i === 0) playOp('select'); }
   else if (i === 4) { optFrom = 'title'; optI = 0; scene = 'options'; st = 0; } else if (i === 6) goToArcade(); else { godFrom = 'title'; godI = 0; scene = 'god'; st = 0; }
 }
 function titleUpdate() {
@@ -516,11 +519,11 @@ function step(dt: number) {
   touchEl.classList.toggle('inplay', scene === 'play');
   ultEl ||= document.querySelector<HTMLElement>('#touch [data-btn="ult"]'); if (ultEl) ultEl.classList.toggle('ready', scene === 'play' && game.hero.spirit >= 100);
   switch (scene) {
-    case 'title': titleUpdate(); music('menu'); break;
+    case 'title': titleUpdate(); if (scene === 'title') { music('menu'); idleT = pad.upP || pad.downP || pad.leftP || pad.rightP || ok() ? 0 : idleT + dt; if (idleT > 30 && audioOn()) { idleT = 0; playOp('title'); } } break;
     case 'select': selectUpdate(); music('menu'); break;
     case 'god': godUpdate(); if (godFrom === 'title') music('menu'); break;
     case 'options': optionsUpdate(); if (optFrom === 'title') music('menu'); break;
-    case 'cs': introT += dt; if (introT >= csLen(csKey) || (st > 0.4 && (pad.startP || pad.attackP))) { stopVids(); if (csKey.startsWith('end_')) { scene = 'title'; menuI = 0; st = 0; music('menu'); break; } scene = 'card'; cardNext = 'play'; st = 0; sfx('boom'); } break;
+    case 'cs': introT += dt; if (introT >= csLen(csKey) || (st > 0.4 && (pad.startP || pad.attackP))) { stopVids(); if (csKey.startsWith('end_')) { scene = 'title'; menuI = 0; st = 0; music('menu'); break; } if (csKey === 'op') { scene = opNext; st = 0; if (opNext === 'title') music('menu'); break; } if (hasCsSound(csKey)) music('menu'); scene = 'card'; cardNext = 'play'; st = 0; sfx('boom'); } break;
     case 'intro': { const was = shotAt(introT); introT += dt; const now = shotAt(introT); if (now !== was && now.fx === 'title') sfx('boom'); if (now !== was && (now.img === 'op_arrive' || now.img === 'op_k_gate')) sfx('engine'); } if (introT >= introLen() || pad.startP || pad.attackP) { scene = 'card'; cardNext = 'into'; st = 0; sfx('boom'); } break;
     case 'into': if (st > 1.8 || (st > 0.4 && ok())) { scene = 'play'; game.hero.st = 'idle'; music('fight'); game.started = true; } break;
     case 'play': {

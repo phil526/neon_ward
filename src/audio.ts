@@ -19,6 +19,7 @@ function play(name: string, v = 1, rate = 1, bus: AudioNode = sfxBus, delay = 0)
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 export const vol = { sfx: 0.85, music: 0.5 };
 
+export const audioOn = () => !!ac && ac.state === 'running';
 export function unlock() {
   if (!ac) {
     const C = (window.AudioContext || (window as any).webkitAudioContext); if (!C) return;
@@ -249,13 +250,16 @@ const REC_MUS = 0.85;
 const MFILE: Record<string, string> = { menu: 'menu', fight: 'fight', boss: 'boss', ova: 'ova', drive: 'ova' };
 // v35: one recorded theme per boss (falls back to the synth boss song if a file can't load)
 for (const b of ['matron', 'baron', 'abbot', 'kagami', 'fox', 'madam', 'hag', 'anchor', 'director', 'lastpass']) { MFILE['boss_' + b] = 'boss_' + b; SONGS['boss_' + b] = SONGS.boss; }
+// v75: the Seedance cutscenes' own sound (fire, sirens...) rides the music bus, once through
+export const CS_SOUND = ['ren2']; for (const k of CS_SOUND) MFILE['cs_' + k] = 'cs_' + k;
+export const hasCsSound = (k: string) => CS_SOUND.includes(k);
 let musFail = false; const musEls: Record<string, HTMLAudioElement> = {}; let curEl: HTMLAudioElement | null = null;
 const musBase = () => ((window as any).__MUSIC_BASE as string | undefined) ?? 'music/';
 function startFile(name: string) {
   if (!ac || !recMus) return;
   const f = MFILE[name]; let el = musEls[f];
   if (!el) {
-    el = new Audio(); el.preload = 'auto'; el.loop = true; el.src = musBase() + f + '.mp3'; musEls[f] = el;
+    el = new Audio(); el.preload = 'auto'; el.loop = !f.startsWith('cs_'); el.src = musBase() + f + '.mp3'; musEls[f] = el;
     el.addEventListener('error', () => { musFail = true; if (curEl === el) { curEl = null; step = 0; nextT = ac ? ac.currentTime + 0.05 : 0; } });
     try { ac.createMediaElementSource(el).connect(recMus); } catch { /* */ }
   }
