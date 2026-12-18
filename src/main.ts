@@ -25,7 +25,7 @@ const cv = document.getElementById('game') as HTMLCanvasElement; const c = cv.ge
 // v55 (Philip's iPad photo 6 Dec: stage 2 drawn as one giant tilted STYLE bar on black). A drawing step that stops part-way
 // (Safari only) left a zoom/clip in place, so every later frame drew off screen. Every save is counted now, and whatever a
 // frame leaves open is undone before the next one, so one bad step can't wreck the picture for good.
-const BUILD = 'v75'; let ctxDepth = 0, leakNote = '';
+const BUILD = 'v76'; let ctxDepth = 0, leakNote = '';
 // v56 diagnostics: add ?debug to the address (or it stays on once used) for a live readout of the game's state in the corner
 // v57: the readout is on for everyone for now (iPad black-screen hunt); ?nodebug turns it off on that device
 const DEBUG = /[?&#]debug/.test(location.search + location.hash); // v60: the iPad black screen is fixed, so the readout is off again (add ?debug to see it)
@@ -69,7 +69,7 @@ function newGame(skipIntro: boolean) {
   setHero(S.hero); applyHeroMoves(S.hero);
   game = new Game(); applyGod(game); game.load(S.hero === 'kyoko' ? KYO_START : 0); setIntro(S.hero); for (const k in RES) delete RES[k];
   if (CO.on && CO.p2) { CO.ids = [S.hero, S.hero === 'kyoko' ? 'ren' : 'kyoko']; CO.done = new Set(); game.enableCoop(CO.ids); game.cpu = CO.p2 === 'cpu'; game.load(game.ri); }
-  if (skipIntro) { scene = 'into'; st = 0; } else { scene = 'intro'; introT = 0; music('ova'); sfx('engine'); }
+  if (skipIntro) { scene = 'into'; st = 0; } else { scene = 'intro'; introT = 0; music('op'); sfx('engine'); }
 }
 // ---------------- God mode: its own menu (title or pause) ----------------
 const G = { inv: false, spirit: false, gun: 0, power: false, stage: 0, room: 0 };
@@ -382,7 +382,7 @@ function drawTitle(bgOnly = false) {
 }
 // v75 Philip 18 Dec: the Seedance anime opening plays on NEW GAME (then the fighter pick), and on the title after 30 s idle
 let opNext: Scene = 'title', idleT = 0;
-function playOp(next: Scene) { if (!STAGE_CS.op) return; opNext = next; preloadVids('op'); csKey = 'op'; introT = 0; scene = 'cs'; st = 0; music('ova'); }
+function playOp(next: Scene) { if (!STAGE_CS.op) return; opNext = next; preloadVids('op'); csKey = 'op'; introT = 0; scene = 'cs'; st = 0; music('op'); }
 function titleGo(i: number) {
   CO.on = i === 2 || i === 3; CO.p2 = i === 3 ? 'cpu' : ''; CO.lastP1 = CO.lastDev || 'kbA'; partner.reset();
   if (i <= 3) { skipOpen = i >= 1; selI = S.hero === 'kyoko' ? 1 : 0; scene = 'select'; st = 0; if (i === 0) playOp('select'); }

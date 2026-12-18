@@ -244,14 +244,15 @@ const SONGS: Record<string, Song> = {
     lead: [[4, 0, 81, 4], [4, 4, 82, 4], [4, 8, 81, 2], [4, 10, 79, 2], [4, 12, 77, 4], [5, 0, 76, 8], [5, 8, 77, 4], [5, 12, 79, 4], [6, 0, 81, 4], [6, 4, 84, 4], [6, 8, 82, 4], [6, 12, 81, 4], [7, 0, 80, 12], [7, 12, 76, 4]] },
 };
 SONGS.drive = SONGS.ova;
+SONGS.op = SONGS.ova; // v76: darker recorded opening theme (ElevenLabs), synth ballad as the fallback
 // v26 (Philip 5 Dec: no 8-bit soundtrack, a modern anime OVA score): four recorded tracks in music/ next to the page,
 // streamed through an <audio> element into the mix. If a file can't load, the synth score below plays instead.
 const REC_MUS = 0.85;
-const MFILE: Record<string, string> = { menu: 'menu', fight: 'fight', boss: 'boss', ova: 'ova', drive: 'ova' };
+const MFILE: Record<string, string> = { menu: 'menu', fight: 'fight', boss: 'boss', ova: 'ova', drive: 'ova', op: 'op_dark' };
 // v35: one recorded theme per boss (falls back to the synth boss song if a file can't load)
 for (const b of ['matron', 'baron', 'abbot', 'kagami', 'fox', 'madam', 'hag', 'anchor', 'director', 'lastpass']) { MFILE['boss_' + b] = 'boss_' + b; SONGS['boss_' + b] = SONGS.boss; }
 // v75: the Seedance cutscenes' own sound (fire, sirens...) rides the music bus, once through
-export const CS_SOUND = ['ren2']; for (const k of CS_SOUND) MFILE['cs_' + k] = 'cs_' + k;
+export const CS_SOUND = ['ren2', 'ren3', 'ren4', 'ren5', 'ren6', 'kyo2', 'kyo3', 'kyo4', 'kyo5', 'kyo6']; for (const k of CS_SOUND) MFILE['cs_' + k] = 'cs_' + k;
 export const hasCsSound = (k: string) => CS_SOUND.includes(k);
 let musFail = false; const musEls: Record<string, HTMLAudioElement> = {}; let curEl: HTMLAudioElement | null = null;
 const musBase = () => ((window as any).__MUSIC_BASE as string | undefined) ?? 'music/';
