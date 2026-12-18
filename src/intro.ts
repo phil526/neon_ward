@@ -30,6 +30,18 @@ export const SHOTS_KYO: Shot[] = [
 // v22: a short story cutscene before each later stage (stage 1 has the opening): where the hunt goes next, who waits there
 const PAN = (img: string, dur: number, text: string, who: string): Shot => ({ img, dur, z0: 1.2, z1: 1.32, x0: -0.12, x1: 0.12, y0: 0.02, y1: 0, text, who });
 export const STAGE_CS: Record<string, Shot[]> = {
+  // v75 Philip 18 Dec: the anime opening, six Seedance 2.6 shots cut into one 90 s clip (video/op_anime.mp4), credits over it, OVA score under it
+  op: [
+    { vid: 'op_anime', img: 'op_garage', dur: 7, z0: 1, z1: 1, x0: 0, x1: 0, y0: 0, y1: 0, text: '', credit: ['NEON WARD PROJECT', 'presents'], cpos: 'c' },
+    { vid: 'op_anime', img: 'op_garage', dur: 8, z0: 1, z1: 1, x0: 0, x1: 0, y0: 0, y1: 0, text: '', credit: ['REN ASAGIRI', 'private eye'], cpos: 'bl' },
+    { vid: 'op_anime', img: 'op_dash', dur: 15, z0: 1, z1: 1, x0: 0, x1: 0, y0: 0, y1: 0, text: '', credit: ['an original video action story', ''], cpos: 'br' },
+    { vid: 'op_anime', img: 'op_photo', dur: 8, z0: 1, z1: 1, x0: 0, x1: 0, y0: 0, y1: 0, text: '', credit: ['MIO', 'the girl on the last train'], cpos: 'tr' },
+    { vid: 'op_anime', img: 'op_gate', dur: 7, z0: 1, z1: 1, x0: 0, x1: 0, y0: 0, y1: 0, text: '' },
+    { vid: 'op_anime', img: 'op_k_car', dur: 15, z0: 1, z1: 1, x0: 0, x1: 0, y0: 0, y1: 0, text: '', credit: ['KYOKO SHIBA', 'ministry exorcist'], cpos: 'tl' },
+    { vid: 'op_anime', img: 'op_gate', dur: 15, z0: 1, z1: 1, x0: 0, x1: 0, y0: 0, y1: 0, text: '', credit: ['and', 'THE CONDUCTOR'], cpos: 'bl' },
+    { vid: 'op_anime', img: 'op_arrive', dur: 8.5, z0: 1, z1: 1, x0: 0, x1: 0, y0: 0, y1: 0, text: '' },
+    { vid: 'op_anime', img: 'op_arrive', dur: 6.5, z0: 1, z1: 1, x0: 0, x1: 0, y0: 0, y1: 0, text: '', credit: ['N E O N   W A R D', 'a supernatural action story'], cpos: 'c' },
+  ],
   // stage 6 (shared): THE LAST STOP. Each fighter sees the other one waiting for them.
   ren6: [
     { img: 'cs_f_crater', dur: 4.4, z0: 1.16, z1: 1.03, x0: 0, x1: 0, y0: -0.03, y1: 0.02, fx: 'gate', text: 'Every line in the ward ends here, in a crater where Kurozaki Terminal used to be. Somebody was already standing at the edge.', who: 'REN' },
@@ -90,11 +102,11 @@ export const STAGE_CS: Record<string, Shot[]> = {
     { img: 'op_face', dur: 3.6, z0: 1.02, z1: 1.12, x0: 0, x1: 0.02, y0: 0.02, y1: -0.02, fx: 'face', text: 'Time to cut the feed.', who: 'REN' },
   ],
   ren2: [
-    { img: 'cs_r2_street', dur: 4.4, z0: 1.16, z1: 1.03, x0: 0, x1: 0, y0: -0.04, y1: 0.02, fx: 'glow', text: 'The last train spat me out under Kagerou Street. The whole shotengai was burning.', who: 'REN' },
-    PAN('bg_r2_arcade', 3.8, 'Before the quake, every shop on this street paid Baron Shirogane.', 'REN'),
-    { img: 'face_baron', dur: 4.0, z0: 1.04, z1: 1.14, x0: 0.02, x1: -0.02, y0: 0, y1: 0, fx: 'glow', text: 'The night the ward split open, he made a deal with what came through.', who: 'REN', credit: ['BARON SHIROGANE', 'boss of the Neon Sprawl'], cpos: 'bl' },
-    { img: 'cs_r2_tattoo', dur: 4.2, z0: 1.02, z1: 1.14, x0: -0.02, x1: 0.02, y0: 0.02, y1: -0.02, text: 'Now the serpent on his back is awake. And it feeds on souls.', who: 'REN' },
-    { img: 'op_face', dur: 3.6, z0: 1.02, z1: 1.12, x0: 0, x1: 0.02, y0: 0.02, y1: -0.02, fx: 'face', text: 'Mio\'s ticket was punched at his station. He knows where she went.', who: 'REN' },
+    { vid: 'cs_ren2', img: 'cs_r2_street', dur: 7, z0: 1.16, z1: 1.03, x0: 0, x1: 0, y0: -0.04, y1: 0.02, fx: 'glow', text: 'The last train spat me out under Kagerou Street. The whole shotengai was burning.', who: 'REN' },
+    { ...PAN('bg_r2_arcade', 8, 'Before the quake, every shop on this street paid Baron Shirogane.', 'REN'), vid: 'cs_ren2' },
+    { vid: 'cs_ren2', img: 'face_baron', dur: 5, z0: 1.04, z1: 1.14, x0: 0.02, x1: -0.02, y0: 0, y1: 0, fx: 'glow', text: 'The night the ward split open, he made a deal with what came through.', who: 'REN', credit: ['BARON SHIROGANE', 'boss of the Neon Sprawl'], cpos: 'bl' },
+    { vid: 'cs_ren2', img: 'cs_r2_tattoo', dur: 5, z0: 1.02, z1: 1.14, x0: -0.02, x1: 0.02, y0: 0.02, y1: -0.02, text: 'Now the serpent on his back is awake. And it feeds on souls.', who: 'REN' },
+    { vid: 'cs_ren2', img: 'op_face', dur: 5, z0: 1.02, z1: 1.12, x0: 0, x1: 0.02, y0: 0.02, y1: -0.02, fx: 'face', text: 'Mio\'s ticket was punched at his station. He knows where she went.', who: 'REN' },
   ],
   ren3: [
     { img: 'cs_r3_sky', dur: 4.6, z0: 1.0, z1: 1.14, x0: 0, x1: 0, y0: 0.04, y1: -0.02, fx: 'glow', text: 'The serpent talked before it died. A rift. A monk. A girl asleep in red thread.', who: 'REN' },
@@ -155,7 +167,7 @@ export function drawIntro(c: CanvasRenderingContext2D, t: number) {
   // fade in from black at the start
   if (t < 0.8) { c.fillStyle = `rgba(0,0,0,${1 - t / 0.8})`; c.fillRect(0, 0, W, H); }
   // letterbox
-  c.fillStyle = '#000'; c.fillRect(0, 0, W, 52); c.fillRect(0, H - 62, W, 62);
+  if (!(s.vid && !s.text)) { c.fillStyle = '#000'; c.fillRect(0, 0, W, 52); c.fillRect(0, H - 62, W, 62); }
   // subtitles, OVA style
   const sub = left < 0.35 && k < SHOTS.length - 1 ? '' : s.text;
   if (sub) {
