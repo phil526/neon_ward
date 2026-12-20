@@ -127,7 +127,7 @@ function drawGod() {
   c.textAlign = 'center'; c.font = '700 14px Oswald, sans-serif'; c.fillStyle = 'rgba(255,255,255,0.6)';
   // v72: the light string the highlighted combo style gives (Philip 8 Dec, try them out in game)
   const ck = OPTS[optI]?.k; if (ck === 'REN COMBO' || ck === 'KYOKO COMBO') { const id = ck === 'REN COMBO' ? 'ren' : 'kyoko'; c.font = '700 16px Oswald, sans-serif'; c.fillStyle = '#ffd23a'; c.fillText('LIGHT STRING: ' + STR_DESC[id][(id === 'ren' ? S.strRen : S.strKyo) | 0].toUpperCase(), W / 2, H - 50); c.font = '700 14px Oswald, sans-serif'; c.fillStyle = 'rgba(255,255,255,0.6)'; }
-  c.fillText(touch.active ? 'TAP A LINE TO CHANGE IT   •   TAP GO TO STAGE TO PLAY' : XBOX || navigator.getGamepads?.()[0] ? '▲▼ CHOOSE    ◀ ▶ CHANGE    A: SELECT    B: BACK' : '▲▼ CHOOSE    ◀ ▶ CHANGE    F: SELECT    H: BACK', W / 2, H - 20);
+  c.fillText(touch.active ? 'TAP A LINE TO CHANGE IT   •   TAP GO TO STAGE TO PLAY' : XBOX || ((globalThis as typeof globalThis & { TrocaderoPad?: { read(): ReturnType<Navigator['getGamepads']> } }).TrocaderoPad?.read() ?? navigator.getGamepads?.())[0] ? '▲▼ CHOOSE    ◀ ▶ CHANGE    A: SELECT    B: BACK' : '▲▼ CHOOSE    ◀ ▶ CHANGE    F: SELECT    H: BACK', W / 2, H - 20);
   c.textAlign = 'left';
 }
 
@@ -167,7 +167,7 @@ function hud(g: Game) {
   // spirit: six gold segments
   c.font = '700 12px Oswald, sans-serif'; outline('SPIRIT', 92, 66, '#ffd23a');
   for (let i = 0; i < 6; i++) { const f = Math.max(0, Math.min(1, (h.spirit - i * 16.67) / 16.67)); c.fillStyle = '#2a2006'; c.fillRect(140 + i * 34, 57, 30, 10); c.fillStyle = f >= 0.99 ? '#ffd23a' : '#a08020'; c.fillRect(140 + i * 34, 57, 30 * f, 10); }
-  if (h.spirit >= 100) { const k = 0.6 + 0.4 * Math.sin(g.time * 10); c.save(); c.globalAlpha = k; c.font = '700 13px Oswald, sans-serif'; outline(touch.active ? 'ULTIMATE READY: ULT' : XBOX || navigator.getGamepads?.()[0] ? 'ULTIMATE READY: LT' : 'ULTIMATE READY: Q', 350, 67, '#ffd23a'); c.restore(); }
+  if (h.spirit >= 100) { const k = 0.6 + 0.4 * Math.sin(g.time * 10); c.save(); c.globalAlpha = k; c.font = '700 13px Oswald, sans-serif'; outline(touch.active ? 'ULTIMATE READY: ULT' : XBOX || ((globalThis as typeof globalThis & { TrocaderoPad?: { read(): ReturnType<Navigator['getGamepads']> } }).TrocaderoPad?.read() ?? navigator.getGamepads?.())[0] ? 'ULTIMATE READY: LT' : 'ULTIMATE READY: Q', 350, 67, '#ffd23a'); c.restore(); }
   else if (h.spirit >= 34 && Math.floor(g.time * 4) % 2) { c.font = '700 11px Oswald, sans-serif'; outline(XBOX ? 'B: SPIRIT SLAM' : 'SPIRIT SLAM READY', 350, 66, '#ffe680'); }
   // enemy name + bar
   const e = g.target; if (e) { const boss = e.type === 'boss';
@@ -318,7 +318,7 @@ function drawOptions() {
   c.textAlign = 'center'; c.font = '700 14px Oswald, sans-serif'; c.fillStyle = 'rgba(255,255,255,0.6)';
   // v72: the light string the highlighted combo style gives (Philip 8 Dec, try them out in game)
   const ck = OPTS[optI]?.k; if (ck === 'REN COMBO' || ck === 'KYOKO COMBO') { const id = ck === 'REN COMBO' ? 'ren' : 'kyoko'; c.font = '700 16px Oswald, sans-serif'; c.fillStyle = '#ffd23a'; c.fillText('LIGHT STRING: ' + STR_DESC[id][(id === 'ren' ? S.strRen : S.strKyo) | 0].toUpperCase(), W / 2, H - 50); c.font = '700 14px Oswald, sans-serif'; c.fillStyle = 'rgba(255,255,255,0.6)'; }
-  c.fillText(touch.active ? 'TAP A LINE TO CHANGE IT' : XBOX || navigator.getGamepads?.()[0] ? '▲▼ CHOOSE    ◀ ▶ CHANGE    B: BACK' : '▲▼ CHOOSE    ◀ ▶ CHANGE    H: BACK', W / 2, H - 22);
+  c.fillText(touch.active ? 'TAP A LINE TO CHANGE IT' : XBOX || ((globalThis as typeof globalThis & { TrocaderoPad?: { read(): ReturnType<Navigator['getGamepads']> } }).TrocaderoPad?.read() ?? navigator.getGamepads?.())[0] ? '▲▼ CHOOSE    ◀ ▶ CHANGE    B: BACK' : '▲▼ CHOOSE    ◀ ▶ CHANGE    H: BACK', W / 2, H - 22);
   c.textAlign = 'left'; drawMenuFx();
 }
 // (3) the menu cursor: a red ofuda talisman with a claw slash; picking something bursts hit sparks off it
@@ -342,11 +342,11 @@ function drawMenuFx() {
 type Act = 'attack' | 'taunt' | 'jump' | 'special';
 const XB: Record<Act, [string, string]> = { attack: ['X', '#2a7cff'], taunt: ['Y', '#f0c020'], jump: ['A', '#30c040'], special: ['B', '#e03030'] };
 const TB: Record<Act, string> = { attack: 'HIT', taunt: 'HEAVY', jump: 'JUMP', special: 'SPIRIT' };
-function btnW(a: Act) { if (touch.active) { c.font = '700 13px Oswald, sans-serif'; return c.measureText(TB[a]).width + 14; } return XBOX || navigator.getGamepads?.()[0] ? 24 : 26; }
+function btnW(a: Act) { if (touch.active) { c.font = '700 13px Oswald, sans-serif'; return c.measureText(TB[a]).width + 14; } return XBOX || ((globalThis as typeof globalThis & { TrocaderoPad?: { read(): ReturnType<Navigator['getGamepads']> } }).TrocaderoPad?.read() ?? navigator.getGamepads?.())[0] ? 24 : 26; }
 function btn(a: Act, x: number, y: number) {
   c.save(); c.textAlign = 'center'; c.textBaseline = 'middle';
   if (touch.active) { const w = btnW(a); c.fillStyle = 'rgba(20,10,30,0.9)'; c.strokeStyle = '#ffd23a'; c.lineWidth = 2; c.beginPath(); c.roundRect?.(x, y - 11, w, 22, 11); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.font = '700 13px Oswald, sans-serif'; c.fillText(TB[a], x + w / 2, y + 1); }
-  else if (XBOX || navigator.getGamepads?.()[0]) { const [l, col] = XB[a]; c.fillStyle = '#101010'; c.beginPath(); c.arc(x + 12, y, 12, 0, 7); c.fill(); c.strokeStyle = col; c.lineWidth = 2.5; c.stroke(); c.fillStyle = col; c.font = 'bold 14px Oswald, sans-serif'; c.fillText(l, x + 12, y + 1); }
+  else if (XBOX || ((globalThis as typeof globalThis & { TrocaderoPad?: { read(): ReturnType<Navigator['getGamepads']> } }).TrocaderoPad?.read() ?? navigator.getGamepads?.())[0]) { const [l, col] = XB[a]; c.fillStyle = '#101010'; c.beginPath(); c.arc(x + 12, y, 12, 0, 7); c.fill(); c.strokeStyle = col; c.lineWidth = 2.5; c.stroke(); c.fillStyle = col; c.font = 'bold 14px Oswald, sans-serif'; c.fillText(l, x + 12, y + 1); }
   else { const code = S.kb.kbA[a] || ''; const k = code.replace(/^Key|^Digit/, '').replace('ShiftLeft', 'SH').slice(0, 3); c.fillStyle = '#e8e0f0'; c.fillRect(x, y - 12, 24, 24); c.fillStyle = '#7a7088'; c.fillRect(x, y + 8, 24, 4); c.fillStyle = '#14081c'; c.font = 'bold 14px Oswald, sans-serif'; c.fillText(k, x + 12, y); }
   c.restore();
 }
@@ -377,7 +377,7 @@ function drawTitle(bgOnly = false) {
   items.forEach((t, i) => { const y = TY0 + i * TDY; const on = i === menuI; const sx = Math.max(0, 1 - (st - 0.3 - i * 0.07) / 0.25) * -300; c.save(); c.translate(sx, 0); if (on) { c.fillStyle = 'rgba(255,90,176,0.25)'; c.fillRect(56, y - 26, 380, 34); cursor(76, y - 9); c.font = '700 26px Oswald, sans-serif'; } c.fillStyle = on ? '#fff' : '#a898c0'; c.fillText(t, 104, y); c.restore(); });
   drawMenuFx();
   c.font = '700 14px Oswald, sans-serif'; c.fillStyle = 'rgba(255,255,255,0.6)';
-  c.fillText(touch.active ? 'HIT: combo   HEAVY: launch / finisher   SPIRIT: slam   DASH: run / air dash   ULT: ultimate' : XBOX || navigator.getGamepads?.()[0] ? 'X: hit   Y: heavy   A: jump   B: spirit slam (forward + B: demon bolt)   LB: run / air dash   LT: ultimate   Menu: pause' : 'WASD move   F hit   R heavy   G jump   H spirit (forward + H: demon bolt)   U run / air dash   Q ultimate   P pause', 60, H - 52);
+  c.fillText(touch.active ? 'HIT: combo   HEAVY: launch / finisher   SPIRIT: slam   DASH: run / air dash   ULT: ultimate' : XBOX || ((globalThis as typeof globalThis & { TrocaderoPad?: { read(): ReturnType<Navigator['getGamepads']> } }).TrocaderoPad?.read() ?? navigator.getGamepads?.())[0] ? 'X: hit   Y: heavy   A: jump   B: spirit slam (forward + B: demon bolt)   LB: run / air dash   LT: ultimate   Menu: pause' : 'WASD move   F hit   R heavy   G jump   H spirit (forward + H: demon bolt)   U run / air dash   Q ultimate   P pause', 60, H - 52);
   c.fillStyle = 'rgba(255,210,58,0.55)'; c.fillText('Walk into a dazed enemy: GRAB    Heavy just before a hit: PARRY    Full spirit: ULTIMATE hits everyone on screen', 60, H - 30);
 }
 // v75 Philip 18 Dec: the Seedance anime opening plays on NEW GAME (then the fighter pick), and on the title after 30 s idle
@@ -441,7 +441,7 @@ function drawSelect() {
       c.font = '11px Oswald, sans-serif'; c.fillStyle = on ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.35)'; c.fillText(ULT_TIPS[f.id][ui], x + sk + 18, y + 59); c.restore(); }
   });
   c.textAlign = 'center'; c.font = '700 15px Oswald, sans-serif'; c.fillStyle = 'rgba(255,255,255,0.6)';
-  c.fillText(touch.active ? 'TAP A FIGHTER, TAP AGAIN TO START  •  TAP THE ULTIMATE TO CHANGE' : XBOX || navigator.getGamepads?.()[0] ? '◀ ▶ CHOOSE    ▲ ▼ ULTIMATE    A: START    B: BACK' : '◀ ▶ (A / D) CHOOSE    ▲ ▼ (W / S) ULTIMATE    F: START    H: BACK', W / 2, H - 22);
+  c.fillText(touch.active ? 'TAP A FIGHTER, TAP AGAIN TO START  •  TAP THE ULTIMATE TO CHANGE' : XBOX || ((globalThis as typeof globalThis & { TrocaderoPad?: { read(): ReturnType<Navigator['getGamepads']> } }).TrocaderoPad?.read() ?? navigator.getGamepads?.())[0] ? '◀ ▶ CHOOSE    ▲ ▼ ULTIMATE    A: START    B: BACK' : '◀ ▶ (A / D) CHOOSE    ▲ ▼ (W / S) ULTIMATE    F: START    H: BACK', W / 2, H - 22);
   c.textAlign = 'left';
   if (CO.on) {
     // co-op: who is P1 and P2, and how P2 joins
@@ -591,7 +591,7 @@ function drawPause() {
 // the move list (pause menu, v21): every string, the enders and the advanced tricks for the fighter in play
 function drawMoves() {
   const kyo = S.hero === 'kyoko';
-  const pad0 = XBOX || navigator.getGamepads?.()[0];
+  const pad0 = XBOX || ((globalThis as typeof globalThis & { TrocaderoPad?: { read(): ReturnType<Navigator['getGamepads']> } }).TrocaderoPad?.read() ?? navigator.getGamepads?.())[0];
   const L = touch.active ? 'HIT' : pad0 ? 'X' : 'F', Hv = touch.active ? 'HEAVY' : pad0 ? 'Y' : 'R', J = touch.active ? 'JUMP' : pad0 ? 'A' : 'G', D = touch.active ? 'DASH' : pad0 ? 'LB' : 'U', Sp = touch.active ? 'SPIRIT' : pad0 ? 'B' : 'H';
   const k = (q: string) => q.split(' ').map((t) => (t === 'L' ? L : t === 'H' ? Hv : t)).join(' ');
   const strings: [string, string][] = kyo ? [

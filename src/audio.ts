@@ -49,7 +49,7 @@ export function unlock() {
   if (song && MFILE[song] && !musFail) startFile(song);
 }
 ['pointerdown', 'keydown', 'touchend'].forEach((ev) => addEventListener(ev, unlock, { passive: true }));
-setInterval(() => { try { if (!ac && navigator.getGamepads && [...navigator.getGamepads()].some((g) => g && g.buttons.some((b) => b.pressed))) unlock(); } catch { /* */ } }, 300);
+setInterval(() => { try { if (!ac && navigator.getGamepads && [...((globalThis as typeof globalThis & { TrocaderoPad?: { read(): ReturnType<Navigator['getGamepads']> } }).TrocaderoPad?.read() ?? navigator.getGamepads())].some((g) => g && g.buttons.some((b) => b.pressed))) unlock(); } catch { /* */ } }, 300);
 export function setVolumes(s: number, m: number) { vol.sfx = s; vol.music = m; if (ac) { sfxBus.gain.value = s; musBus.gain.value = m; if (recMus) recMus.gain.value = m * REC_MUS; } }
 
 function env(g: GainNode, t: number, a: number, peak: number, dcy: number) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dcy); }

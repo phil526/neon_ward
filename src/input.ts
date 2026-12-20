@@ -151,7 +151,7 @@ export const testInput: Record<string, Partial<Raw>> = {};
 export function pollInput(): Device[] {
   const list: [string, string, Raw][] = [['kbA', 'Keyboard (WASD)', KB_A()], ['kbB', 'Keyboard (arrows)', KB_B()]];
   if (touch.active) list.push(['touch', 'Touch', { x: touch.x, y: touch.y, attack: touch.attack || touchTap.has('attack'), jump: touch.jump || touchTap.has('jump'), special: touch.special || touchTap.has('special'), dash: touch.dash || touchTap.has('dash'), taunt: touch.taunt || touchTap.has('taunt'), start: touch.start || touchTap.has('start'), ult: touch.ult || touchTap.has('ult') }]);
-  const gps = navigator.getGamepads ? navigator.getGamepads() : [];
+  const gps = navigator.getGamepads ? ((globalThis as typeof globalThis & { TrocaderoPad?: { read(): ReturnType<Navigator['getGamepads']> } }).TrocaderoPad?.read() ?? navigator.getGamepads()) : [];
   for (const gp of gps) if (gp && gp.connected) list.push(['gp' + gp.index, 'Controller ' + (gp.index + 1), padRaw(gp)]);
   if (xkeySeen) list.push(['gp7', 'Controller', padRaw(xkeyPad())]);
   for (const id in testInput) list.push([id, id, { ...emptyRaw(), ...testInput[id] }]);
@@ -172,6 +172,6 @@ export function pollInput(): Device[] {
 export const getDevice = (id: string) => devices.get(id);
 export function rumble(id: string, strong = 0.6, ms = 120) {
   if (!id.startsWith('gp')) return;
-  const gp = navigator.getGamepads()[+id.slice(2)] as any;
+  const gp = ((globalThis as typeof globalThis & { TrocaderoPad?: { read(): ReturnType<Navigator['getGamepads']> } }).TrocaderoPad?.read() ?? navigator.getGamepads())[+id.slice(2)] as any;
   try { gp?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: strong * 0.6 }); } catch { /* not supported */ }
 }
