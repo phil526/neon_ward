@@ -271,7 +271,7 @@ function toggleStars() { S.hitStars = !S.hitStars; saveSettings(); sfx('menuMove
 // Played from the Trocadero Arcade website (phil526.github.io): the title and pause menus then offer
 // BACK TO ARCADE, which opens the arcade's home page. Hidden on the Claude link and elsewhere (?arcade shows it anywhere).
 const ARCADE = /^(phil526\.github\.io|(www\.)?trocaderoarcade\.com)$/.test(location.hostname) || new URLSearchParams(location.search).has('arcade');
-const goToArcade = () => { setTimeout(() => { location.href = 'https://phil526.github.io/'; }, 200); };
+const goToArcade = () => { setTimeout(() => { location.href = (/trocaderoarcade\.com$/.test(location.hostname) ? location.origin + '/' : 'https://www.trocaderoarcade.com/'); }, 200); };
 const MENU = () => ['NEW GAME', 'NEW GAME (SKIP THE OPENING)', 'CO-OP  (2 PLAYERS)', 'CO-OP  (WITH COMPUTER)', 'OPTIONS  ▸', 'GOD MODE' + (godOn() ? ' (ON)' : '') + '  ▸', ...(ARCADE ? ['BACK TO ARCADE'] : [])];
 const TY0 = ARCADE ? 276 : 284, TDY = ARCADE ? 31 : 36;   // title menu rows
 // ---- UI pass (Philip 6 Dec, all 10 ideas) ----
